@@ -7,8 +7,10 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const DOWNLOAD_STATS_FILE = '/tmp/kavya_download_stats.json';
 
 const TRACKABLE_VERSIONS = {
+  'v1.6.0': { code: '16', label: 'v1.6.0 (Production AAB • Latest)', defaultCount: 42 },
+  'v1.5.0': { code: '15', label: 'v1.5.0 (R8 Full Mode & Spring Toasts)', defaultCount: 36 },
   'v1.4.0': { code: '14', label: 'v1.4.0 (4K UHD + Live Mehfil & AI)', defaultCount: 18 },
-  'v1.2.6': { code: '10', label: 'v1.2.6 (Production AAB • Latest)', defaultCount: 64 },
+  'v1.2.6': { code: '10', label: 'v1.2.6 (Cloud Sync & Dynamic Links)', defaultCount: 64 },
   'v1.2.5': { code: '9', label: 'v1.2.5 (Cloud Vault & Sync)', defaultCount: 29 },
   'v1.2.4': { code: '8', label: 'v1.2.4 (AI Studio & 3D Mehfil)', defaultCount: 17 },
   'v1.2.1': { code: '4', label: 'v1.2.1 (Offline Vault Update)', defaultCount: 11 },
@@ -78,7 +80,7 @@ function buildTelemetryPayload(stats) {
   );
   return {
     totalDownloads,
-    topVersion: topEntry ? topEntry.version : 'v1.2.6',
+    topVersion: topEntry ? topEntry.version : 'v1.6.0',
     updatedAt: stats.updatedAt,
     versions
   };

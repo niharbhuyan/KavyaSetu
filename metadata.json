@@ -1,7 +1,7 @@
 {
   "name": "Kavya Setu",
-  "version": "v1.4.0",
-  "description": "Kavya Setu (v1.4.0) - Full 4K UHD multilingual poetry & shayari sanctuary with centered logo branding, optional Google Sign-In + Firestore sync, automatic AI publishing (no manual moderation), Gemini AI Rubric & Semantic Search, 4K 3D Mehfil Sanctuary, and automatic updates.",
+  "version": "v1.6.0",
+  "description": "Kavya Setu (v1.6.0) - Multilingual poetry & shayari sanctuary with Circadian themes, Sher Rhyme Coach, Tap-to-Define lexicon, Recitation Mixer, Daily Challenges, Chain Ghazals, Taste Radar, Google Sign-In + Firestore sync, and Play-compliant auto updates.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

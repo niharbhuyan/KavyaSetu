@@ -26,7 +26,7 @@ data class AppUpdateInfo(
     val releaseDate: String = "December 2026",
     val isUpdateAvailable: Boolean = true,
     val isCritical: Boolean = false,
-    val updateSizeBytesMb: Float = 15.6f,
+    val updateSizeBytesMb: Float = 16.8f,
     val releaseHighlights: List<String> = listOf(
         "🌅 Smart Circadian Sanctuary Themes: Dynamic Subah Banaras, Dophahar Awadh, Shaam-e-Awadh & Shab-e-Mehfil adaptive palettes",
         "✍️ Interactive Sher Completion & Rhyme Coach: Live offline Qafiya/Radif matcher, matra meter check & Gemini misra suggestions",
@@ -204,15 +204,15 @@ object AppUpdateManager {
     /**
      * Simulates an in-app download stream with live progress for UI demonstration.
      */
-    fun simulateInAppDownload(totalMb: Float = 15.6f): Flow<UpdateDownloadState> = flow {
+    fun simulateInAppDownload(totalMb: Float = 16.8f): Flow<UpdateDownloadState> = flow {
         KavyaAnalytics.trackAutoUpdate("download_started", "v1.6.0", isAutomatic = false)
-        emit(UpdateDownloadState.Downloading(0.05f, 0.78f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.05f, 0.84f, totalMb))
         delay(300)
-        emit(UpdateDownloadState.Downloading(0.25f, 3.90f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.25f, 4.20f, totalMb))
         delay(400)
-        emit(UpdateDownloadState.Downloading(0.55f, 8.58f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.55f, 9.24f, totalMb))
         delay(400)
-        emit(UpdateDownloadState.Downloading(0.85f, 13.26f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.85f, 14.28f, totalMb))
         delay(350)
         emit(UpdateDownloadState.Downloading(1.0f, totalMb, totalMb))
         delay(250)

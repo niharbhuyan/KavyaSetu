@@ -233,9 +233,10 @@ fun OfflineScreen(
         item(key = "offline_hero") {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.5f))
+                border = BorderStroke(1.2.dp, AntiqueGold.copy(alpha = 0.55f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -243,12 +244,13 @@ fun OfflineScreen(
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    Color(0xFF14202B),
-                                    Color(0xFF121B32),
-                                    Color(0xFF0F0F23)
+                                    Color(0xFF13222E),
+                                    Color(0xFF141834),
+                                    Color(0xFF0C0A1B)
                                 )
                             )
                         )
+                        .then(com.example.ui.theme.ModifierFiligreeHelper.dailyPickFiligree())
                         .padding(20.dp)
                 ) {
                     Column {
@@ -259,12 +261,13 @@ fun OfflineScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Surface(
                                     shape = CircleShape,
                                     color = AntiqueGold.copy(alpha = 0.2f),
-                                    modifier = Modifier.size(40.dp)
+                                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.55f)),
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
@@ -278,14 +281,16 @@ fun OfflineScreen(
                                 Column {
                                     Text(
                                         text = "Offline Poetry Vault",
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                            fontSize = 20.sp
+                                        ),
+                                        color = Color(0xFFFFFDF8)
                                     )
                                     Text(
-                                        text = "${sourceList.size} verses • ~${(downloadedShayaris.size * 2.2).toInt()} KB in SQLite",
-                                        fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.7f)
+                                        text = "${sourceList.size} curated verses • ~${(downloadedShayaris.size * 2.2).toInt()} KB ready offline",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.72f)
                                     )
                                 }
                             }
@@ -478,6 +483,31 @@ fun OfflineScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // Conflict-Free Offline Draft Versioning Scratchpad
+        item(key = "offline_draft_versioning") {
+            var offlineDraftText by remember { mutableStateOf("") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = offlineDraftText,
+                    onValueChange = { offlineDraftText = it },
+                    label = { Text("Offline Vault Draft Scratchpad") },
+                    placeholder = { Text("Compose offline couplets & snapshot revisions before syncing...") },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("offline_vault_draft_input")
+                )
+                com.example.ui.components.OfflineDraftVersioningCard(
+                    draftKey = "offline_vault_scratchpad",
+                    currentContent = offlineDraftText,
+                    language = selectedLanguage.code,
+                    onRestoreRevision = { restored -> offlineDraftText = restored }
+                )
             }
         }
 

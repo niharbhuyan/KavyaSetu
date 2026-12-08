@@ -1231,6 +1231,218 @@ object GeminiClient {
             Result.failure(Exception("Diwan foreword generation failed: ${e.localizedMessage ?: "Unknown error"}"))
         }
     }
+
+    data class SherCompletionSuggestion(
+        val misraSani: String,
+        val qafiyaUsed: String,
+        val craftNote: String
+    )
+
+    data class SherCompletionCoachResult(
+        val detectedRadif: String,
+        val detectedQafiya: String,
+        val meterNote: String,
+        val suggestions: List<SherCompletionSuggestion>
+    )
+
+    /**
+     * Interactive Sher Completion & Rhyme Coach: suggests Misra-e-Sani matching Qafiya & Radif.
+     */
+    suspend fun suggestSecondLineCompletions(
+        firstLine: String,
+        partialSecondLine: String,
+        language: String,
+        emotion: String
+    ): Result<SherCompletionCoachResult> = withContext(Dispatchers.IO) {
+        val suggestionItemSchema = Schema.obj(
+            properties = mapOf(
+                "misraSani" to Schema.string("Complete evocative second line matching the meter, Qafiya rhyme, and Radif refrain"),
+                "qafiyaUsed" to Schema.string("The rhyming Qafiya word used near the end of this line"),
+                "craftNote" to Schema.string("Brief 1-sentence note explaining why the imagery and cadence fit")
+            )
+        )
+        val schema = Schema.obj(
+            properties = mapOf(
+                "detectedRadif" to Schema.string("Repeating refrain word or phrase (or 'Free Rhyme' if none)"),
+                "detectedQafiya" to Schema.string("Core rhyming syllable/ending sound from the first line"),
+                "meterNote" to Schema.string("Cadence and syllable balance summary"),
+                "suggestions" to Schema.array(
+                    items = suggestionItemSchema,
+                    description = "Exactly 3 poetic Misra-e-Sani suggestions"
+                )
+            )
+        )
+
+        val prompt = """
+            You are an Ustad-e-Shayari (master ghazal & poetry mentor).
+            Given this Misra-e-Ula (opening line) in $language (Mood: $emotion):
+            "$firstLine"
+            Optional draft direction from the poet for line 2: "${partialSecondLine.ifBlank { "none" }}"
+
+            Analyze its closing Radif and Qafiya syllable pattern, then compose 3 distinct, emotionally resonant second-line (Misra-e-Sani) completions in $language script that match the rhythm and rhyme seamlessly.
+        """.trimIndent()
+
+        try {
+            val raw = generateTextWithFailover(
+                prompt = prompt,
+                temperature = 0.75f,
+                responseMimeType = "application/json",
+                responseSchema = schema
+            )
+            val json = extractJsonObject(raw)
+            val arr = json.optJSONArray("suggestions")
+            val items = mutableListOf<SherCompletionSuggestion>()
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val line = obj.optString("misraSani", "").trim()
+                    if (line.isNotBlank()) {
+                        items.add(
+                            SherCompletionSuggestion(
+                                misraSani = line,
+                                qafiyaUsed = obj.optString("qafiyaUsed", "").trim(),
+                                craftNote = obj.optString("craftNote", "").trim()
+                            )
+                        )
+                    }
+                }
+            }
+            if (items.isNotEmpty()) {
+                Result.success(
+                    SherCompletionCoachResult(
+                        detectedRadif = json.optString("detectedRadif", "Refrain").trim(),
+                        detectedQafiya = json.optString("detectedQafiya", "Rhyme").trim(),
+                        meterNote = json.optString("meterNote", "Balanced classical cadence.").trim(),
+                        suggestions = items
+                    )
+                )
+            } else {
+                Result.failure(Exception("Rhyme Coach returned no suggestions. Try refining your first line."))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "suggestSecondLineCompletions failed", e)
+            Result.failure(Exception("Rhyme Coach failed: ${e.localizedMessage ?: "Network error"}"))
+        }
+    }
+
+    data class PoeticWordDefinition(
+        val word: String,
+        val transliteration: String,
+        val rootOrigin: String,
+        val literalMeaning: String,
+        val poeticUsage: String
+    )
+
+    /**
+     * Word-by-Word Tap-to-Define literary lexicon lookup via Firebase AI Logic.
+     */
+    suspend fun definePoeticWord(
+        word: String,
+        verseContext: String,
+        language: String
+    ): Result<PoeticWordDefinition> = withContext(Dispatchers.IO) {
+        val schema = Schema.obj(
+            properties = mapOf(
+                "transliteration" to Schema.string("Clear Roman phonetic pronunciation"),
+                "rootOrigin" to Schema.string("Linguistic root (e.g., Persian/Arabic, Sanskrit Tatsama, Desaja Odia, or English)"),
+                "literalMeaning" to Schema.string("Concise 1-sentence meaning in context"),
+                "poeticUsage" to Schema.string("1-2 sentences on classical literary nuance or metaphor in poetry")
+            )
+        )
+
+        val prompt = """
+            Explain the literary word "$word" ($language) as used in this verse context:
+            "$verseContext"
+            Provide accurate pronunciation transliteration, linguistic root/origin, concise meaning, and poetic nuance.
+        """.trimIndent()
+
+        try {
+            val raw = generateTextWithFailover(
+                prompt = prompt,
+                temperature = 0.35f,
+                responseMimeType = "application/json",
+                responseSchema = schema
+            )
+            val json = extractJsonObject(raw)
+            Result.success(
+                PoeticWordDefinition(
+                    word = word,
+                    transliteration = json.optString("transliteration", word).trim(),
+                    rootOrigin = json.optString("rootOrigin", "Classical Literary").trim(),
+                    literalMeaning = json.optString("literalMeaning", "").trim(),
+                    poeticUsage = json.optString("poeticUsage", "").trim()
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "definePoeticWord failed", e)
+            Result.failure(Exception("Lexicon lookup failed: ${e.localizedMessage ?: "Network error"}"))
+        }
+    }
+
+    data class PoeticPersonaInsight(
+        val personaTitle: String,
+        val literaryLineage: String,
+        val insightSummary: String,
+        val recommendedPoet: String
+    )
+
+    /**
+     * Generates a personalized "Your Poetic Persona" summary for Profile Reading Insights.
+     */
+    suspend fun generatePoeticPersona(
+        topLanguage: String,
+        topEmotion: String,
+        savedCount: Int,
+        streakDays: Int,
+        sampleLines: List<String>
+    ): Result<PoeticPersonaInsight> = withContext(Dispatchers.IO) {
+        val schema = Schema.obj(
+            properties = mapOf(
+                "personaTitle" to Schema.string("Evocative poetic archetype title, 3-5 words (e.g. 'Midnight Chhanda Wanderer')"),
+                "literaryLineage" to Schema.string("Tradition blend matching the user's taste (e.g. 'Rekhta Ghazal & Bhakti Lyric')"),
+                "insightSummary" to Schema.string("2-3 personalized sentences celebrating their reading sensibility and emotional resonance"),
+                "recommendedPoet" to Schema.string("1 classical poet name from Hindi, Urdu, Odia, or English to explore next")
+            )
+        )
+
+        val prompt = """
+            Analyze this reader's literary profile in Kavya Setu:
+            - Primary Language Affinity: $topLanguage
+            - Dominant Emotional Rasa: $topEmotion
+            - Saved Couplets: $savedCount | Current Poetic Streak: $streakDays days
+            - Sample Liked Verses: ${sampleLines.take(3).joinToString(" | ")}
+
+            Craft an insightful, uplifting "Poetic Persona" card.
+        """.trimIndent()
+
+        try {
+            val raw = generateTextWithFailover(
+                prompt = prompt,
+                temperature = 0.65f,
+                responseMimeType = "application/json",
+                responseSchema = schema
+            )
+            val json = extractJsonObject(raw)
+            Result.success(
+                PoeticPersonaInsight(
+                    personaTitle = json.optString("personaTitle", "Sufi Ink Wanderer").trim(),
+                    literaryLineage = json.optString("literaryLineage", "Hindustani Ghazal & Odia Lyric").trim(),
+                    insightSummary = json.optString("insightSummary", "").trim(),
+                    recommendedPoet = json.optString("recommendedPoet", "Faiz Ahmad Faiz").trim()
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "generatePoeticPersona failed", e)
+            Result.failure(Exception("Persona insight failed: ${e.localizedMessage ?: "Network error"}"))
+        }
+    }
 }
+
 
 

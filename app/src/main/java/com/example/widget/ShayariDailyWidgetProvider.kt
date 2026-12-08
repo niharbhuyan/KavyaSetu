@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
@@ -23,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -31,9 +31,13 @@ class ShayariDailyWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH_WIDGET = "com.example.widget.ACTION_REFRESH_WIDGET"
+        const val ACTION_SET_WIDGET_MOOD = "com.example.widget.ACTION_SET_WIDGET_MOOD"
+        const val EXTRA_WIDGET_MOOD = "extra_widget_mood"
+        const val EXTRA_AUTO_RECITE = "extra_auto_recite"
         const val PREFS_NAME = "kavya_setu_daily_widget_prefs"
         const val PREF_KEY_LAST_DATE = "pref_widget_last_date"
         const val PREF_KEY_OFFSET = "pref_widget_offset"
+        const val PREF_KEY_MOOD = "pref_widget_mood_filter"
         private const val WIDGET_ALARM_REQUEST_CODE = 9988
 
         fun updateAllWidgets(context: Context) {
@@ -62,7 +66,6 @@ class ShayariDailyWidgetProvider : AppWidgetProvider() {
             )
 
             try {
-                // Schedule repeating hourly refresh for dynamic poetry rotation and freshness
                 alarmManager.setInexactRepeating(
                     AlarmManager.ELAPSED_REALTIME,
                     android.os.SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_HOUR,
@@ -135,28 +138,34 @@ class ShayariDailyWidgetProvider : AppWidgetProvider() {
                 val todayStr = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
                 val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 val lastDate = prefs.getString(PREF_KEY_LAST_DATE, null)
+                val activeMood = prefs.getString(PREF_KEY_MOOD, "all") ?: "all"
                 val offset = if (lastDate == todayStr) {
                     prefs.getInt(PREF_KEY_OFFSET, 0)
                 } else {
-                    // New day (24-hour cycle rolled over) -> reset offset to today's natural pick
                     prefs.edit().putString(PREF_KEY_LAST_DATE, todayStr).putInt(PREF_KEY_OFFSET, 0).apply()
                     0
                 }
 
-                // Select featured poem from collection
                 val collection = database.shayariDao().getAllApprovedShayaris().firstOrNull() ?: emptyList()
                 val domainList = collection.map { it.toDomain() }
-                val featuredPoem = ShayariOfTheDayManager.selectDailyShayari(domainList, todayStr, offset)
-                    ?: database.shayariDao().getDailyPick().firstOrNull()?.toDomain()
-                    ?: domainList.firstOrNull()
+                val moodFiltered = if (activeMood == "all") {
+                    domainList
+                } else {
+                    val targetEmotion = Emotion.fromCode(activeMood)
+                    domainList.filter { Emotion.fromCode(it.emotion) == targetEmotion }.ifEmpty { domainList }
+                }
 
-                if (featuredPoem != null) {
+                val featuredPoem = ShayariOfTheDayManager.selectDailyShayari(moodFiltered, todayStr, offset)
+                    ?: database.shayariDao().getDailyPick().firstOrNull()?.toDomain()
+                    ?: moodFiltered.firstOrNull()
+
+                if (featuredPoem != null && activeMood == "all") {
                     database.shayariDao().clearDailyPicks()
                     database.shayariDao().setDailyPick(featuredPoem.id)
                 }
 
                 for (appWidgetId in appWidgetIds) {
-                    updateWidgetInstance(context, appWidgetManager, appWidgetId, featuredPoem)
+                    updateWidgetInstance(context, appWidgetManager, appWidgetId, featuredPoem, activeMood)
                 }
             } finally {
                 goAsync.finish()
@@ -166,11 +175,23 @@ class ShayariDailyWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH_WIDGET) {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val currentOffset = prefs.getInt(PREF_KEY_OFFSET, 0)
-            prefs.edit().putInt(PREF_KEY_OFFSET, currentOffset + 1).apply()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        var shouldUpdate = false
 
+        when (intent.action) {
+            ACTION_REFRESH_WIDGET -> {
+                val currentOffset = prefs.getInt(PREF_KEY_OFFSET, 0)
+                prefs.edit().putInt(PREF_KEY_OFFSET, currentOffset + 1).apply()
+                shouldUpdate = true
+            }
+            ACTION_SET_WIDGET_MOOD -> {
+                val requestedMood = intent.getStringExtra(EXTRA_WIDGET_MOOD) ?: "all"
+                prefs.edit().putString(PREF_KEY_MOOD, requestedMood).putInt(PREF_KEY_OFFSET, 0).apply()
+                shouldUpdate = true
+            }
+        }
+
+        if (shouldUpdate) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, ShayariDailyWidgetProvider::class.java)
             val ids = appWidgetManager.getAppWidgetIds(componentName)
@@ -184,7 +205,8 @@ class ShayariDailyWidgetProvider : AppWidgetProvider() {
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
-        shayari: Shayari?
+        shayari: Shayari?,
+        activeMood: String
     ) {
         val views = RemoteViews(context.packageName, R.layout.widget_shayari_daily)
 
@@ -213,6 +235,33 @@ class ShayariDailyWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_text_tag, "❤️ Ishq • हिंदी • Love")
         }
 
+        // Highlight active mood chip and wire mood click intents
+        val moodMappings = listOf(
+            Triple(R.id.widget_mood_all, "all", 101),
+            Triple(R.id.widget_mood_ishq, "ishq", 102),
+            Triple(R.id.widget_mood_sufi, "sufi", 103),
+            Triple(R.id.widget_mood_dard, "dard", 104),
+            Triple(R.id.widget_mood_prerna, "hausla", 105)
+        )
+        moodMappings.forEach { (viewId, moodCode, reqOffset) ->
+            val isSelected = activeMood.equals(moodCode, ignoreCase = true)
+            views.setTextColor(
+                viewId,
+                if (isSelected) Color.parseColor("#FFD4AF37") else Color.parseColor("#CCFFFFFF")
+            )
+            val moodIntent = Intent(context, ShayariDailyWidgetProvider::class.java).apply {
+                action = ACTION_SET_WIDGET_MOOD
+                putExtra(EXTRA_WIDGET_MOOD, moodCode)
+            }
+            val moodPending = PendingIntent.getBroadcast(
+                context,
+                appWidgetId * 10 + reqOffset,
+                moodIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(viewId, moodPending)
+        }
+
         // Tap on widget opens MainActivity with deep link directly to the featured poem
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -230,6 +279,25 @@ class ShayariDailyWidgetProvider : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         views.setOnClickPendingIntent(R.id.widget_root, openPendingIntent)
+
+        // One-tap Listen button launches MainActivity and immediately recites the widget verse
+        val listenIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("OPEN_SOURCE", "WIDGET_LISTEN")
+            putExtra(EXTRA_AUTO_RECITE, true)
+            if (shayari != null) {
+                data = Uri.parse("shayari://detail?id=${shayari.id}")
+                putExtra(ShayariFirebaseMessagingService.EXTRA_SHAYARI_ID, shayari.id)
+                putExtra("id", shayari.id)
+            }
+        }
+        val listenPendingIntent = PendingIntent.getActivity(
+            context,
+            appWidgetId + 5000,
+            listenIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_btn_listen, listenPendingIntent)
 
         // Refresh button click to cycle through the featured collection
         val refreshIntent = Intent(context, ShayariDailyWidgetProvider::class.java).apply {

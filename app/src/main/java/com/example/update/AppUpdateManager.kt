@@ -21,22 +21,22 @@ import kotlinx.coroutines.withContext
 data class AppUpdateInfo(
     val currentVersionCode: Int = BuildConfig.VERSION_CODE,
     val currentVersionName: String = BuildConfig.VERSION_NAME,
-    val latestVersionCode: Int = 15,
-    val latestVersionName: String = "v1.5.0",
+    val latestVersionCode: Int = 16,
+    val latestVersionName: String = "v1.6.0",
     val releaseDate: String = "December 2026",
     val isUpdateAvailable: Boolean = true,
     val isCritical: Boolean = false,
-    val updateSizeBytesMb: Float = 20.8f,
+    val updateSizeBytesMb: Float = 15.6f,
     val releaseHighlights: List<String> = listOf(
-        "📸 Kavya Lens (Multimodal Image-to-Poetry & Manuscript OCR): Zero-permission Android Photo Picker & Gemini AI visual poetry/OCR",
-        "🎼 Chhanda & Bahr Interactive Academy: Live Laghu/Guru syllable tapping pad, Ilm-e-Arooz & Odia Chhanda lessons & gamified quiz",
-        "🗺️ Kavya Yatra Literary Heritage Map: Interactive India & Odisha atlas (Delhi, Ganjam/Puri, Barpali, Kashi, Lahore, Santiniketan)",
-        "🎙️ Dual-Voice Mushaira Podcast Generator: 2-Host AI 'Story Behind the Sher' audio episodes in EN • HI • OR",
-        "📜 Personal Diwan & QR Anthology Chapbook Builder: Custom chapters, AI Foreword & deterministic vector QR deep links",
-        "🕯️ Ritu-Chakra Seasonal & Festival Auto-Curator: Automatic Varsha, Sharad/Kartika Purnima, Hemant & Basant feed curation"
+        "🌅 Smart Circadian Sanctuary Themes: Dynamic Subah Banaras, Dophahar Awadh, Shaam-e-Awadh & Shab-e-Mehfil adaptive palettes",
+        "✍️ Interactive Sher Completion & Rhyme Coach: Live offline Qafiya/Radif matcher, matra meter check & Gemini misra suggestions",
+        "📖 Tap-to-Define Poetic Lexicon: Word-by-word pronunciation & Classical Hindi/Urdu/Odia meaning popover right inside every card",
+        "🎙️ Recitation Voice & Ambient Mixer: Pace/pitch controls, sleep fade-out timer & atmospheric Tanpura/Monsoon blending",
+        "🏆 Daily Poetic Challenge & Chain Ghazals: Live ranked Radif competition + collaborative Mushaira threads with AI Ustād",
+        "🧭 Reading Insights & Taste Radar: Interactive pentagon Rasa chart, 7-day heatmap, offline draft versioning & mood widget actions"
     ),
     val playStoreUrl: String = "https://play.google.com/store/apps/details?id=com.niharsales.kavyasetu",
-    val directAabUrl: String = "https://ais-dev-om5rsf22wxxclflaszhhtg-613265325843.asia-east1.run.app/KavyaSetu-RELEASE-V15-4K-LATEST.aab"
+    val directAabUrl: String = "https://ais-dev-om5rsf22wxxclflaszhhtg-613265325843.asia-east1.run.app/KavyaSetu-RELEASE-V16-4K-LATEST.aab"
 )
 
 /**
@@ -135,14 +135,14 @@ object AppUpdateManager {
         val dismissedVersion = prefs.getInt(KEY_DISMISSED_VERSION, 0)
 
         // Target version code for next major feature bundle
-        val targetVersionCode = 15
+        val targetVersionCode = 16
         val isUpdateAvailable = targetVersionCode > currentVersionCode && (force || dismissedVersion < targetVersionCode)
 
         val info = AppUpdateInfo(
             currentVersionCode = currentVersionCode,
             currentVersionName = BuildConfig.VERSION_NAME,
             latestVersionCode = targetVersionCode,
-            latestVersionName = "v1.5.0",
+            latestVersionName = "v1.6.0",
             releaseDate = "December 2026",
             isUpdateAvailable = isUpdateAvailable,
             isCritical = false
@@ -204,15 +204,15 @@ object AppUpdateManager {
     /**
      * Simulates an in-app download stream with live progress for UI demonstration.
      */
-    fun simulateInAppDownload(totalMb: Float = 19.4f): Flow<UpdateDownloadState> = flow {
-        KavyaAnalytics.trackAutoUpdate("download_started", "v1.4.0", isAutomatic = false)
-        emit(UpdateDownloadState.Downloading(0.05f, 0.97f, totalMb))
+    fun simulateInAppDownload(totalMb: Float = 15.6f): Flow<UpdateDownloadState> = flow {
+        KavyaAnalytics.trackAutoUpdate("download_started", "v1.6.0", isAutomatic = false)
+        emit(UpdateDownloadState.Downloading(0.05f, 0.78f, totalMb))
         delay(300)
-        emit(UpdateDownloadState.Downloading(0.25f, 4.85f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.25f, 3.90f, totalMb))
         delay(400)
-        emit(UpdateDownloadState.Downloading(0.55f, 10.67f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.55f, 8.58f, totalMb))
         delay(400)
-        emit(UpdateDownloadState.Downloading(0.85f, 16.49f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.85f, 13.26f, totalMb))
         delay(350)
         emit(UpdateDownloadState.Downloading(1.0f, totalMb, totalMb))
         delay(250)
@@ -220,7 +220,7 @@ object AppUpdateManager {
         delay(500)
         emit(UpdateDownloadState.Installing)
         delay(600)
-        KavyaAnalytics.trackAutoUpdate("update_applied", "v1.4.0", isAutomatic = false)
+        KavyaAnalytics.trackAutoUpdate("update_applied", "v1.6.0", isAutomatic = false)
         emit(UpdateDownloadState.Idle)
     }
 
@@ -228,7 +228,7 @@ object AppUpdateManager {
      * Opens Google Play Store listing directly.
      */
     fun openGooglePlay(context: Context) {
-        KavyaAnalytics.trackAutoUpdate("play_store_opened", "v1.4.0", isAutomatic = false)
+        KavyaAnalytics.trackAutoUpdate("play_store_opened", "v1.6.0", isAutomatic = false)
         val packageName = context.packageName
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
@@ -250,7 +250,7 @@ object AppUpdateManager {
      * Opens direct download link in browser.
      */
     fun openDirectDownload(context: Context, url: String) {
-        KavyaAnalytics.trackAutoUpdate("direct_download_opened", "v1.4.0", isAutomatic = false)
+        KavyaAnalytics.trackAutoUpdate("direct_download_opened", "v1.6.0", isAutomatic = false)
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

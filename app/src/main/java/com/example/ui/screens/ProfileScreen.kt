@@ -340,30 +340,38 @@ fun ProfileScreen(
 
         // Primary Poet Hero Profile Card
         item {
+            val profileAccent = MaterialTheme.colorScheme.primary
             Card(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.4f))
+                border = BorderStroke(1.2.dp, profileAccent.copy(alpha = 0.45f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(com.example.ui.theme.ModifierFiligreeHelper.dailyPickFiligree())
+                        .padding(22.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Avatar Badge
+                        // Royal Gilded Avatar Medallion
                         Surface(
                             shape = CircleShape,
-                            color = AntiqueGold.copy(alpha = 0.2f),
-                            border = BorderStroke(2.dp, AntiqueGold),
-                            modifier = Modifier.size(68.dp)
+                            color = profileAccent.copy(alpha = 0.16f),
+                            border = BorderStroke(2.dp, profileAccent),
+                            modifier = Modifier.size(70.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = profile.displayName.take(1).uppercase(),
-                                    fontSize = 28.sp,
+                                    fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                    fontSize = 30.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AntiqueGold
+                                    color = profileAccent
                                 )
                             }
                         }
@@ -371,25 +379,30 @@ fun ProfileScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = profile.displayName,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Takhallus: '${profile.penName}'",
-                                fontSize = 14.sp,
-                                fontStyle = FontStyle.Italic,
-                                color = AntiqueGold
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                    fontStyle = FontStyle.Italic
+                                ),
+                                color = profileAccent
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
 
                             // Firebase Auth Status Indicator
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (profile.isGuest) AntiqueGold.copy(alpha = 0.15f) else VelvetRose.copy(alpha = 0.15f)
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (profile.isGuest) profileAccent.copy(alpha = 0.14f) else VelvetRose.copy(alpha = 0.15f)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -397,13 +410,12 @@ fun ProfileScreen(
                                         if (profile.isGuest) Icons.Default.AccountCircle else Icons.Default.VerifiedUser,
                                         contentDescription = null,
                                         modifier = Modifier.size(12.dp),
-                                        tint = if (profile.isGuest) AntiqueGold else VelvetRose
+                                        tint = if (profile.isGuest) profileAccent else VelvetRose
                                     )
                                     Text(
-                                        text = if (profile.isGuest) "Guest Poet (Local Mode)" else (profile.email ?: "Firebase Account"),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (profile.isGuest) AntiqueGold else VelvetRose
+                                        text = if (profile.isGuest) "Guest Poet • Local Sanctuary" else (profile.email ?: "Verified Poet"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (profile.isGuest) profileAccent else VelvetRose
                                     )
                                 }
                             }
@@ -413,55 +425,57 @@ fun ProfileScreen(
                             onClick = { showEditProfileDialog = true },
                             modifier = Modifier.testTag("edit_profile_button")
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit Profile", tint = AntiqueGold)
+                            Icon(Icons.Default.Edit, contentDescription = "Edit Profile", tint = profileAccent)
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = "\"${profile.bio}\"",
-                        fontSize = 13.sp,
-                        fontStyle = FontStyle.Italic,
-                        lineHeight = 20.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = com.example.ui.theme.CormorantGaramondFontFamily,
+                            fontStyle = FontStyle.Italic,
+                            fontSize = 17.sp,
+                            lineHeight = 24.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // Daily Streak Banner
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = AntiqueGold.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.35f)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = profileAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, profileAccent.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showStreakDialog = true }
                             .testTag("profile_streak_clickable_card")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(text = "🔥", fontSize = 20.sp)
                                 Column {
                                     Text(
-                                        text = "${poeticStreakState.currentStreak} Day Poetic Streak • ${poeticStreakState.streakTitle}",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        color = AntiqueGold
+                                        text = "${poeticStreakState.currentStreak}-Day Poetic Streak • ${poeticStreakState.streakTitle}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = profileAccent
                                     )
                                     Text(
-                                        text = if (poeticStreakState.isCompletedToday) "Today's goal completed • Tap to view streak journey" else "Streak pending today • Tap to complete & maintain",
-                                        fontSize = 11.sp,
-                                        color = if (poeticStreakState.isCompletedToday) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = if (poeticStreakState.isCompletedToday) "Today's goal completed • Tap to view journey" else "Streak pending today • Tap to keep it alive",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (poeticStreakState.isCompletedToday) com.example.ui.theme.EmeraldSage else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                             Text(
                                 text = "➔",
-                                color = AntiqueGold,
+                                color = profileAccent,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -498,6 +512,15 @@ fun ProfileScreen(
                     }
                 }
             }
+        }
+
+        // Reading Insights & Poetic Taste Radar (Compose Canvas + AI Poetic Persona)
+        item {
+            com.example.ui.components.PoeticTasteRadarCard(
+                savedShayaris = savedShayaris,
+                allShayaris = allShayaris,
+                streakDays = poeticStreakState.currentStreak
+            )
         }
 
         // Optional Google Sign-In Card (shown when browsing in Local Guest Mode)

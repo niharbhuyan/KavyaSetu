@@ -3,25 +3,34 @@ package com.example.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,27 +38,21 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FileDownloadDone
-import androidx.compose.material.icons.filled.Label
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Translate
-import com.example.util.SocialShareHelper
 import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,27 +60,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.example.util.PoetryScriptOption
-import com.example.util.ScriptTransliterator
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.ContentTranslationEntity
@@ -85,10 +88,20 @@ import com.example.data.model.Emotion
 import com.example.data.model.Language
 import com.example.data.model.Shayari
 import com.example.ui.theme.AntiqueGold
-import com.example.ui.theme.DeepMidnight
+import com.example.ui.theme.CormorantGaramondFontFamily
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.PlayfairDisplayFontFamily
+import com.example.ui.theme.PlusJakartaSansFontFamily
+import com.example.ui.theme.SaffronAmber
 import com.example.ui.theme.VelvetRose
+import com.example.ui.theme.emotionAccentColor
+import com.example.ui.theme.gildedCornerFiligree
 import com.example.util.AppLocaleManager
+import com.example.util.PoetryScriptOption
+import com.example.util.ScriptTransliterator
 import com.example.util.UiLocale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -115,6 +128,7 @@ fun ShayariCard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val isDark = LocalIsDarkTheme.current
     var showTranslations by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var selectedScript by remember(shayari.id) { mutableStateOf(PoetryScriptOption.ORIGINAL) }
@@ -123,38 +137,90 @@ fun ShayariCard(
         mutableStateOf(ScriptTransliterator.extractLocalHints(shayari.lines))
     }
     var isTransliterating by remember(shayari.id) { mutableStateOf(false) }
+    var showTapToDefineWords by remember(shayari.id) { mutableStateOf(false) }
+    var selectedLookupWord by remember(shayari.id) { mutableStateOf<String?>(null) }
+
     val emotion = Emotion.fromCode(shayari.emotion)
     val lang = Language.fromCode(shayari.language)
     val category = shayari.getCategoryEnum()
+    val emotionAccent = remember(emotion) { emotionAccentColor(emotion) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
 
     val resolvedFontFamily = when (poetryFontFamilyType) {
-        "sans" -> FontFamily.SansSerif
-        "mono" -> FontFamily.Monospace
-        else -> FontFamily.Serif
+        "sans" -> PlusJakartaSansFontFamily
+        "mono" -> JetBrainsMonoFontFamily
+        else -> CormorantGaramondFontFamily
     }
+
+    val likeScale by animateFloatAsState(
+        targetValue = if (shayari.isLiked) 1.18f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "like_bounce"
+    )
+    val saveScale by animateFloatAsState(
+        targetValue = if (shayari.isSaved) 1.15f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "save_bounce"
+    )
 
     Card(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onCardClick != null) Modifier.clickable { onCardClick() } else Modifier)
-            .animateContentSize()
+            .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
             .testTag("shayari_card_${shayari.id}"),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
         border = BorderStroke(
-            1.dp,
-            if (shayari.isDailyPick) AntiqueGold.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+            width = if (shayari.isDailyPick) 1.4.dp else 1.dp,
+            brush = if (shayari.isDailyPick) {
+                Brush.linearGradient(listOf(primaryAccent, VelvetRose.copy(alpha = 0.65f), primaryAccent))
+            } else {
+                Brush.linearGradient(
+                    listOf(
+                        emotionAccent.copy(alpha = if (isDark) 0.42f else 0.35f),
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    )
+                )
+            }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (shayari.isDailyPick) 6.dp else 2.dp)
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (shayari.isDailyPick) 6.dp else 2.dp
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                emotionAccent.copy(alpha = if (isDark) 0.08f else 0.05f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.92f, size.height * 0.08f),
+                            radius = size.width * 0.7f
+                        )
+                    )
+                }
+                .then(
+                    if (shayari.isDailyPick) {
+                        Modifier.gildedCornerFiligree(color = primaryAccent.copy(alpha = 0.4f))
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 20.dp, vertical = 18.dp)
         ) {
-            // Header: Daily Pick badge, Emotion & Language Chips
+            // Header: Daily Pick, Emotion Pill, Moderation & Script Language Tag
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -162,50 +228,53 @@ fun ShayariCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     if (shayari.isDailyPick) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = AntiqueGold.copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.6f))
+                            shape = RoundedCornerShape(999.dp),
+                            color = primaryAccent.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, primaryAccent.copy(alpha = 0.55f))
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("☀️", fontSize = 12.sp)
+                                Text("☀️", fontSize = 11.sp)
                                 Text(
-                                    "Morning Pick",
-                                    fontSize = 11.sp,
+                                    text = "Morning Pick",
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = AntiqueGold
+                                    color = primaryAccent
                                 )
                             }
                         }
                     }
 
-                    // Emotion Badge
+                    // Emotion Badge tinted with its poetic pigment
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
+                        shape = RoundedCornerShape(999.dp),
+                        color = emotionAccent.copy(alpha = if (isDark) 0.14f else 0.11f),
+                        border = BorderStroke(0.75.dp, emotionAccent.copy(alpha = 0.35f))
                     ) {
                         Text(
                             text = "${emotion.emoji} ${emotion.englishLabel}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
 
                     // Moderation Status Badge if pending or flagged
                     if (shayari.moderationStatus == "FLAGGED") {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = VelvetRose.copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.6f))
+                            shape = RoundedCornerShape(999.dp),
+                            color = VelvetRose.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.55f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -220,7 +289,7 @@ fun ShayariCard(
                                 )
                                 Text(
                                     "Auto-Flagged",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = VelvetRose
                                 )
@@ -228,51 +297,39 @@ fun ShayariCard(
                         }
                     } else if (shayari.moderationStatus == "PENDING") {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF39C12).copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, Color(0xFFF39C12).copy(alpha = 0.6f))
+                            shape = RoundedCornerShape(999.dp),
+                            color = SaffronAmber.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, SaffronAmber.copy(alpha = 0.55f))
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text("⏳", fontSize = 11.sp)
-                                Text(
-                                    "Under Review",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFF39C12)
-                                )
-                            }
+                            Text(
+                                text = "⏳ Review",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SaffronAmber,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
                         }
                     }
                 }
 
-                // Language tag
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Script Language Pill
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                 ) {
                     Text(
                         text = "${lang.scriptSample} ${lang.displayName}",
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-
-            // Quotation decorative mark
-            Icon(
-                imageVector = Icons.Default.FormatQuote,
-                contentDescription = null,
-                tint = AntiqueGold.copy(alpha = 0.45f),
-                modifier = Modifier.size(28.dp)
-            )
 
             // Resolve active translation override from Room content_translations schema if selected
             val activeTranslationEntity = remember(activeLangOverride, cachedTranslations) {
@@ -283,9 +340,9 @@ fun ShayariCard(
             val scriptAwareLineHeightMult = remember(activeLangOverride, shayari.language, poetryLineHeightMult) {
                 val targetCode = activeLangOverride ?: shayari.language.lowercase()
                 val minMult = when (targetCode) {
-                    "or", "odia" -> 1.64f
+                    "or", "odia" -> 1.66f
                     "hi", "hindi", "ur", "urdu" -> 1.58f
-                    else -> 1.38f
+                    else -> 1.42f
                 }
                 maxOf(poetryLineHeightMult, minMult)
             }
@@ -294,56 +351,128 @@ fun ShayariCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 4.dp),
+                        .padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "✨ ${activeTranslationEntity.title}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AntiqueGold
+                        style = MaterialTheme.typography.labelMedium,
+                        color = primaryAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = AntiqueGold.copy(alpha = 0.16f),
-                        border = BorderStroke(0.5.dp, AntiqueGold.copy(alpha = 0.5f))
+                        color = primaryAccent.copy(alpha = 0.14f),
+                        border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.45f))
                     ) {
                         Text(
                             text = if (activeTranslationEntity.isMachineTranslated) {
-                                "Gemini AI • ${activeTranslationEntity.languageCode.uppercase()} (${activeTranslationEntity.script})"
+                                "AI • ${activeTranslationEntity.languageCode.uppercase()}"
                             } else {
-                                "Room Schema • ${activeTranslationEntity.languageCode.uppercase()} (${activeTranslationEntity.script})"
+                                "Vault • ${activeTranslationEntity.languageCode.uppercase()}"
                             },
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AntiqueGold,
+                            color = primaryAccent,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
 
-            // Shayari lines in rich display
-            Text(
-                text = displayedText,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = poetryFontSizeSp.sp,
-                    lineHeight = (poetryFontSizeSp * scriptAwareLineHeightMult).sp,
-                    letterSpacing = 0.5.sp,
-                    fontFamily = resolvedFontFamily
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Start,
+            // Editorial Verse Canvas with Emotion Spine & Decorative Quote Mark
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp)
-                    .testTag("shayari_lines_text")
-            )
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    emotionAccent,
+                                    primaryAccent.copy(alpha = 0.7f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = Icons.Default.FormatQuote,
+                        contentDescription = null,
+                        tint = primaryAccent.copy(alpha = 0.4f),
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = displayedText,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = (poetryFontSizeSp + 1f).sp,
+                            lineHeight = ((poetryFontSizeSp + 1f) * scriptAwareLineHeightMult).sp,
+                            letterSpacing = 0.35.sp,
+                            fontFamily = resolvedFontFamily,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, bottom = 6.dp)
+                            .testTag("shayari_lines_text")
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            // Author Signature & Takhallus Seal
+            val userSeal by com.example.data.local.TakhallusSealManager.currentSeal.collectAsState()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (shayari.author.equals("You", ignoreCase = true) || shayari.penName.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(userSeal.inkColorHex).copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, Color(userSeal.inkColorHex).copy(alpha = 0.55f)),
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
+                        Text(
+                            text = "🪶 ${userSeal.takhallus.ifBlank { "شاعر" }}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(userSeal.inkColorHex),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
 
-            // Multi-Language Schema Switcher (Orig • EN • हिन्दी • ଓଡ଼ିଆ) backed by Room content_translations + Gemini AI
+                Text(
+                    text = "— ${shayari.author}${if (shayari.penName.isNotBlank()) " '${shayari.penName}'" else ""}",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = PlayfairDisplayFontFamily,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    ),
+                    color = primaryAccent
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Multi-Language Schema Switcher (Orig • EN • हिन्दी • ଓଡ଼ିଆ)
             if (onRequestTranslation != null) {
                 val cachedCodes = remember(cachedTranslations) {
                     cachedTranslations.map { it.languageCode.lowercase() }.toSet()
@@ -351,15 +480,16 @@ fun ShayariCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Translate,
                         contentDescription = null,
-                        tint = AntiqueGold,
-                        modifier = Modifier.size(15.dp)
+                        tint = primaryAccent,
+                        modifier = Modifier.size(14.dp)
                     )
                     val langOptions = listOf(
                         Triple("orig", "Orig", "Original"),
@@ -374,16 +504,16 @@ fun ShayariCard(
                         val isBusy = isTranslatingLangCode.equals(code, ignoreCase = true)
                         Surface(
                             onClick = { onRequestTranslation(code) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isActive) AntiqueGold else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isActive) primaryAccent else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                             border = BorderStroke(
                                 1.dp,
-                                if (isActive) AntiqueGold else if (isCached) AntiqueGold.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                if (isActive) primaryAccent else if (isCached) primaryAccent.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                             ),
                             modifier = Modifier.testTag("schema_lang_${shayari.id}_$code")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -391,14 +521,14 @@ fun ShayariCard(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(10.dp),
                                         strokeWidth = 1.5.dp,
-                                        color = if (isActive) DeepMidnight else AntiqueGold
+                                        color = if (isActive) MaterialTheme.colorScheme.onPrimary else primaryAccent
                                     )
                                 }
                                 Text(
                                     text = if (isCached && code != "orig") "$badge ✓" else badge,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isActive) DeepMidnight else MaterialTheme.colorScheme.onSurface
+                                    color = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -441,43 +571,57 @@ fun ShayariCard(
                 }
             )
 
-            // Author & Pen Name Signature with Takhallus Seal
-            val userSeal by com.example.data.local.TakhallusSealManager.currentSeal.collectAsState()
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (shayari.author.equals("You", ignoreCase = true) || shayari.penName.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(userSeal.inkColorHex).copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, Color(userSeal.inkColorHex).copy(alpha = 0.6f)),
-                        modifier = Modifier.padding(end = 8.dp)
-                    ) {
-                        Text(
-                            text = "🪶 ${userSeal.takhallus.ifBlank { "شاعر" }}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(userSeal.inkColorHex),
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+            // Interactive Word-by-Word Tap-to-Define Lexicon Strip
+            AnimatedVisibility(visible = showTapToDefineWords) {
+                val words = remember(displayedText) {
+                    com.example.util.WordLookupEngine.extractTappableWords(displayedText)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                            RoundedCornerShape(12.dp)
                         )
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = "Tap any word for pronunciation & etymology:",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primaryAccent
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        words.forEach { w ->
+                            val isBuiltIn = com.example.util.WordLookupEngine.quickOfflineMatch(w) != null
+                            Surface(
+                                onClick = { selectedLookupWord = w },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isBuiltIn) primaryAccent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    if (isBuiltIn) primaryAccent.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                ),
+                                modifier = Modifier.testTag("tap_word_${shayari.id}_$w")
+                            ) {
+                                Text(
+                                    text = if (isBuiltIn) "$w •" else w,
+                                    fontSize = 12.sp,
+                                    color = if (isBuiltIn) primaryAccent else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
-
-                Text(
-                    text = "— ${shayari.author}${if (shayari.penName.isNotBlank()) " '${shayari.penName}'" else ""}",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp
-                    ),
-                    color = AntiqueGold
-                )
             }
 
-            // Category & Tag Indicators Row
+            // Category & Hashtag Row
             val activeUiLocale by AppLocaleManager.currentLocale.collectAsState()
             Row(
                 modifier = Modifier
@@ -487,33 +631,33 @@ fun ShayariCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = AntiqueGold.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(999.dp),
+                    color = primaryAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
                     onClick = { onEditCategoryClick?.invoke(shayari) },
                     modifier = Modifier.testTag("category_tag_badge_${shayari.id}")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(category.emoji, fontSize = 12.sp)
+                        Text(category.emoji, fontSize = 11.sp)
                         Text(
                             text = when (activeUiLocale) {
                                 UiLocale.HINDI -> category.hindiName
                                 UiLocale.ODIA -> category.odiaName
                                 UiLocale.ENGLISH -> category.displayName
                             },
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = AntiqueGold
+                            color = primaryAccent
                         )
                         if (onEditCategoryClick != null) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = "Edit Category",
-                                tint = AntiqueGold.copy(alpha = 0.7f),
+                                tint = primaryAccent.copy(alpha = 0.7f),
                                 modifier = Modifier.size(11.dp)
                             )
                         }
@@ -528,7 +672,7 @@ fun ShayariCard(
                         shayari.tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(2).forEach { tag ->
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
                             ) {
                                 Text(
@@ -543,39 +687,46 @@ fun ShayariCard(
                 }
             }
 
-            // Translations view toggle
+            // Collapsible Multilingual Translations Drawer
             if (shayari.translationEnglish.isNotBlank() || shayari.translationHindi.isNotBlank() || shayari.translationOdia.isNotBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showTranslations = !showTranslations }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    onClick = { showTranslations = !showTranslations },
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Translate,
-                        contentDescription = "Translations",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = if (showTranslations) "Hide Translations" else "Multilingual Translations (English • हिंदी • ଓଡ଼ିଆ)",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Translate,
+                            contentDescription = "Translations",
+                            tint = primaryAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (showTranslations) "Hide Translations" else "Read Translations (EN • हिंदी • ଓଡ଼ିଆ)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
-                AnimatedVisibility(visible = showTranslations) {
+                AnimatedVisibility(
+                    visible = showTranslations,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
                             .background(
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                                RoundedCornerShape(12.dp)
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                RoundedCornerShape(14.dp)
                             )
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -583,118 +734,127 @@ fun ShayariCard(
                         if (shayari.translationEnglish.isNotBlank()) {
                             Text(
                                 text = "🇬🇧 English: ${shayari.translationEnglish}",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                lineHeight = 18.sp
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         if (shayari.translationHindi.isNotBlank()) {
                             Text(
                                 text = "🇮🇳 हिंदी: ${shayari.translationHindi}",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                lineHeight = 18.sp
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         if (shayari.translationOdia.isNotBlank()) {
                             Text(
                                 text = "🇮🇳 ଓଡ଼ିଆ: ${shayari.translationOdia}",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                lineHeight = 18.sp
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
             }
 
-            // Poetic analysis box if available
+            // Poetic Analysis Highlight if present
             if (shayari.poeticAnalysis.isNotBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
-                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.3f)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier.padding(11.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = AntiqueGold,
+                            tint = primaryAccent,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = shayari.poeticAnalysis,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            lineHeight = 17.sp
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Action Bar: Like, Save, Recite Audio, Visual Card Studio, Copy, Social Share
+            // Primary Action Row (Spacious & Accessible — never cramped on narrow screens)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Like button & count
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onLikeClick,
-                        modifier = Modifier.testTag("like_button_${shayari.id}")
+                // Like Pill with spring bounce
+                Surface(
+                    onClick = onLikeClick,
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (shayari.isLiked) VelvetRose.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (shayari.isLiked) VelvetRose.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    ),
+                    modifier = Modifier.testTag("like_button_${shayari.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = if (shayari.isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Like",
-                            tint = if (shayari.isLiked) VelvetRose else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (shayari.isLiked) VelvetRose else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .scale(likeScale)
+                        )
+                        Text(
+                            text = "${shayari.likesCount}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (shayari.isLiked) VelvetRose else MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    Text(
-                        text = "${shayari.likesCount}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (shayari.isLiked) VelvetRose else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
 
-                // Recite button
-                IconButton(
+                // Listen / Recite Pill
+                Surface(
                     onClick = { onReciteClick(shayari.lines, shayari.language) },
+                    shape = RoundedCornerShape(999.dp),
+                    color = primaryAccent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, primaryAccent.copy(alpha = 0.4f)),
                     modifier = Modifier.testTag("recite_button_${shayari.id}")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.VolumeUp,
-                        contentDescription = "Recite Shayari",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Mushaira Studio Recital Recorder
-                if (onOpenMushairaStudio != null) {
-                    IconButton(
-                        onClick = { onOpenMushairaStudio(shayari) },
-                        modifier = Modifier.testTag("mushaira_button_${shayari.id}")
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Mic,
-                            contentDescription = "Record Recital in Mushaira Studio",
-                            tint = VelvetRose
+                            imageVector = Icons.Default.VolumeUp,
+                            contentDescription = "Recite Shayari",
+                            tint = primaryAccent,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "Recite",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = primaryAccent
                         )
                     }
                 }
 
-                // Bookmark / Save button
+                // Save Bookmark with spring bounce
                 IconButton(
                     onClick = onSaveClick,
                     modifier = Modifier.testTag("save_button_${shayari.id}")
@@ -702,58 +862,12 @@ fun ShayariCard(
                     Icon(
                         imageVector = if (shayari.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         contentDescription = "Save to favorites",
-                        tint = if (shayari.isSaved) AntiqueGold else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (shayari.isSaved) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.scale(saveScale)
                     )
                 }
 
-                // Offline Download button
-                if (onDownloadClick != null) {
-                    IconButton(
-                        onClick = {
-                            onDownloadClick()
-                            val msg = if (shayari.isDownloaded) "Removed from offline storage" else "Downloaded for offline access"
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.testTag("download_button_${shayari.id}")
-                    ) {
-                        Icon(
-                            imageVector = if (shayari.isDownloaded) Icons.Default.FileDownloadDone else Icons.Default.Download,
-                            contentDescription = if (shayari.isDownloaded) "Downloaded Offline" else "Download for Offline",
-                            tint = if (shayari.isDownloaded) AntiqueGold else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Copy to clipboard
-                IconButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val textToCopy = "🖋️ *Kavya Setu • काव्यसेतु*\n\n${shayari.lines}\n\n— ${shayari.author}\n— Watermark: Kavya Setu (Built by Nihar Sales)\n#KavyaSetu #Poetry #Shayari"
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Shayari", textToCopy))
-                        Toast.makeText(context, "Shayari copied with Kavya Setu watermark", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.testTag("copy_button_${shayari.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = "Copy text",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Visual Card Studio dialog opener
-                IconButton(
-                    onClick = { onOpenCardStudio(shayari) },
-                    modifier = Modifier.testTag("card_studio_button_${shayari.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Palette,
-                        contentDescription = "Design Quote Card",
-                        tint = AntiqueGold
-                    )
-                }
-
-                // Direct Social Share Intent with Format Selector
+                // Social Share
                 IconButton(
                     onClick = { showShareDialog = true },
                     modifier = Modifier.testTag("share_button_${shayari.id}")
@@ -765,7 +879,89 @@ fun ShayariCard(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Secondary Studio & Utility Action Strip (Horizontally scrollable, crisp pills)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ShayariUtilityPill(
+                    icon = Icons.Default.Palette,
+                    label = "Card Art",
+                    tint = primaryAccent,
+                    onClick = { onOpenCardStudio(shayari) },
+                    testTag = "card_studio_button_${shayari.id}"
+                )
+
+                if (onOpenMushairaStudio != null) {
+                    ShayariUtilityPill(
+                        icon = Icons.Default.Mic,
+                        label = "Recital Mic",
+                        tint = VelvetRose,
+                        onClick = { onOpenMushairaStudio(shayari) },
+                        testTag = "mushaira_button_${shayari.id}"
+                    )
+                }
+
+                if (onDownloadClick != null) {
+                    ShayariUtilityPill(
+                        icon = if (shayari.isDownloaded) Icons.Default.FileDownloadDone else Icons.Default.Download,
+                        label = if (shayari.isDownloaded) "Saved Offline" else "Offline",
+                        tint = if (shayari.isDownloaded) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = {
+                            onDownloadClick()
+                            val msg = if (shayari.isDownloaded) "Removed from offline storage" else "Downloaded for offline access"
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        },
+                        testTag = "download_button_${shayari.id}"
+                    )
+                }
+
+                ShayariUtilityPill(
+                    icon = Icons.Default.ContentCopy,
+                    label = "Copy",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val textToCopy = "🖋️ *Kavya Setu • काव्यसेतु*\n\n${shayari.lines}\n\n— ${shayari.author}\n— Watermark: Kavya Setu (Built by Nihar Sales)\n#KavyaSetu #Poetry #Shayari"
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Shayari", textToCopy))
+                        Toast.makeText(context, "Shayari copied with Kavya Setu watermark", Toast.LENGTH_SHORT).show()
+                    },
+                    testTag = "copy_button_${shayari.id}"
+                )
+
+                ShayariUtilityPill(
+                    icon = Icons.Default.AutoAwesome,
+                    label = if (isAnalyzing) "Analyzing..." else "AI Insight",
+                    tint = primaryAccent,
+                    onClick = { onAnalyzeWithGemini(shayari) },
+                    testTag = "analyze_ai_button_${shayari.id}"
+                )
+
+                ShayariUtilityPill(
+                    icon = Icons.Default.Translate,
+                    label = if (showTapToDefineWords) "Hide Words" else "Define Words",
+                    tint = if (showTapToDefineWords) VelvetRose else primaryAccent,
+                    onClick = { showTapToDefineWords = !showTapToDefineWords },
+                    testTag = "define_words_button_${shayari.id}"
+                )
+            }
         }
+    }
+
+    if (selectedLookupWord != null) {
+        WordLookupPopoverDialog(
+            word = selectedLookupWord!!,
+            verseContext = shayari.lines,
+            languageCode = shayari.language,
+            onPronounce = { w, langCode -> onReciteClick(w, langCode) },
+            onDismiss = { selectedLookupWord = null }
+        )
     }
 
     if (showShareDialog) {
@@ -779,5 +975,40 @@ fun ShayariCard(
             id = shayari.id,
             onDismiss = { showShareDialog = false }
         )
+    }
+}
+
+@Composable
+private fun ShayariUtilityPill(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+        modifier = Modifier.testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }

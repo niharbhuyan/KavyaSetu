@@ -1,66 +1,45 @@
-# Kavya Setu ProGuard / R8 Optimization & Obfuscation Configuration
+# Kavya Setu ProGuard / R8 Optimization & Shrinking Configuration
+#
+# Libraries bundled via AAR (Firebase, Google Play Services, Room, WorkManager,
+# Credentials, Coroutines, Jetpack Compose) ship their own minimal consumer rules.
+# Avoid broad package-level `-keep class ...** { *; }` rules so R8 Full Mode can
+# tree-shake unused classes, strip dead reflection metadata, and minimize bundle size.
 
-# Preserve line numbers and source files for Google Play Console deobfuscation
+# ---------------------------------------------------------------------------
+# 1. Crash Reporting & Deobfuscation (Google Play Console)
+# ---------------------------------------------------------------------------
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Allow R8 to ignore unresolved references in third-party libraries
--ignorewarnings
+# Preserve generic signatures & runtime annotations needed by Firestore / Moshi
+-keepattributes Signature,RuntimeVisibleAnnotations
 
-# Model & Local Storage Preservation
--keep class com.example.data.model.** { *; }
--keep class com.example.data.local.** { *; }
--keepclassmembers class com.example.data.model.** { *; }
--keepclassmembers class com.example.data.local.** { *; }
-
-# Room Database
--keep class androidx.room.** { *; }
--keep class * extends androidx.room.RoomDatabase { *; }
--keep @androidx.room.Entity class * { *; }
--keep @androidx.room.Dao interface * { *; }
--dontwarn androidx.room.paging.**
-
-# Moshi / JSON Serialization
--keepclassmembers class * {
-    @com.squareup.moshi.* <fields>;
-}
--keep @com.squareup.moshi.JsonClass class * { *; }
--keep class * extends com.squareup.moshi.JsonAdapter { *; }
--keep class com.squareup.moshi.** { *; }
--dontwarn com.squareup.moshi.**
-
-# Retrofit & OkHttp
--dontwarn okio.**
--dontwarn retrofit2.**
--dontwarn okhttp3.**
--keep class retrofit2.** { *; }
--keepclasseswithmembers class * {
-    @retrofit2.http.* <methods>;
+# ---------------------------------------------------------------------------
+# 2. Firestore DocumentSnapshot.toObject(...) DTOs
+# ---------------------------------------------------------------------------
+# Keep only explicitly annotated Firestore DTOs in com.example.firebase so R8
+# can freely shrink and obfuscate all other UI/domain models and local managers.
+-keep @com.google.firebase.firestore.IgnoreExtraProperties class com.example.firebase.** {
+    public <init>(...);
+    <fields>;
+    public <methods>;
 }
 
-# Firebase & Google Play Services
--keep class com.google.firebase.** { *; }
--keep class com.google.android.gms.** { *; }
--dontwarn com.google.firebase.**
--dontwarn com.google.android.gms.**
--dontwarn com.google.android.gms.internal.recaptchabase.**
+# ---------------------------------------------------------------------------
+# 3. Moshi Compile-Time Codegen Adapters (Zero kotlin-reflect overhead)
+# ---------------------------------------------------------------------------
+# GeneratedPoemManager uses KSP-generated JsonAdapters via Moshi.Builder().build().
+# Preserve only the generated JsonAdapter constructors looked up by Moshi.
+-keepclasseswithmembers class com.example.** extends com.squareup.moshi.JsonAdapter {
+    public <init>(com.squareup.moshi.Moshi);
+}
 
-# Google Mobile Ads (AdMob)
--keep class com.google.android.gms.ads.** { *; }
--keep public class com.google.ads.mediation.** { *; }
--keep class com.google.ads.mediation.admob.AdMobAdapter { *; }
--dontwarn com.google.android.gms.ads.**
-
-# Coroutines
--keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
--keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
--dontwarn kotlinx.coroutines.**
-
-# Coil Image Loading
--keep class coil.** { *; }
--dontwarn coil.**
-
-# Keep Firebase Analytics Connector interface for Dynamic Links & Cloud Messaging
--keep class com.google.firebase.analytics.connector.** { *; }
--dontwarn com.google.firebase.analytics.connector.**
+# ---------------------------------------------------------------------------
+# 4. Release Log Stripping (Eliminates verbose/debug log calls & string allocs)
+# ---------------------------------------------------------------------------
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

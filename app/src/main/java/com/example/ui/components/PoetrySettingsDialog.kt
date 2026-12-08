@@ -402,6 +402,84 @@ fun PoetrySettingsDialog(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // SMART CIRCADIAN SANCTUARY THEMES
+                val circadianState by com.example.data.local.CircadianThemeManager.themeState.collectAsState()
+                val circadianContext = androidx.compose.ui.platform.LocalContext.current
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(circadianState.activePhase.emoji, fontSize = 16.sp)
+                        Column {
+                            Text(
+                                text = "Circadian Sanctuary Atmosphere",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = circadianState.activePhase.title + " • " + circadianState.activePhase.subtitle,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    FilterChip(
+                        selected = circadianState.autoEnabled,
+                        onClick = {
+                            com.example.data.local.CircadianThemeManager.setAutoMode(
+                                circadianContext,
+                                !circadianState.autoEnabled
+                            )
+                        },
+                        label = { Text(if (circadianState.autoEnabled) "Auto" else "Manual", fontSize = 10.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
+                            selectedLabelColor = AntiqueGold
+                        ),
+                        modifier = Modifier.testTag("circadian_auto_chip")
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    com.example.data.local.CircadianPhase.entries.forEach { phase ->
+                        val isActivePhase = circadianState.activePhase == phase
+                        FilterChip(
+                            selected = isActivePhase,
+                            onClick = {
+                                com.example.data.local.CircadianThemeManager.selectManualPhase(circadianContext, phase)
+                            },
+                            label = {
+                                Text(
+                                    text = "${phase.emoji} ${phase.title.substringBefore(" ")}",
+                                    fontSize = 11.sp
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
+                                selectedLabelColor = AntiqueGold
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isActivePhase,
+                                borderColor = if (isActivePhase) AntiqueGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier.testTag("circadian_phase_${phase.id}")
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(18.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(14.dp))

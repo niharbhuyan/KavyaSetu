@@ -130,11 +130,13 @@ object HourlySyncManager {
             Log.w(TAG, "Widget refresh error: ${e.message}")
         }
 
-        // 4. Update Tarhi Mushaira, Raat Mehfil, Bait-Bazi daily opener, Ritu-Chakra & 4K Wallpaper Scheduler
+        // 4. Update Tarhi Mushaira, Raat Mehfil, Bait-Bazi daily opener, Ritu-Chakra, Circadian Theme, Daily Challenge & 4K Wallpaper Scheduler
         try {
             com.example.data.local.TarhiMushairaManager.resolveCurrentChallenge()
             com.example.data.local.RaatMehfilManager.refreshMidnightStatus()
             com.example.ui.components.BaitBaziManager.rotateDailyOpener(context)
+            com.example.data.local.CircadianThemeManager.refreshCurrentPhase()
+            com.example.data.local.PoeticChallengeManager.refreshDailyPrompt()
             val currentRitu = com.example.ui.components.RituChakraManager.resolveCurrentSeason()
             val wallpaperSet = com.example.util.WallpaperSchedulerManager.runScheduledWallpaperUpdate(
                 context = context,

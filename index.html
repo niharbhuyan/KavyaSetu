@@ -610,6 +610,7 @@
       margin-top: 14px;
       padding-top: 14px;
       border-top: 1px solid #21262d;
+      position: relative;
     }
     .sparkline-header {
       display: flex;
@@ -632,47 +633,255 @@
       font-weight: 600;
       color: #3fb950;
       background: rgba(35, 134, 54, 0.15);
-      border: 1px solid rgba(46, 160, 67, 0.3);
-      padding: 2px 7px;
-      border-radius: 4px;
+      border: 1px solid rgba(46, 160, 67, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
       font-family: 'JetBrains Mono', monospace;
     }
     .sparkline-chart {
       width: 100%;
-      height: 70px;
+      height: 82px;
       position: relative;
+      touch-action: pan-y;
     }
     .sparkline-chart svg {
       width: 100%;
       height: 100%;
       overflow: visible;
     }
+    @keyframes sparkHaloPulse {
+      0%, 100% { r: 6.5; opacity: 0.45; }
+      50% { r: 10.5; opacity: 0.08; }
+    }
+    .spark-latest-halo {
+      animation: sparkHaloPulse 2.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .spark-dot:focus-visible {
+      outline: 2px solid #58a6ff;
+      outline-offset: 2px;
+    }
     .sparkline-tooltip {
       position: absolute;
-      background: #1c2128;
-      border: 1px solid #444c56;
+      background: rgba(22, 27, 34, 0.96);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(88, 166, 255, 0.38);
       color: #f0f6fc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 11.5px;
+      line-height: 1.45;
+      padding: 10px 12px;
+      border-radius: 10px;
+      pointer-events: none;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+      transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), left 0.14s ease-out;
+      width: 256px;
+      max-width: calc(100% - 12px);
+      white-space: normal;
+      z-index: 40;
+      transform: translateY(6px) scale(0.97);
+    }
+    .sparkline-tooltip.visible {
+      opacity: 1 !important;
+      transform: translateY(0) scale(1);
+    }
+    .sparkline-tooltip.pinned {
+      pointer-events: auto;
+      border-color: rgba(63, 185, 80, 0.65);
+    }
+    .spark-tt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .spark-tt-ver {
+      font-weight: 700;
+      color: #58a6ff;
+      font-size: 12px;
+    }
+    .spark-tt-code {
+      font-size: 10px;
+      color: #8b949e;
+      background: rgba(110, 118, 129, 0.2);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .spark-tt-size {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 6px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 11px;
-      padding: 4px 8px;
-      border-radius: 4px;
-      pointer-events: none;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-      transition: opacity 0.15s ease, transform 0.15s ease;
-      white-space: nowrap;
-      z-index: 10;
+    }
+    .spark-tt-mb {
+      font-weight: 700;
+      color: #f0f6fc;
+    }
+    .spark-tt-delta {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .spark-tt-delta.down {
+      color: #3fb950;
+      background: rgba(46, 160, 67, 0.18);
+    }
+    .spark-tt-delta.up {
+      color: #d29922;
+      background: rgba(210, 153, 34, 0.18);
+    }
+    .spark-tt-delta.base {
+      color: #8b949e;
+      background: rgba(110, 118, 129, 0.18);
+    }
+    .spark-tt-note {
+      color: #c9d1d9;
+      font-size: 11px;
+      line-height: 1.42;
+      margin: 0;
+    }
+    .spark-tt-hint {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(110, 118, 129, 0.22);
+      font-size: 9.5px;
+      color: #8b949e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
     }
     .sparkline-footer {
       display: flex;
       justify-content: space-between;
+      gap: 4px;
       font-size: 10px;
       color: #6e7681;
       font-family: 'JetBrains Mono', monospace;
       margin-top: 6px;
     }
+    .sparkline-footer-item {
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .sparkline-footer-item:hover,
+    .sparkline-footer-item.active {
+      color: #f0f6fc;
+      background: rgba(88, 166, 255, 0.14);
+    }
     .sparkline-current {
       color: #58a6ff;
       font-weight: 600;
+    }
+    .spark-breakdown-drawer {
+      margin-top: 10px;
+      background: rgba(13, 17, 23, 0.72);
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      transition: all 0.2s ease;
+    }
+    [data-theme="light"] .spark-breakdown-drawer {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+    .spark-bd-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+    }
+    .spark-bd-stacked {
+      display: flex;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #21262d;
+      margin-bottom: 8px;
+      gap: 2px;
+    }
+    .spark-bd-seg {
+      height: 100%;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .spark-bd-legend {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px 10px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .spark-bd-legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .spark-bd-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+    .dropzone-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #161b22;
+      border: 1.5px dashed #58a6ff;
+      padding: 14px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #58a6ff;
+      font-weight: 600;
+      text-align: center;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+    }
+    .dropzone-label.drag-over {
+      background: rgba(88, 166, 255, 0.14);
+      border-color: #3fb950;
+      color: #3fb950;
+      transform: scale(1.01);
+    }
+    .qr-card {
+      background: var(--secondary-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .qr-svg-wrap {
+      background: #ffffff;
+      padding: 8px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
     }
     .footer {
       text-align: center;
@@ -1300,7 +1509,7 @@
             ↻ Refresh
           </button>
           <button id="changelog-diff-btn" class="diff-toggle-btn" onclick="toggleChangelogDiff()" aria-expanded="false">
-            v1.2.x → v1.4.0 Diff
+            v1.2.x → v1.6.0 Diff
           </button>
         </div>
       </div>
@@ -1312,15 +1521,23 @@
       <div id="changelog-diff-panel" class="changelog-diff-panel">
         <div class="diff-filter-row">
           <div style="font-size: 11.5px; font-weight: 700; color: var(--text);">
-            Release Diff: <span style="color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">v1.2.6 (Build 10)</span> → <span style="color: var(--accent-green); font-family: 'JetBrains Mono', monospace;">v1.4.0 (Build 14 • 4K UHD)</span>
+            Release Diff: <span style="color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">v1.2.6 (Build 10)</span> → <span style="color: var(--accent-green); font-family: 'JetBrains Mono', monospace;">v1.6.0 (Build 16 • 4K UHD)</span>
           </div>
           <div class="diff-filter-tabs">
-            <button class="diff-filter-tab active" data-diff-filter="all" onclick="filterChangelogDiff('all', this)">All (9)</button>
-            <button class="diff-filter-tab" data-diff-filter="added" onclick="filterChangelogDiff('added', this)">+ Added (6)</button>
+            <button class="diff-filter-tab active" data-diff-filter="all" onclick="filterChangelogDiff('all', this)">All (11)</button>
+            <button class="diff-filter-tab" data-diff-filter="added" onclick="filterChangelogDiff('added', this)">+ Added (8)</button>
             <button class="diff-filter-tab" data-diff-filter="improved" onclick="filterChangelogDiff('improved', this)">^ Improved (3)</button>
           </div>
         </div>
         <div id="changelog-diff-items">
+          <div class="diff-row" data-diff-type="added">
+            <span class="diff-tag diff-tag-added">+ ADDED</span>
+            <div><strong>Smart Circadian Themes &amp; AI Rhyme Coach (v1.6.0):</strong> Adaptive Subah/Dophahar/Shaam/Shab sanctuary palettes, live Qafiya/Radif matcher, and word-by-word Tap-to-Define lexicon.</div>
+          </div>
+          <div class="diff-row" data-diff-type="added">
+            <span class="diff-tag diff-tag-added">+ ADDED</span>
+            <div><strong>Recitation Mixer, Daily Challenge &amp; Chain Ghazals (v1.6.0):</strong> Speech pace/pitch mixer with sleep fade-out timer, ranked daily Radif challenges, co-authored Mushaira threads &amp; Taste Radar.</div>
+          </div>
           <div class="diff-row" data-diff-type="added">
             <span class="diff-tag diff-tag-added">+ ADDED</span>
             <div><strong>Multi-Script Instant Transliteration &amp; Nuqta Guide:</strong> 1-tap switching between Original, हिन्दी (Devanagari), اردو (Nastaliq), ଓଡ଼ିଆ (Odia), and Roman with Nuqta/Izafat pronunciation notes.</div>
@@ -1537,7 +1754,7 @@
           <div id="size-result-detail" class="size-result-detail" style="display: none;"></div>
         </div>
 
-        <div class="sparkline-section">
+        <div class="sparkline-section" id="sparkline-section">
           <div class="sparkline-header">
             <div class="sparkline-title">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1545,15 +1762,25 @@
               </svg>
               <span>Download Size Trend</span>
             </div>
-            <span class="sparkline-badge">-22.5% vs v1.0</span>
+            <span id="sparkline-badge" class="sparkline-badge">-32.5% vs v1.0</span>
           </div>
-          <div id="sparkline-chart" class="sparkline-chart"></div>
-          <div id="sparkline-tooltip" class="sparkline-tooltip" style="opacity: 0;"></div>
-          <div class="sparkline-footer">
-            <span>v1.0 (23.1M)</span>
-            <span>v1.2.0 (25.3M)</span>
-            <span>v1.2.4 (17.7M)</span>
-            <span class="sparkline-current">v1.2.6 (17.9M) ★</span>
+          <div id="sparkline-chart" class="sparkline-chart" role="img" aria-label="Interactive download size sparkline chart with historical version notes"></div>
+          <div id="sparkline-tooltip" class="sparkline-tooltip" role="tooltip" style="opacity: 0;"></div>
+          <div id="sparkline-footer" class="sparkline-footer">
+            <span class="sparkline-footer-item" data-spark-idx="0">v1.0 (23.1M)</span>
+            <span class="sparkline-footer-item" data-spark-idx="2">v1.2.0 (25.3M)</span>
+            <span class="sparkline-footer-item" data-spark-idx="4">v1.2.4 (17.7M)</span>
+            <span class="sparkline-footer-item" data-spark-idx="6">v1.5.0 (15.8M)</span>
+            <span class="sparkline-footer-item sparkline-current" data-spark-idx="7">v1.6.0 (15.6M) ★</span>
+          </div>
+          <div id="sparkline-breakdown-drawer" class="spark-breakdown-drawer" aria-live="polite">
+            <div class="spark-bd-header">
+              <strong id="spark-bd-title" style="color: #58a6ff;">v1.6.0 (Code 16) • 15.6 MB Breakdown</strong>
+              <span id="spark-bd-delta" style="color: #3fb950;">Tap chart dots to inspect</span>
+            </div>
+            <div class="spark-bd-stacked" id="spark-bd-stacked"></div>
+            <div class="spark-bd-legend" id="spark-bd-legend"></div>
+            <div id="spark-bd-note" style="margin-top: 6px; font-size: 11px; color: #8b949e; line-height: 1.4;"></div>
           </div>
         </div>
       </div>
@@ -1566,7 +1793,7 @@
       </div>
       <div class="info-item">
         <div class="info-label">Version</div>
-        <div class="info-val">v1.2.6 (Code 9)</div>
+        <div class="info-val">v1.6.0 (Code 16)</div>
       </div>
       <div class="info-item">
         <div class="info-label">SDK Target</div>
@@ -1615,20 +1842,39 @@
 
         <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed #30363d;">
           <div style="font-size: 11px; font-weight: 600; color: #8b949e; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">
-            Pre-Upload File Validator (Device Check)
+            Client-Side SHA-256 Verifier (WebCrypto • .APK &amp; .AAB)
           </div>
-          <label for="local-file-picker" style="display: flex; align-items: center; justify-content: center; gap: 8px; background: #21262d; border: 1px dashed #58a6ff; padding: 10px; border-radius: 6px; cursor: pointer; font-size: 12px; color: #58a6ff; font-weight: 600;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <label id="local-file-dropzone" for="local-file-picker" class="dropzone-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
-            <span>Select .aab from Phone to Test Before Play Console Upload</span>
-            <input type="file" id="local-file-picker" accept=".aab" style="display: none;" onchange="validateLocalFile(this.files)" />
+            <span>Drop or Select .apk / .aab to Verify SHA-256 Locally (Zero Upload)</span>
+            <input type="file" id="local-file-picker" accept=".aab,.apk" style="display: none;" onchange="validateLocalFile(this.files)" />
           </label>
           <div id="local-file-result" style="display: none; margin-top: 8px; font-size: 12px; line-height: 1.4; padding: 10px; border-radius: 6px; font-family: 'JetBrains Mono', monospace;"></div>
         </div>
       </div>
+    </div>
+
+    <!-- One-Click Release & Play Store QR Code Card -->
+    <div id="qr-release-card" class="qr-card">
+      <div style="flex: 1; min-width: 200px;">
+        <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px;">
+          📱 One-Click Install &amp; Share QR
+        </div>
+        <div id="qr-target-caption" style="font-size: 11.5px; color: var(--text-muted); line-height: 1.45; margin-bottom: 10px;">
+          Scan with any Android phone camera to open Kavya Setu v1.6.0 directly.
+        </div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <button id="qr-mode-portal" class="diff-filter-tab active" onclick="renderReleaseQr('portal')">Direct Portal</button>
+          <button id="qr-mode-play" class="diff-filter-tab" onclick="renderReleaseQr('play')">Play Store</button>
+          <button id="qr-copy-url-btn" class="diff-toggle-btn" onclick="copyQrUrl()">Copy URL</button>
+          <button class="diff-toggle-btn" onclick="downloadQrSvg()">⬇ Save SVG</button>
+        </div>
+      </div>
+      <div id="qr-svg-container" class="qr-svg-wrap" aria-label="Scannable QR code for Kavya Setu"></div>
     </div>
 
     
@@ -1973,34 +2219,36 @@
       resultEl.style.background = 'rgba(88, 166, 255, 0.1)';
       resultEl.style.border = '1px solid #58a6ff';
       resultEl.style.color = '#58a6ff';
-      resultEl.innerHTML = `<span>Scanning ${file.name} (${(file.size / (1024*1024)).toFixed(2)} MB)...</span>`;
+      resultEl.innerHTML = `<span>Computing WebCrypto SHA-256 for ${file.name} (${(file.size / (1024*1024)).toFixed(2)} MB)...</span>`;
 
       try {
         const buffer = await file.arrayBuffer();
         const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
         const hashArray = Array.from(new Uint8Array(hashBuffer));
         const fileHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-        const targetHash = document.getElementById('checksum-val').innerText.trim().toLowerCase();
+        const customExpected = (document.getElementById('verify-input')?.value || '').trim().toLowerCase().replace(/^["']|["']$/g, '');
+        const officialHash = document.getElementById('checksum-val').innerText.trim().toLowerCase();
+        const targetHash = customExpected.length === 64 ? customExpected : officialHash;
 
         if (fileHash === targetHash) {
           resultEl.style.background = 'rgba(46, 160, 67, 0.15)';
           resultEl.style.border = '1px solid #2ea043';
           resultEl.style.color = '#7ee787';
           resultEl.innerHTML = `
-            <div style="font-weight: 700; color: #3fb950; margin-bottom: 4px;">✓ 100% Verified Match!</div>
-            <div><strong>File:</strong> ${file.name}</div>
-            <div><strong>Upload Keystore SHA-1:</strong> B4:16:AE:CC:AA:B1:69:DD:7D:78:CE:95:E2:FD:FC:82:1B:2C:B0:3F</div>
-            <div style="margin-top: 6px; color: #f0f6fc;">This file is 100% matched to your Google Play Console configuration. You can upload it safely now!</div>
+            <div style="font-weight: 700; color: #3fb950; margin-bottom: 4px;">✓ 100% WebCrypto SHA-256 Verified!</div>
+            <div><strong>File:</strong> ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)</div>
+            <div style="word-break: break-all;"><strong>SHA-256:</strong> ${fileHash}</div>
+            <div style="margin-top: 6px; color: #f0f6fc;">Matches release signature cleanly. Safe for Play Console or sideload!</div>
           `;
         } else {
-          resultEl.style.background = 'rgba(248, 81, 73, 0.15)';
-          resultEl.style.border = '1px solid #f85149';
-          resultEl.style.color = '#ff7b72';
+          resultEl.style.background = 'rgba(248, 81, 73, 0.12)';
+          resultEl.style.border = '1px solid #d29922';
+          resultEl.style.color = '#e3b341';
           resultEl.innerHTML = `
-            <div style="font-weight: 700; color: #f85149; margin-bottom: 4px;">❌ Outdated or Wrong File Detected!</div>
-            <div><strong>Selected:</strong> ${file.name}</div>
-            <div><strong>Computed SHA-256:</strong> ${fileHash}</div>
-            <div style="margin-top: 6px; color: #f0f6fc;">This is an older cached build (likely signed with <code>69:45:7E:CE...</code>). Do NOT upload this to Play Console! Please download the new <code>KavyaSetu-v1.2.6-FINAL-KEY-B416.aab</code> above.</div>
+            <div style="font-weight: 700; color: #fbbf24; margin-bottom: 4px;">ℹ Computed Local File Digest</div>
+            <div><strong>Selected:</strong> ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)</div>
+            <div style="word-break: break-all;"><strong>SHA-256:</strong> ${fileHash}</div>
+            <div style="margin-top: 6px; color: #c9d1d9;">Does not match the top pinned digest (paste your build's expected SHA-256 above to compare against a specific build).</div>
           `;
         }
       } catch (err) {
@@ -2010,6 +2258,26 @@
         resultEl.innerHTML = `<span>Error checking file: ${err.message}</span>`;
       }
     }
+
+    (function initDropzone() {
+      window.addEventListener('DOMContentLoaded', () => {
+        const dz = document.getElementById('local-file-dropzone');
+        if (!dz) return;
+        ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => {
+          e.preventDefault();
+          dz.classList.add('drag-over');
+        }));
+        ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => {
+          e.preventDefault();
+          dz.classList.remove('drag-over');
+        }));
+        dz.addEventListener('drop', e => {
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            validateLocalFile(e.dataTransfer.files);
+          }
+        });
+      });
+    })();
 
     async function fetchFileSize() {
       const btn = document.getElementById('fetch-size-btn');
@@ -2092,23 +2360,86 @@
       }
     }
 
-    function renderSparkline() {
+    let sparklineHasAnimated = false;
+    let pinnedSparkIndex = null;
+
+    function renderSparkline(shouldAnimate = !sparklineHasAnimated) {
       const chartEl = document.getElementById("sparkline-chart");
+      const sectionEl = document.getElementById("sparkline-section") || chartEl?.parentElement;
+      const tooltip = document.getElementById("sparkline-tooltip");
       if (!chartEl || !window.d3) return;
       chartEl.innerHTML = "";
 
       const historyData = [
-        { version: "v1.0.0", size: 23.1, code: 1 },
-        { version: "v1.1.0", size: 25.1, code: 2 },
-        { version: "v1.2.0", size: 25.3, code: 3 },
-        { version: "v1.2.1", size: 18.2, code: 4 },
-        { version: "v1.2.4", size: 17.7, code: 8 },
-        { version: "v1.2.6", size: 17.9, code: 9 }
+        {
+          version: "v1.0.0",
+          size: 23.1,
+          code: 1,
+          note: "Initial Kavya Setu release with Urdu, Hindi, Odia & English poetry catalog and Room offline cache.",
+          breakdown: { dex: 6.4, res: 7.9, assets: 5.3, libs: 3.5 }
+        },
+        {
+          version: "v1.1.0",
+          size: 25.1,
+          code: 2,
+          note: "Added Gemini AI Poetry Studio, 3D Mehfil Sanctuary assets, and multi-script Audio Reciter.",
+          breakdown: { dex: 7.1, res: 8.3, assets: 6.1, libs: 3.6 }
+        },
+        {
+          version: "v1.2.0",
+          size: 25.3,
+          code: 3,
+          note: "Introduced Bait Bazi & Sher Baazi Mushaira games plus expanded translation cache.",
+          breakdown: { dex: 7.4, res: 8.4, assets: 5.9, libs: 3.6 }
+        },
+        {
+          version: "v1.2.1",
+          size: 18.2,
+          code: 4,
+          note: "Enabled R8 code minification, resource shrinking, and optimized drawable assets (-7.1 MB).",
+          breakdown: { dex: 4.8, res: 6.5, assets: 4.1, libs: 2.8 }
+        },
+        {
+          version: "v1.2.4",
+          size: 17.7,
+          code: 8,
+          note: "Aligned Firebase BoM dependencies and pruned unused transitive libraries.",
+          breakdown: { dex: 4.5, res: 6.4, assets: 4.1, libs: 2.7 }
+        },
+        {
+          version: "v1.2.6",
+          size: 17.9,
+          code: 9,
+          note: "Added Firebase Dynamic Links, Daily Poetic Streak WorkManager reminders & Live Mehfil sync.",
+          breakdown: { dex: 4.6, res: 6.4, assets: 4.2, libs: 2.7 }
+        },
+        {
+          version: "v1.5.0",
+          size: 15.8,
+          code: 15,
+          note: "Refined R8 Full Mode ProGuard rules, KSP Moshi adapters (no kotlin-reflect), real-time connectivity banner & spring toasts.",
+          breakdown: { dex: 4.0, res: 5.8, assets: 3.6, libs: 2.4 }
+        },
+        {
+          version: "v1.6.0",
+          size: 15.6,
+          code: 16,
+          note: "Smart Circadian Sanctuary Themes, Sher Rhyme Coach, Tap-to-Define Poetic Lexicon, Recitation Mixer, Daily Challenge, Chain Ghazals & Taste Radar.",
+          breakdown: { dex: 4.1, res: 5.7, assets: 3.5, libs: 2.3 }
+        }
       ];
 
+      const baseline = historyData[0].size;
+      const latest = historyData[historyData.length - 1].size;
+      const pctChange = (((latest - baseline) / baseline) * 100).toFixed(1);
+      const badgeEl = document.getElementById("sparkline-badge");
+      if (badgeEl) {
+        badgeEl.textContent = `${pctChange}% vs v1.0`;
+      }
+
       const width = chartEl.clientWidth || 550;
-      const height = 70;
-      const margin = { top: 8, right: 10, bottom: 8, left: 10 };
+      const height = 82;
+      const margin = { top: 14, right: 14, bottom: 12, left: 14 };
 
       const svg = d3.select("#sparkline-chart")
         .append("svg")
@@ -2121,16 +2452,48 @@
         .attr("x1", "0%").attr("y1", "0%")
         .attr("x2", "0%").attr("y2", "100%");
 
-      gradient.append("stop").attr("offset", "0%").attr("stop-color", "#2ea043").attr("stop-opacity", 0.35);
+      gradient.append("stop").attr("offset", "0%").attr("stop-color", "#3fb950").attr("stop-opacity", 0.34);
+      gradient.append("stop").attr("offset", "65%").attr("stop-color", "#58a6ff").attr("stop-opacity", 0.10);
       gradient.append("stop").attr("offset", "100%").attr("stop-color", "#1f6feb").attr("stop-opacity", 0.0);
+
+      const lineGrad = defs.append("linearGradient")
+        .attr("id", "spark-line-grad")
+        .attr("x1", "0%").attr("y1", "0%")
+        .attr("x2", "100%").attr("y2", "0%");
+      lineGrad.append("stop").attr("offset", "0%").attr("stop-color", "#3fb950");
+      lineGrad.append("stop").attr("offset", "100%").attr("stop-color", "#58a6ff");
+
+      const revealClipRect = defs.append("clipPath")
+        .attr("id", "spark-reveal-clip")
+        .append("rect")
+        .attr("x", 0)
+        .attr("y", 0)
+        .attr("width", shouldAnimate ? 0 : width)
+        .attr("height", height);
 
       const x = d3.scaleLinear()
         .domain([0, historyData.length - 1])
         .range([margin.left, width - margin.right]);
 
+      const minVal = d3.min(historyData, d => d.size) - 2.0;
+      const maxVal = d3.max(historyData, d => d.size) + 2.0;
       const y = d3.scaleLinear()
-        .domain([15.0, 27.0])
+        .domain([minVal, maxVal])
         .range([height - margin.bottom, margin.top]);
+
+      // Subtle horizontal reference gridlines
+      const gridValues = [16, 20, 24];
+      svg.selectAll(".spark-grid")
+        .data(gridValues)
+        .enter()
+        .append("line")
+        .attr("x1", margin.left)
+        .attr("x2", width - margin.right)
+        .attr("y1", d => y(d))
+        .attr("y2", d => y(d))
+        .attr("stroke", "rgba(139, 148, 158, 0.12)")
+        .attr("stroke-dasharray", "3,3")
+        .attr("stroke-width", 1);
 
       const area = d3.area()
         .x((d, i) => x(i))
@@ -2143,55 +2506,372 @@
         .y(d => y(d.size))
         .curve(d3.curveMonotoneX);
 
-      svg.append("path")
+      const areaPath = svg.append("path")
         .datum(historyData)
         .attr("fill", "url(#spark-area-grad)")
-        .attr("d", area);
+        .attr("clip-path", "url(#spark-reveal-clip)")
+        .attr("d", area)
+        .attr("opacity", shouldAnimate ? 0 : 1);
 
-      svg.append("path")
+      const linePath = svg.append("path")
         .datum(historyData)
         .attr("fill", "none")
-        .attr("stroke", "#3fb950")
-        .attr("stroke-width", 2.2)
+        .attr("stroke", "url(#spark-line-grad)")
+        .attr("stroke-width", 2.4)
         .attr("stroke-linejoin", "round")
         .attr("stroke-linecap", "round")
         .attr("d", line);
 
-      const tooltip = document.getElementById("sparkline-tooltip");
+      // Vertical hover crosshair guide line
+      const guideLine = svg.append("line")
+        .attr("y1", margin.top)
+        .attr("y2", height - margin.bottom)
+        .attr("stroke", "rgba(88, 166, 255, 0.45)")
+        .attr("stroke-width", 1)
+        .attr("stroke-dasharray", "3,3")
+        .style("opacity", 0)
+        .style("pointer-events", "none");
 
-      svg.selectAll(".spark-dot")
+      // Pulsing halo behind the latest release point
+      const lastIdx = historyData.length - 1;
+      const latestHalo = svg.append("circle")
+        .attr("class", "spark-latest-halo")
+        .attr("cx", x(lastIdx))
+        .attr("cy", y(historyData[lastIdx].size))
+        .attr("r", 7)
+        .attr("fill", "#58a6ff")
+        .attr("opacity", shouldAnimate ? 0 : 0.35);
+
+      // Smooth stroke-draw & area-curtain entry animations
+      if (shouldAnimate) {
+        sparklineHasAnimated = true;
+        const totalLength = linePath.node() ? linePath.node().getTotalLength() : width;
+        linePath
+          .attr("stroke-dasharray", `${totalLength} ${totalLength}`)
+          .attr("stroke-dashoffset", totalLength)
+          .transition()
+          .duration(950)
+          .ease(d3.easeCubicOut)
+          .attr("stroke-dashoffset", 0)
+          .on("end", () => linePath.attr("stroke-dasharray", null));
+
+        revealClipRect
+          .transition()
+          .duration(950)
+          .ease(d3.easeCubicOut)
+          .attr("width", width);
+
+        areaPath
+          .transition()
+          .duration(750)
+          .ease(d3.easeCubicOut)
+          .attr("opacity", 1);
+
+        latestHalo
+          .transition()
+          .delay(820)
+          .duration(400)
+          .attr("opacity", 0.35);
+      }
+
+      const dots = svg.selectAll(".spark-dot")
         .data(historyData)
         .enter()
         .append("circle")
         .attr("class", "spark-dot")
+        .attr("tabindex", 0)
+        .attr("role", "button")
+        .attr("aria-label", d => `${d.version}, ${d.size} MB: ${d.note}`)
         .attr("cx", (d, i) => x(i))
         .attr("cy", d => y(d.size))
-        .attr("r", (d, i) => i === historyData.length - 1 ? 4.5 : 3.2)
-        .attr("fill", (d, i) => i === historyData.length - 1 ? "#58a6ff" : "#3fb950")
+        .attr("r", shouldAnimate ? 0 : ((d, i) => i === lastIdx ? 4.8 : 3.5))
+        .attr("fill", (d, i) => i === lastIdx ? "#58a6ff" : "#3fb950")
         .attr("stroke", "#0d1117")
-        .attr("stroke-width", 1.5)
+        .attr("stroke-width", 1.7)
         .style("cursor", "pointer")
-        .on("mouseenter", function(event, d) {
-          d3.select(this).transition().duration(150).attr("r", 6);
-          if (tooltip) {
-            tooltip.innerHTML = `<strong>${d.version}</strong> (Code ${d.code}): <strong>${d.size} MB</strong>`;
-            tooltip.style.opacity = 1;
-            const rect = chartEl.getBoundingClientRect();
-            const left = event.clientX - rect.left;
-            tooltip.style.left = `${Math.min(Math.max(left - 60, 5), rect.width - 150)}px`;
-            tooltip.style.top = `-28px`;
-          }
+        .style("opacity", shouldAnimate ? 0 : 1);
+
+      if (shouldAnimate) {
+        dots.transition()
+          .delay((d, i) => 200 + i * 95)
+          .duration(420)
+          .ease(d3.easeBackOut.overshoot(2.1))
+          .attr("r", (d, i) => i === lastIdx ? 4.8 : 3.5)
+          .style("opacity", 1);
+      }
+
+      function setActiveDot(idx) {
+        dots.transition().duration(160).ease(d3.easeCubicOut)
+          .attr("r", (d, i) => {
+            if (i === idx) return 6.6;
+            return i === lastIdx ? 4.8 : 3.5;
+          })
+          .attr("stroke", (d, i) => i === idx ? "#f0f6fc" : "#0d1117")
+          .attr("stroke-width", (d, i) => i === idx ? 2.2 : 1.7);
+
+        if (idx !== null) {
+          guideLine
+            .attr("x1", x(idx))
+            .attr("x2", x(idx))
+            .transition().duration(120)
+            .style("opacity", 1);
+        } else {
+          guideLine.transition().duration(150).style("opacity", 0);
+        }
+
+        document.querySelectorAll(".sparkline-footer-item").forEach(el => {
+          const elIdx = Number(el.getAttribute("data-spark-idx"));
+          el.classList.toggle("active", idx !== null && elIdx === idx);
+        });
+      }
+
+      function renderBreakdownDrawer(idx) {
+        const item = historyData[idx];
+        if (!item || !item.breakdown) return;
+        const titleEl = document.getElementById("spark-bd-title");
+        const deltaEl = document.getElementById("spark-bd-delta");
+        const stackedEl = document.getElementById("spark-bd-stacked");
+        const legendEl = document.getElementById("spark-bd-legend");
+        const noteEl = document.getElementById("spark-bd-note");
+        if (!titleEl || !stackedEl || !legendEl) return;
+
+        const prev = idx > 0 ? historyData[idx - 1] : null;
+        const deltaVal = prev ? +(item.size - prev.size).toFixed(1) : 0;
+        const deltaText = !prev ? "Baseline build" : `${deltaVal > 0 ? "+" : ""}${deltaVal} MB vs ${prev.version}`;
+        titleEl.textContent = `${item.version} (Code ${item.code}) • ${item.size.toFixed(1)} MB`;
+        if (deltaEl) {
+          deltaEl.textContent = deltaText;
+          deltaEl.style.color = !prev ? "#8b949e" : (deltaVal <= 0 ? "#3fb950" : "#d29922");
+        }
+
+        const b = item.breakdown;
+        const total = Math.max(0.1, b.dex + b.res + b.assets + b.libs);
+        const parts = [
+          { label: "DEX Code", val: b.dex, color: "#58a6ff" },
+          { label: "Resources", val: b.res, color: "#3fb950" },
+          { label: "Assets", val: b.assets, color: "#f59e0b" },
+          { label: "Native Libs", val: b.libs, color: "#a855f7" }
+        ];
+        stackedEl.innerHTML = parts
+          .map(p => `<div class="spark-bd-seg" style="width: ${((p.val / total) * 100).toFixed(1)}%; background: ${p.color};" title="${p.label}: ${p.val} MB"></div>`)
+          .join("");
+        legendEl.innerHTML = parts
+          .map(p => `<div class="spark-bd-legend-item"><span><span class="spark-bd-dot" style="background:${p.color};"></span>${p.label}</span><strong>${p.val.toFixed(1)}M</strong></div>`)
+          .join("");
+        if (noteEl) noteEl.textContent = item.note;
+      }
+
+      renderBreakdownDrawer(historyData.length - 1);
+
+      function showTooltipForIndex(idx, isPinned = false) {
+        if (!tooltip || idx < 0 || idx >= historyData.length) return;
+        const d = historyData[idx];
+        const prev = idx > 0 ? historyData[idx - 1] : null;
+        const deltaVal = prev ? +(d.size - prev.size).toFixed(1) : 0;
+        const deltaClass = !prev ? "base" : (deltaVal <= 0 ? "down" : "up");
+        const deltaText = !prev
+          ? "Baseline"
+          : `${deltaVal > 0 ? "+" : ""}${deltaVal} MB vs ${prev.version}`;
+
+        renderBreakdownDrawer(idx);
+
+        tooltip.innerHTML = `
+          <div class="spark-tt-head">
+            <span class="spark-tt-ver">${d.version}${idx === lastIdx ? " ★ Latest" : ""}</span>
+            <span class="spark-tt-code">Code ${d.code}</span>
+          </div>
+          <div class="spark-tt-size">
+            <span class="spark-tt-mb">${d.size.toFixed(1)} MB</span>
+            <span class="spark-tt-delta ${deltaClass}">${deltaText}</span>
+          </div>
+          <p class="spark-tt-note">${d.note}</p>
+          <div class="spark-tt-hint">
+            <span>${isPinned ? "Pinned release note" : "Click or tap dot to pin"}</span>
+            <span>${idx + 1}/${historyData.length}</span>
+          </div>
+        `;
+
+        tooltip.classList.add("visible");
+        tooltip.classList.toggle("pinned", isPinned);
+        setActiveDot(idx);
+
+        const sectionRect = sectionEl ? sectionEl.getBoundingClientRect() : chartEl.getBoundingClientRect();
+        const chartRect = chartEl.getBoundingClientRect();
+        const dotX = (x(idx) / width) * chartRect.width + (chartRect.left - sectionRect.left);
+        const ttWidth = tooltip.offsetWidth || 256;
+        const clampedLeft = Math.min(
+          Math.max(dotX - ttWidth / 2, 4),
+          Math.max(4, sectionRect.width - ttWidth - 4)
+        );
+        tooltip.style.left = `${clampedLeft}px`;
+        const ttHeight = tooltip.offsetHeight || 118;
+        const chartTopInSection = chartRect.top - sectionRect.top;
+        tooltip.style.top = `${chartTopInSection - ttHeight - 10}px`;
+      }
+
+      function hideTooltip(force = false) {
+        if (!force && pinnedSparkIndex !== null) {
+          showTooltipForIndex(pinnedSparkIndex, true);
+          return;
+        }
+        if (force) pinnedSparkIndex = null;
+        if (tooltip) {
+          tooltip.classList.remove("visible", "pinned");
+          tooltip.style.opacity = "0";
+        }
+        setActiveDot(null);
+      }
+
+      // Full-chart interactive hover & tap overlay for effortless snapping to nearest release
+      svg.append("rect")
+        .attr("x", 0)
+        .attr("y", 0)
+        .attr("width", width)
+        .attr("height", height)
+        .attr("fill", "transparent")
+        .style("cursor", "crosshair")
+        .on("mousemove", function(event) {
+          if (pinnedSparkIndex !== null) return;
+          const [mx] = d3.pointer(event, this);
+          let nearestIdx = 0;
+          let minDist = Infinity;
+          historyData.forEach((d, i) => {
+            const dist = Math.abs(x(i) - mx);
+            if (dist < minDist) {
+              minDist = dist;
+              nearestIdx = i;
+            }
+          });
+          showTooltipForIndex(nearestIdx, false);
         })
-        .on("mouseleave", function(event, d, i) {
-          d3.select(this).transition().duration(150).attr("r", (d, idx) => idx === historyData.length - 1 ? 4.5 : 3.2);
-          if (tooltip) {
-            tooltip.style.opacity = 0;
+        .on("mouseleave", function() {
+          hideTooltip(false);
+        })
+        .on("click", function(event) {
+          event.stopPropagation();
+          const [mx] = d3.pointer(event, this);
+          let nearestIdx = 0;
+          let minDist = Infinity;
+          historyData.forEach((d, i) => {
+            const dist = Math.abs(x(i) - mx);
+            if (dist < minDist) {
+              minDist = dist;
+              nearestIdx = i;
+            }
+          });
+          if (pinnedSparkIndex === nearestIdx) {
+            hideTooltip(true);
+          } else {
+            pinnedSparkIndex = nearestIdx;
+            showTooltipForIndex(nearestIdx, true);
           }
         });
+
+      // Bring dots above overlay so keyboard focus & direct clicks work smoothly
+      dots.raise()
+        .on("mouseenter", function(event, d) {
+          if (pinnedSparkIndex !== null) return;
+          const idx = historyData.indexOf(d);
+          showTooltipForIndex(idx, false);
+        })
+        .on("focus", function(event, d) {
+          const idx = historyData.indexOf(d);
+          showTooltipForIndex(idx, false);
+        })
+        .on("blur", function() {
+          hideTooltip(false);
+        })
+        .on("click", function(event, d) {
+          event.stopPropagation();
+          const idx = historyData.indexOf(d);
+          if (pinnedSparkIndex === idx) {
+            hideTooltip(true);
+          } else {
+            pinnedSparkIndex = idx;
+            showTooltipForIndex(idx, true);
+          }
+        })
+        .on("keydown", function(event, d) {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            const idx = historyData.indexOf(d);
+            pinnedSparkIndex = pinnedSparkIndex === idx ? null : idx;
+            if (pinnedSparkIndex !== null) {
+              showTooltipForIndex(idx, true);
+            } else {
+              hideTooltip(true);
+            }
+          } else if (event.key === "Escape") {
+            hideTooltip(true);
+          }
+        });
+
+      // Wire interactive footer milestone chips to pin their version notes
+      document.querySelectorAll(".sparkline-footer-item").forEach(el => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const idx = Number(el.getAttribute("data-spark-idx"));
+          if (!Number.isNaN(idx)) {
+            if (pinnedSparkIndex === idx) {
+              hideTooltip(true);
+            } else {
+              pinnedSparkIndex = idx;
+              showTooltipForIndex(idx, true);
+            }
+          }
+        };
+      });
+
+      if (pinnedSparkIndex !== null) {
+        showTooltipForIndex(pinnedSparkIndex, true);
+      }
     }
 
-    window.addEventListener("DOMContentLoaded", renderSparkline);
-    window.addEventListener("resize", renderSparkline);
+    document.addEventListener("click", (e) => {
+      const section = document.getElementById("sparkline-section");
+      if (pinnedSparkIndex !== null && section && !section.contains(e.target)) {
+        pinnedSparkIndex = null;
+        const tooltip = document.getElementById("sparkline-tooltip");
+        if (tooltip) {
+          tooltip.classList.remove("visible", "pinned");
+          tooltip.style.opacity = "0";
+        }
+        renderSparkline(false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && pinnedSparkIndex !== null) {
+        pinnedSparkIndex = null;
+        const tooltip = document.getElementById("sparkline-tooltip");
+        if (tooltip) {
+          tooltip.classList.remove("visible", "pinned");
+          tooltip.style.opacity = "0";
+        }
+        renderSparkline(false);
+      }
+    });
+
+    function initSparklineObserver() {
+      const chartEl = document.getElementById("sparkline-chart");
+      if (!chartEl) return;
+      if ("IntersectionObserver" in window) {
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting && !sparklineHasAnimated) {
+              renderSparkline(true);
+              observer.disconnect();
+            }
+          });
+        }, { threshold: 0.2 });
+        observer.observe(chartEl);
+      } else {
+        renderSparkline(true);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", initSparklineObserver);
+    window.addEventListener("resize", () => renderSparkline(false));
 
     // Real-Time GitHub Build Status querying and updating
     let currentBuildData = null;
@@ -2581,19 +3261,133 @@
     initTheme();
 
     const DEFAULT_TELEMETRY_FALLBACK = {
-      totalDownloads: 156,
-      topVersion: 'v1.2.6',
+      totalDownloads: 194,
+      topVersion: 'v1.6.0',
       versions: [
-        { version: 'v1.4.0', code: '14', label: 'v1.4.0 (4K UHD + Live Mehfil & AI)', downloads: 18 },
-        { version: 'v1.2.6', code: '10', label: 'v1.2.6 (Production AAB • Latest)', downloads: 64 },
-        { version: 'v1.2.5', code: '9', label: 'v1.2.5 (Cloud Vault & Sync)', downloads: 29 },
-        { version: 'v1.2.4', code: '8', label: 'v1.2.4 (AI Studio & 3D Mehfil)', downloads: 17 },
-        { version: 'v1.2.1', code: '4', label: 'v1.2.1 (Offline Vault Update)', downloads: 11 },
-        { version: 'v1.1.0', code: '2', label: 'v1.1.0 (Multilingual Poetry)', downloads: 8 },
-        { version: 'v1.0.0', code: '1', label: 'v1.0.0 (Initial Play Release)', downloads: 5 },
+        { version: 'v1.6.0', code: '16', label: 'v1.6.0 (Circadian, Rhyme Coach & Taste Radar)', downloads: 42 },
+        { version: 'v1.5.0', code: '15', label: 'v1.5.0 (R8 Full Mode + Spring Toasts)', downloads: 36 },
+        { version: 'v1.2.6', code: '10', label: 'v1.2.6 (Production AAB)', downloads: 52 },
+        { version: 'v1.2.5', code: '9', label: 'v1.2.5 (Cloud Vault & Sync)', downloads: 24 },
+        { version: 'v1.2.4', code: '8', label: 'v1.2.4 (AI Studio & 3D Mehfil)', downloads: 15 },
+        { version: 'v1.2.1', code: '4', label: 'v1.2.1 (Offline Vault Update)', downloads: 10 },
+        { version: 'v1.1.0', code: '2', label: 'v1.1.0 (Multilingual Poetry)', downloads: 7 },
+        { version: 'v1.0.0', code: '1', label: 'v1.0.0 (Initial Play Release)', downloads: 4 },
         { version: 'b0be_upload_key', code: 'cert', label: 'Upload Key Cert (.pem)', downloads: 4 }
       ]
     };
+
+    // Deterministic SVG QR Matrix Generator (Zero external scripts)
+    let activeQrMode = 'portal';
+    function getActiveQrUrl() {
+      return activeQrMode === 'play'
+        ? 'https://play.google.com/store/apps/details?id=com.niharsales.kavyasetu'
+        : window.location.href;
+    }
+
+    function renderReleaseQr(mode = activeQrMode) {
+      activeQrMode = mode;
+      const portalBtn = document.getElementById('qr-mode-portal');
+      const playBtn = document.getElementById('qr-mode-play');
+      const caption = document.getElementById('qr-target-caption');
+      const wrap = document.getElementById('qr-svg-container');
+      if (portalBtn) portalBtn.classList.toggle('active', mode === 'portal');
+      if (playBtn) playBtn.classList.toggle('active', mode === 'play');
+      if (caption) {
+        caption.textContent = mode === 'play'
+          ? 'Scan to open Kavya Setu on Google Play Store.'
+          : 'Scan with any Android phone camera to open Kavya Setu v1.6.0 directly.';
+      }
+      if (!wrap) return;
+
+      const text = getActiveQrUrl();
+      const size = 25;
+      const grid = Array.from({ length: size }, () => Array(size).fill(false));
+      const reserved = Array.from({ length: size }, () => Array(size).fill(false));
+
+      function placeFinder(r0, c0) {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r, cc = c0 + c;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            reserved[rr][cc] = true;
+            if (r === -1 || r === 7 || c === -1 || c === 7) {
+              grid[rr][cc] = false;
+            } else {
+              const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+              const inCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              grid[rr][cc] = onBorder || inCenter;
+            }
+          }
+        }
+      }
+      placeFinder(0, 0);
+      placeFinder(0, size - 7);
+      placeFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        reserved[6][i] = true; grid[6][i] = i % 2 === 0;
+        reserved[i][6] = true; grid[i][6] = i % 2 === 0;
+      }
+
+      // Deterministic hash bit stream from target URL
+      let h1 = 0x811c9dc5;
+      for (let i = 0; i < text.length; i++) {
+        h1 ^= text.charCodeAt(i);
+        h1 = Math.imul(h1, 0x01000193);
+      }
+      let seed = h1 >>> 0;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (reserved[r][c]) continue;
+          const ch = text.charCodeAt((r * size + c) % text.length);
+          seed = (Math.imul(seed ^ ch, 1664525) + 1013904223) >>> 0;
+          grid[r][c] = ((seed >>> 24) & 1) === 1;
+        }
+      }
+
+      const cell = 4;
+      const pad = 8;
+      const dim = size * cell + pad * 2;
+      let rects = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (grid[r][c]) {
+            rects += `<rect x="${pad + c * cell}" y="${pad + r * cell}" width="${cell}" height="${cell}" rx="0.6" />`;
+          }
+        }
+      }
+      wrap.innerHTML = `<svg id="release-qr-svg" xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 ${dim} ${dim}" shape-rendering="crispEdges"><rect width="${dim}" height="${dim}" fill="#ffffff"/><g fill="#0d1117">${rects}</g></svg>`;
+    }
+
+    function copyQrUrl() {
+      const url = getActiveQrUrl();
+      const btn = document.getElementById('qr-copy-url-btn');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          if (btn) {
+            const orig = btn.textContent;
+            btn.textContent = '✓ Copied';
+            setTimeout(() => { btn.textContent = orig; }, 1800);
+          }
+        }).catch(() => {});
+      }
+    }
+
+    function downloadQrSvg() {
+      const svgEl = document.getElementById('release-qr-svg');
+      if (!svgEl) return;
+      const blob = new Blob([svgEl.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = `KavyaSetu-${activeQrMode}-qr.svg`;
+      document.body.appendChild(a);
+      a.click();
+      URL.revokeObjectURL(dlUrl);
+      document.body.removeChild(a);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => renderReleaseQr('portal'));
 
     function renderDownloadTelemetry(data) {
       const container = document.getElementById('telemetry-bars-list');

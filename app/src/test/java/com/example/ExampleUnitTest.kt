@@ -75,6 +75,23 @@ class ExampleUnitTest {
     assertNotNull(currentSeason)
     assertTrue(currentSeason.signatureCouplet.isNotBlank())
   }
+
+  @Test
+  fun rhymeCoachAndWordLookup_analyzeQafiyaRadifAndDefineClassicalWords() {
+    val analysis = com.example.util.RhymeCoachEngine.analyzeCouple(
+      line1Raw = "Hazaaron khwahishein aisi ki har khwahish pe dam nikle",
+      line2Raw = "Bahut nikle mere armaan lekin phir bhi kam nikle"
+    )
+    assertTrue("Radif 'nikle' should match", analysis.radifAligned)
+    assertTrue("Syllables for line 1 should be positive", analysis.line1Syllables > 5)
+    assertTrue("Meter score should be >= 60", analysis.meterBalanceScore >= 60)
+
+    val tokens = com.example.util.WordLookupEngine.extractTappableWords("दिल में इश्क़ और महफ़िल में सुख़न")
+    assertTrue("Should extract tappable poetic words", tokens.contains("इश्क़"))
+    val entry = com.example.util.WordLookupEngine.quickOfflineMatch("इश्क़")
+    assertNotNull("Built-in lexicon should resolve इश्क़ offline", entry)
+    assertEquals("Ishq", entry?.transliteration)
+  }
 }
 
 

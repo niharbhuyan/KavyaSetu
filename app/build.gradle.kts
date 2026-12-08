@@ -17,8 +17,8 @@ android {
     applicationId = "com.niharsales.kavyasetu"
     minSdk = 24
     targetSdk = 36
-    versionCode = 15
-    versionName = "v1.5.0"
+    versionCode = 16
+    versionName = "v1.6.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -116,9 +116,9 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
-  implementation(libs.coil.compose)
-  implementation(libs.converter.moshi)
-  // implementation(libs.firebase.analytics)
+  // implementation(libs.coil.compose)
+  // implementation(libs.converter.moshi)
+  implementation(libs.firebase.analytics)
   implementation(libs.firebase.dynamic.links)
   implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
@@ -135,11 +135,11 @@ dependencies {
   implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
-  implementation(libs.logging.interceptor)
+  // implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
-  implementation(libs.okhttp)
+  // implementation(libs.okhttp)
   // implementation(libs.play.services.location)
-  implementation(libs.retrofit)
+  // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
@@ -160,13 +160,4 @@ dependencies {
   "ksp"(libs.moshi.kotlin.codegen)
 }
 
-configurations.all {
-    exclude(group = "com.google.android.gms", module = "play-services-measurement")
-    exclude(group = "com.google.android.gms", module = "play-services-measurement-sdk")
-    exclude(group = "com.google.android.gms", module = "play-services-measurement-impl")
-    exclude(group = "com.google.android.gms", module = "play-services-measurement-api")
-    exclude(group = "com.google.android.gms", module = "play-services-measurement-base")
-    exclude(group = "com.google.android.gms", module = "play-services-ads-identifier")
-    exclude(group = "androidx.privacysandbox.ads")
-    exclude(group = "com.google.android.gms", module = "play-services-appset")
-}
+

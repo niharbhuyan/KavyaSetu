@@ -205,46 +205,57 @@ fun AiStudioScreen(
             .fillMaxSize()
             .testTag("ai_studio_screen")
     ) {
-        // Tab Row
-        ScrollableTabRow(
-            selectedTabIndex = selectedTab,
-            edgePadding = 12.dp,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = AntiqueGold
+        // Sleek Pill-Segmented Studio Tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
+                val isSelected = selectedTab == index
+                Surface(
                     onClick = { selectedTab = index },
-                    text = {
-                        Text(
-                            text = title,
-                            fontSize = 12.sp,
-                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                )
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    )
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
             }
         }
 
-        // 9:16 Video Reel Story Studio Quick Banner
+        // 9:16 Video Reel Story Studio Quick Banner (Theme-aware)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
                 .clickable { showStoryReelStudio = true }
                 .testTag("video_story_reel_banner"),
-            shape = RoundedCornerShape(14.dp),
-            color = Color(0xFF1E0E2A),
-            border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.6f))
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.55f)),
+            tonalElevation = 2.dp
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = "🎴", fontSize = 18.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(text = "🎴", fontSize = 20.sp)
                     Column {
                         Text(
                             text = "9:16 Reel & Story Studio (रील स्टूडियो)",
@@ -785,6 +796,15 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
             }
         }
     }
+
+    com.example.ui.components.SherRhymeCoachCard(
+        language = selectedLang,
+        emotion = selectedEmotion,
+        audioReciter = audioReciter,
+        onInsertCompleteSher = { completedSher ->
+            topic = completedSher
+        }
+    )
 
     // Result Card
     if (resultText != null) {

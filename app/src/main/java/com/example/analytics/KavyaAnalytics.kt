@@ -3,19 +3,21 @@ package com.example.analytics
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
+import com.google.firebase.Firebase
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.analytics.analytics
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Lightweight, Privacy-Focused Analytics Engine for Kavya Setu (काव्यसेतु).
+ * Privacy-Focused Firebase Analytics Engine for Kavya Setu (काव्यसेतु).
  *
  * Privacy Guarantees:
  * - Strictly NO Personally Identifiable Information (PII) is tracked (no names, emails, raw user text).
- * - Full user transparency with in-app toggle: users can opt-out at any time.
- * - Anonymous usage patterns and aggregated retention cohorts only.
- * - Completely decoupled from native adservices/measurement service binding to eliminate crashes on virtualized environments and emulators.
+ * - Full user transparency with in-app toggle: users can opt-out or reset analytics data at any time.
+ * - Anonymous usage patterns, feature interactions, update events, and aggregated retention cohorts only.
  */
 object KavyaAnalytics {
     private const val TAG = "KavyaAnalytics"
@@ -30,12 +32,29 @@ object KavyaAnalytics {
     private const val KEY_D7_RECORDED = "retention_milestone_d7"
     private const val KEY_D30_RECORDED = "retention_milestone_d30"
 
+    @Volatile
+    private var firebaseAnalytics: FirebaseAnalytics? = null
+
+    @Volatile
+    private var collectionEnabled: Boolean = true
+
     fun initialize(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!prefs.contains(KEY_FIRST_INSTALL_TIME)) {
             prefs.edit().putLong(KEY_FIRST_INSTALL_TIME, System.currentTimeMillis()).apply()
         }
-        Log.d(TAG, "KavyaAnalytics initialized safely in privacy mode.")
+        val enabled = prefs.getBoolean(KEY_ANALYTICS_ENABLED, true)
+        collectionEnabled = enabled
+
+        firebaseAnalytics = runCatching {
+            Firebase.analytics.apply {
+                setAnalyticsCollectionEnabled(enabled)
+            }
+        }.onFailure { e ->
+            Log.w(TAG, "Firebase Analytics initialization deferred: ${e.message}")
+        }.getOrNull()
+
+        Log.d(TAG, "KavyaAnalytics initialized (Firebase Analytics active=${firebaseAnalytics != null}, enabled=$enabled).")
     }
 
     fun isAnalyticsEnabled(context: Context): Boolean {
@@ -44,17 +63,34 @@ object KavyaAnalytics {
     }
 
     fun setAnalyticsEnabled(context: Context, enabled: Boolean) {
+        collectionEnabled = enabled
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_ANALYTICS_ENABLED, enabled).apply()
+        runCatching {
+            getOrInitAnalytics()?.setAnalyticsCollectionEnabled(enabled)
+        }.onFailure { e ->
+            Log.w(TAG, "Failed to update Firebase Analytics collection state: ${e.message}")
+        }
     }
 
     fun resetLocalAnalytics(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
+        runCatching {
+            getOrInitAnalytics()?.resetAnalyticsData()
+        }.onFailure { e ->
+            Log.w(TAG, "Failed to reset Firebase Analytics data: ${e.message}")
+        }
     }
 
     fun trackScreenView(screenName: String) {
-        logEvent("screen_view", Bundle().apply { putString("screen_name", screenName) })
+        logEvent(
+            FirebaseAnalytics.Event.SCREEN_VIEW,
+            Bundle().apply {
+                putString(FirebaseAnalytics.Param.SCREEN_NAME, screenName)
+                putString(FirebaseAnalytics.Param.SCREEN_CLASS, screenName)
+            }
+        )
     }
 
     fun trackPoetryInteraction(
@@ -96,7 +132,7 @@ object KavyaAnalytics {
         val bundle = Bundle().apply {
             putString("event_type", eventType)
             if (targetVersion.isNotBlank()) putString("target_version", targetVersion)
-            putBoolean("is_automatic", isAutomatic)
+            putString("is_automatic", isAutomatic.toString())
         }
         logEvent("auto_update", bundle)
     }
@@ -125,19 +161,26 @@ object KavyaAnalytics {
                         currentStreak = 1
                     }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 currentStreak = 1
             }
         }
 
-        prefs.edit()
+        val firstInstall = prefs.getLong(KEY_FIRST_INSTALL_TIME, now)
+        val daysSinceInstall = TimeUnit.MILLISECONDS.toDays(now - firstInstall)
+
+        val editor = prefs.edit()
             .putString(KEY_LAST_ACTIVE_DATE, todayStr)
             .putInt(KEY_TOTAL_SESSIONS, totalSessions)
             .putInt(KEY_CURRENT_STREAK_DAYS, currentStreak)
-            .apply()
 
-        val firstInstall = prefs.getLong(KEY_FIRST_INSTALL_TIME, now)
-        val daysSinceInstall = TimeUnit.MILLISECONDS.toDays(now - firstInstall)
+        // Track anonymous retention milestones (D1, D3, D7, D30) once each
+        recordRetentionMilestoneIfDue(prefs, editor, daysSinceInstall, 1L, KEY_D1_RECORDED, "d1")
+        recordRetentionMilestoneIfDue(prefs, editor, daysSinceInstall, 3L, KEY_D3_RECORDED, "d3")
+        recordRetentionMilestoneIfDue(prefs, editor, daysSinceInstall, 7L, KEY_D7_RECORDED, "d7")
+        recordRetentionMilestoneIfDue(prefs, editor, daysSinceInstall, 30L, KEY_D30_RECORDED, "d30")
+
+        editor.apply()
 
         val sessionBundle = Bundle().apply {
             putInt("session_count", totalSessions)
@@ -147,9 +190,35 @@ object KavyaAnalytics {
         logEvent("session_opened", sessionBundle)
     }
 
+    private fun recordRetentionMilestoneIfDue(
+        prefs: android.content.SharedPreferences,
+        editor: android.content.SharedPreferences.Editor,
+        daysSinceInstall: Long,
+        thresholdDays: Long,
+        prefKey: String,
+        milestoneLabel: String
+    ) {
+        if (daysSinceInstall >= thresholdDays && !prefs.getBoolean(prefKey, false)) {
+            editor.putBoolean(prefKey, true)
+            logEvent(
+                "retention_milestone",
+                Bundle().apply { putString("milestone", milestoneLabel) }
+            )
+        }
+    }
+
+    private fun getOrInitAnalytics(): FirebaseAnalytics? {
+        if (firebaseAnalytics == null) {
+            firebaseAnalytics = runCatching { Firebase.analytics }.getOrNull()
+        }
+        return firebaseAnalytics
+    }
+
     private fun logEvent(eventName: String, params: Bundle?) {
+        if (!collectionEnabled) return
         try {
-            Log.d(TAG, "KavyaEvent: $eventName [${params?.keySet()?.joinToString { "$it=${params.get(it)}" }}]")
+            getOrInitAnalytics()?.logEvent(eventName, params)
+            Log.d(TAG, "KavyaEvent: $eventName")
         } catch (e: Exception) {
             Log.w(TAG, "Failed to log event $eventName: ${e.message}")
         }

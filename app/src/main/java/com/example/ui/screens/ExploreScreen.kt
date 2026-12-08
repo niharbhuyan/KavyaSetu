@@ -189,12 +189,16 @@ fun ExploreScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Search Bar & Scope Selector
+        // 1. Editorial Header, Pill Search Bar & Scope Selector
         item {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                com.example.ui.theme.KavyaSectionHeader(
+                    title = "Explore & Discover",
+                    subtitle = "Search couplets, classical masters, scripts & moods"
+                )
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = {
@@ -203,15 +207,15 @@ fun ExploreScreen(
                     placeholder = {
                         Text(
                             text = searchScope.hint,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                         )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
-                            contentDescription = "Search Local Database",
-                            tint = AntiqueGold
+                            contentDescription = "Search poetry",
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     },
                     trailingIcon = {
@@ -239,12 +243,12 @@ fun ExploreScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("explore_search_bar"),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AntiqueGold,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 )
 
@@ -500,10 +504,9 @@ fun ExploreScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${shayaris.size} verses found in local database",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = AntiqueGold
+                            text = "${shayaris.size} verses ready to explore",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
                         )
                         val filterDescriptions = mutableListOf<String>()
                         if (searchQuery.isNotBlank()) filterDescriptions.add("Keyword: \"$searchQuery\" (${searchScope.displayName})")
@@ -514,14 +517,14 @@ fun ExploreScreen(
                         if (filterDescriptions.isNotEmpty()) {
                             Text(
                                 text = filterDescriptions.joinToString(" • "),
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2
                             )
                         } else {
                             Text(
-                                text = "Auto-synced & live updated from Room database",
-                                fontSize = 11.sp,
+                                text = "Instant multilingual search across Hindi, Urdu, Odia & English",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -539,74 +542,35 @@ fun ExploreScreen(
             }
         }
 
-        // 6. Empty State when no results match
+        // 6. Illustrated Empty State when no results match
         if (shayaris.isEmpty()) {
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp)
-                        .testTag("search_empty_state_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.3f))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.testTag("search_empty_state_card")
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    com.example.ui.theme.KavyaEmptyStateCard(
+                        title = "No Verses Found",
+                        subtitle = "We couldn't find couplets matching your active search criteria. Try a featured poet below or reset your filters.",
+                        primaryActionLabel = "Reset All Filters",
+                        onPrimaryAction = { viewModel.clearAllSearchFilters() },
+                        modifier = Modifier.testTag("empty_state_reset_btn")
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(text = "📜", fontSize = 44.sp)
-                        Text(
-                            text = "No Verses Found",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = AntiqueGold
-                        )
-                        Text(
-                            text = "We couldn't find any couplets matching your current search criteria.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Suggested Searches:",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            listOf("Mirza Ghalib", "Faiz", "Ishq", "Hindi").forEach { term ->
-                                OutlinedButton(
-                                    onClick = { viewModel.onSearchQueryChanged(term) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AntiqueGold),
-                                    border = BorderStroke(0.5.dp, AntiqueGold.copy(alpha = 0.5f)),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(term, fontSize = 11.sp, maxLines = 1)
-                                }
+                        listOf("Mirza Ghalib", "Faiz", "Ishq", "Odia").forEach { term ->
+                            OutlinedButton(
+                                onClick = { viewModel.onSearchQueryChanged(term) },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(term, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                             }
-                        }
-
-                        OutlinedButton(
-                            onClick = { viewModel.clearAllSearchFilters() },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = VelvetRose),
-                            border = BorderStroke(1.dp, VelvetRose),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.padding(top = 8.dp).testTag("empty_state_reset_btn")
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Reset", modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Reset All Search Filters")
                         }
                     }
                 }

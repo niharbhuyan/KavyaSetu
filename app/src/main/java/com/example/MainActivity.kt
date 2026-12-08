@@ -13,25 +13,32 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Create
@@ -42,11 +49,15 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +83,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,7 +99,11 @@ import com.example.ui.MainViewModel
 import com.example.ui.MainViewModelFactory
 import com.example.ui.components.AudioReciter
 import com.example.ui.components.CardStudioDialog
+import com.example.ui.components.ConnectivityStatusBanner
 import com.example.ui.components.FcmNotificationDialog
+import com.example.ui.components.KavyaToastAction
+import com.example.ui.components.KavyaToastHost
+import com.example.ui.components.KavyaToastTone
 import com.example.ui.components.Mehfil3DSanctuaryDialog
 import com.example.ui.components.PoetrySettingsDialog
 import com.example.ui.components.ShayariDetailDialog
@@ -101,8 +115,11 @@ import com.example.ui.screens.OfflineScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.DeepMidnight
+import com.example.ui.theme.PlayfairDisplayFontFamily
+import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.ShayariTheme
 import com.example.ui.theme.VelvetRose
+import com.example.ui.theme.sanctuaryAtmosphere
 import com.example.util.AppLocaleManager
 import com.example.util.FirebaseDynamicLinkManager
 import com.example.util.UiLocale
@@ -114,6 +131,7 @@ class MainActivity : ComponentActivity() {
     private var audioReciter: AudioReciter? = null
     private val pendingDeepLinkShayariId = mutableStateOf<String?>(null)
     private val pendingOpenStreak = mutableStateOf(false)
+    private val pendingAutoReciteWidget = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,6 +143,9 @@ class MainActivity : ComponentActivity() {
         handleDeepLinkIntent(intent)
         if (intent?.getBooleanExtra("open_streak_dialog", false) == true) {
             pendingOpenStreak.value = true
+        }
+        if (intent?.getBooleanExtra(com.example.widget.ShayariDailyWidgetProvider.EXTRA_AUTO_RECITE, false) == true) {
+            pendingAutoReciteWidget.value = true
         }
 
         setContent {
@@ -157,6 +178,7 @@ class MainActivity : ComponentActivity() {
                         audioReciter = audioReciter!!,
                         incomingDeepLinkId = pendingDeepLinkShayariId.value,
                         incomingOpenStreak = pendingOpenStreak.value,
+                        incomingAutoRecite = pendingAutoReciteWidget.value,
                         isDarkTheme = isDarkTheme,
                         onToggleDarkTheme = {
                             val newMode = !isDarkTheme
@@ -165,7 +187,8 @@ class MainActivity : ComponentActivity() {
                             prefs.edit().putBoolean("is_dark_theme", newMode).apply()
                         },
                         onDeepLinkConsumed = { pendingDeepLinkShayariId.value = null },
-                        onOpenStreakConsumed = { pendingOpenStreak.value = false }
+                        onOpenStreakConsumed = { pendingOpenStreak.value = false },
+                        onAutoReciteConsumed = { pendingAutoReciteWidget.value = false }
                     )
                 }
             }
@@ -178,6 +201,9 @@ class MainActivity : ComponentActivity() {
         handleDeepLinkIntent(intent)
         if (intent.getBooleanExtra("open_streak_dialog", false)) {
             pendingOpenStreak.value = true
+        }
+        if (intent.getBooleanExtra(com.example.widget.ShayariDailyWidgetProvider.EXTRA_AUTO_RECITE, false)) {
+            pendingAutoReciteWidget.value = true
         }
     }
 
@@ -203,10 +229,12 @@ fun MainAppContainer(
     audioReciter: AudioReciter,
     incomingDeepLinkId: String? = null,
     incomingOpenStreak: Boolean = false,
+    incomingAutoRecite: Boolean = false,
     isDarkTheme: Boolean = true,
     onToggleDarkTheme: () -> Unit = {},
     onDeepLinkConsumed: () -> Unit = {},
-    onOpenStreakConsumed: () -> Unit = {}
+    onOpenStreakConsumed: () -> Unit = {},
+    onAutoReciteConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as ShayariApplication
@@ -258,6 +286,15 @@ fun MainAppContainer(
         }
     }
 
+    // Auto-recite verse when launched directly via widget Listen button
+    LaunchedEffect(selectedDetail, incomingAutoRecite) {
+        val detail = selectedDetail
+        if (detail != null && incomingAutoRecite) {
+            audioReciter.speak(detail.lines, detail.language)
+            onAutoReciteConsumed()
+        }
+    }
+
     // Request notification permission on Android 13+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -299,317 +336,444 @@ fun MainAppContainer(
 
     val downloadedCount by viewModel.downloadedCount.collectAsStateWithLifecycle()
     val streakState by viewModel.poeticStreakState.collectAsStateWithLifecycle()
+    val connectivityState by viewModel.connectivityState.collectAsStateWithLifecycle()
+    val activeToast by viewModel.toastState.collectAsStateWithLifecycle()
+    val brandAccent = MaterialTheme.colorScheme.primary
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        containerColor = Color.Transparent,
         topBar = {
-            CenterAlignedTopAppBar(
-                navigationIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Daily Poetic Streak Flame Action
+            Column {
+                CenterAlignedTopAppBar(
+                    navigationIcon = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(start = 6.dp)
+                        ) {
+                            // Compact Daily Poetic Streak Pill
+                            Surface(
+                                onClick = { viewModel.openDailyStreakDialog() },
+                                shape = RoundedCornerShape(999.dp),
+                                color = brandAccent.copy(alpha = 0.13f),
+                                border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.45f)),
+                                modifier = Modifier.testTag("appbar_streak_action")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text("🔥", fontSize = 13.sp)
+                                    Text(
+                                        text = "${streakState.currentStreak}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = brandAccent
+                                    )
+                                }
+                            }
+
+                            // 3D Mehfil Sanctuary quick trigger
+                            IconButton(
+                                onClick = { showMehfil3D = true },
+                                modifier = Modifier.testTag("appbar_3d_mehfil_action")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ViewInAr,
+                                    contentDescription = "3D Mehfil Sanctuary",
+                                    tint = brandAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("top_center_brand_header")
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = DeepMidnight,
+                                border = BorderStroke(1.4.dp, brandAccent),
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.app_logo),
+                                    contentDescription = "Kavya Setu Logo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.Start) {
+                                Text(
+                                    text = localizedStringResource(R.string.app_name),
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = PlayfairDisplayFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp
+                                    ),
+                                    color = brandAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = localizedStringResource(R.string.app_subtitle_4k),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 9.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        val activeUiLocale by AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
+                        // Compact 1-Tap UI Locale Pill
+                        Surface(
+                            onClick = {
+                                val next = AppLocaleManager.cycleNextLocale(context)
+                                viewModel.showToast(
+                                    message = "UI Language: ${next.nativeLabel}",
+                                    subtitle = "Switched interface locale (${next.code.uppercase()})",
+                                    tone = KavyaToastTone.INFO,
+                                    primaryAction = KavyaToastAction("Switch Again") {
+                                        val cycled = AppLocaleManager.cycleNextLocale(context)
+                                        viewModel.showToast(
+                                            message = "UI Language: ${cycled.nativeLabel}",
+                                            subtitle = "Locale (${cycled.code.uppercase()})",
+                                            tone = KavyaToastTone.INFO
+                                        )
+                                    }
+                                )
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = brandAccent.copy(alpha = 0.13f),
+                            border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.5f)),
+                            modifier = Modifier.testTag("appbar_ui_locale_switcher")
+                        ) {
+                            Text(
+                                text = activeUiLocale.shortBadge,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = brandAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+
+                        // Dark / Light Theme Toggle
                         IconButton(
-                            onClick = { viewModel.openDailyStreakDialog() },
-                            modifier = Modifier.testTag("appbar_streak_action")
+                            onClick = onToggleDarkTheme,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("appbar_theme_toggle_action")
+                        ) {
+                            Icon(
+                                imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = if (isDarkTheme) "Switch to Light Theme" else "Switch to Dark Theme",
+                                tint = brandAccent,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+
+                        // Reading Display Settings
+                        IconButton(
+                            onClick = { showSettingsDialog = true },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("appbar_settings_action")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FormatSize,
+                                contentDescription = "Reading Display Settings",
+                                tint = brandAccent,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+
+                        // Auto-Update Checker
+                        IconButton(
+                            onClick = { viewModel.checkForAppUpdate(context, force = true) },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("appbar_update_action")
                         ) {
                             BadgedBox(
                                 badge = {
-                                    Badge(containerColor = AntiqueGold, contentColor = DeepMidnight) {
-                                        Text("${streakState.currentStreak}")
+                                    if (appUpdateInfo?.isUpdateAvailable == true) {
+                                        Badge(containerColor = VelvetRose)
                                     }
                                 }
                             ) {
-                                Text("🔥", fontSize = 18.sp)
+                                Icon(
+                                    imageVector = Icons.Default.SystemUpdate,
+                                    contentDescription = "Check for App Updates",
+                                    tint = if (appUpdateInfo?.isUpdateAvailable == true) brandAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(19.dp)
+                                )
                             }
                         }
-
-                        // 4K Interactive 3D Mehfil Sanctuary (Three.js)
-                        IconButton(
-                            onClick = { showMehfil3D = true },
-                            modifier = Modifier.testTag("appbar_3d_mehfil_action")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ViewInAr,
-                                contentDescription = "3D Mehfil Sanctuary",
-                                tint = AntiqueGold
-                            )
-                        }
-                    }
-                },
-                title = {
-                    // Centered App Logo & Brand Name
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.testTag("top_center_brand_header")
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = DeepMidnight,
-                            border = BorderStroke(1.5.dp, AntiqueGold),
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.app_logo),
-                                contentDescription = "Kavya Setu Logo",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.Start) {
-                            Text(
-                                text = localizedStringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp
-                                ),
-                                color = AntiqueGold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = localizedStringResource(R.string.app_subtitle_4k),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 9.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    val activeUiLocale by AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
-                    // 1-Tap UI Locale Switcher (EN • हि • ଓ)
-                    Surface(
-                        onClick = {
-                            val next = AppLocaleManager.cycleNextLocale(context)
-                            Toast.makeText(
-                                context,
-                                "UI Language: ${next.nativeLabel} (${next.code.uppercase()})",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = AntiqueGold.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.65f)),
-                        modifier = Modifier
-                            .padding(end = 2.dp)
-                            .testTag("appbar_ui_locale_switcher")
-                    ) {
-                        Text(
-                            text = "🌐 ${activeUiLocale.shortBadge}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AntiqueGold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
-                    }
-
-                    // 1-Tap Dark / Light Theme Toggle
-                    IconButton(
-                        onClick = onToggleDarkTheme,
-                        modifier = Modifier.testTag("appbar_theme_toggle_action")
-                    ) {
-                        Icon(
-                            imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = if (isDarkTheme) "Switch to Light Theme" else "Switch to Dark Theme",
-                            tint = AntiqueGold
-                        )
-                    }
-
-                    // Reading Display Settings
-                    IconButton(
-                        onClick = { showSettingsDialog = true },
-                        modifier = Modifier.testTag("appbar_settings_action")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FormatSize,
-                            contentDescription = "Reading Display Settings",
-                            tint = AntiqueGold
-                        )
-                    }
-
-                    // Auto-Update Checker & Release Center
-                    IconButton(
-                        onClick = { viewModel.checkForAppUpdate(context, force = true) },
-                        modifier = Modifier.testTag("appbar_update_action")
-                    ) {
-                        BadgedBox(
-                            badge = {
-                                if (appUpdateInfo?.isUpdateAvailable == true) {
-                                    Badge(containerColor = VelvetRose, contentColor = Color.White) {
-                                        Text("NEW")
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.SystemUpdate,
-                                contentDescription = "Check for App Updates",
-                                tint = if (appUpdateInfo?.isUpdateAvailable == true) AntiqueGold else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = AntiqueGold
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        titleContentColor = brandAccent
+                    )
                 )
-            )
+                // Delicate gilded hairline separator
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    brandAccent.copy(alpha = 0.42f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                // Real-time Connectivity Status Banner & Offline Sync Queue Indicator
+                ConnectivityStatusBanner(
+                    state = connectivityState,
+                    downloadedVaultCount = downloadedCount,
+                    onSyncNow = {
+                        viewModel.syncOfflineVault(
+                            context = context,
+                            isConnectivityRegained = false,
+                            onNavigateToProfile = { currentNavigationTab = 4 },
+                            onNavigateToVault = { currentNavigationTab = 3 }
+                        )
+                    },
+                    onOpenVault = { currentNavigationTab = 3 },
+                    onToggleOfflineSimulation = { viewModel.toggleOfflineSimulation(context) },
+                    onRemoveSyncTask = { taskId -> viewModel.removeOfflineSyncTask(taskId) },
+                    onClearSyncQueue = { viewModel.clearOfflineSyncQueue() }
+                )
+            }
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
-                NavigationBarItem(
-                    selected = currentNavigationTab == 0,
-                    onClick = { currentNavigationTab = 0 },
-                    icon = {
-                        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = localizedStringResource(R.string.nav_feed))
-                    },
-                    label = { Text(localizedStringResource(R.string.nav_feed), fontSize = 11.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = DeepMidnight,
-                        selectedTextColor = AntiqueGold,
-                        indicatorColor = AntiqueGold,
+            Column {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    brandAccent.copy(alpha = 0.35f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 6.dp
+                ) {
+                    val navColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedTextColor = brandAccent,
+                        indicatorColor = brandAccent,
                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.testTag("nav_tab_feed")
-                )
+                    )
 
-                NavigationBarItem(
-                    selected = currentNavigationTab == 1,
-                    onClick = { currentNavigationTab = 1 },
-                    icon = {
-                        Icon(Icons.Default.Search, contentDescription = localizedStringResource(R.string.nav_explore))
-                    },
-                    label = { Text(localizedStringResource(R.string.nav_explore), fontSize = 11.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = DeepMidnight,
-                        selectedTextColor = AntiqueGold,
-                        indicatorColor = AntiqueGold,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.testTag("nav_tab_explore")
-                )
+                    NavigationBarItem(
+                        selected = currentNavigationTab == 0,
+                        onClick = { currentNavigationTab = 0 },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentNavigationTab == 0) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook,
+                                contentDescription = localizedStringResource(R.string.nav_feed)
+                            )
+                        },
+                        label = {
+                            Text(
+                                localizedStringResource(R.string.nav_feed),
+                                fontFamily = PlusJakartaSansFontFamily,
+                                fontWeight = if (currentNavigationTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        },
+                        colors = navColors,
+                        modifier = Modifier.testTag("nav_tab_feed")
+                    )
 
-                NavigationBarItem(
-                    selected = currentNavigationTab == 2,
-                    onClick = { currentNavigationTab = 2 },
-                    icon = {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = localizedStringResource(R.string.nav_ai_studio))
-                    },
-                    label = { Text(localizedStringResource(R.string.nav_ai_studio), fontSize = 11.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = DeepMidnight,
-                        selectedTextColor = AntiqueGold,
-                        indicatorColor = AntiqueGold,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.testTag("nav_tab_ai")
-                )
+                    NavigationBarItem(
+                        selected = currentNavigationTab == 1,
+                        onClick = { currentNavigationTab = 1 },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentNavigationTab == 1) Icons.Default.Search else Icons.Outlined.Search,
+                                contentDescription = localizedStringResource(R.string.nav_explore)
+                            )
+                        },
+                        label = {
+                            Text(
+                                localizedStringResource(R.string.nav_explore),
+                                fontFamily = PlusJakartaSansFontFamily,
+                                fontWeight = if (currentNavigationTab == 1) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        },
+                        colors = navColors,
+                        modifier = Modifier.testTag("nav_tab_explore")
+                    )
 
-                NavigationBarItem(
-                    selected = currentNavigationTab == 3,
-                    onClick = { currentNavigationTab = 3 },
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (downloadedCount > 0) {
-                                    Badge(containerColor = AntiqueGold, contentColor = DeepMidnight) {
-                                        Text("$downloadedCount", fontSize = 9.sp)
+                    NavigationBarItem(
+                        selected = currentNavigationTab == 2,
+                        onClick = { currentNavigationTab = 2 },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentNavigationTab == 2) Icons.Default.AutoAwesome else Icons.Outlined.AutoAwesome,
+                                contentDescription = localizedStringResource(R.string.nav_ai_studio)
+                            )
+                        },
+                        label = {
+                            Text(
+                                localizedStringResource(R.string.nav_ai_studio),
+                                fontFamily = PlusJakartaSansFontFamily,
+                                fontWeight = if (currentNavigationTab == 2) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        },
+                        colors = navColors,
+                        modifier = Modifier.testTag("nav_tab_ai")
+                    )
+
+                    NavigationBarItem(
+                        selected = currentNavigationTab == 3,
+                        onClick = { currentNavigationTab = 3 },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (downloadedCount > 0) {
+                                        Badge(containerColor = VelvetRose, contentColor = Color.White) {
+                                            Text("$downloadedCount", fontSize = 9.sp)
+                                        }
                                     }
                                 }
+                            ) {
+                                Icon(
+                                    imageVector = if (currentNavigationTab == 3) Icons.Default.CloudDownload else Icons.Outlined.CloudDownload,
+                                    contentDescription = localizedStringResource(R.string.nav_vault)
+                                )
                             }
-                        ) {
-                            Icon(Icons.Default.CloudDownload, contentDescription = localizedStringResource(R.string.nav_vault))
-                        }
-                    },
-                    label = { Text(localizedStringResource(R.string.nav_vault), fontSize = 11.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = DeepMidnight,
-                        selectedTextColor = AntiqueGold,
-                        indicatorColor = AntiqueGold,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.testTag("nav_tab_offline")
-                )
+                        },
+                        label = {
+                            Text(
+                                localizedStringResource(R.string.nav_vault),
+                                fontFamily = PlusJakartaSansFontFamily,
+                                fontWeight = if (currentNavigationTab == 3) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        },
+                        colors = navColors,
+                        modifier = Modifier.testTag("nav_tab_offline")
+                    )
 
-                NavigationBarItem(
-                    selected = currentNavigationTab == 4,
-                    onClick = { currentNavigationTab = 4 },
-                    icon = {
-                        Icon(Icons.Default.Person, contentDescription = localizedStringResource(R.string.nav_profile))
-                    },
-                    label = { Text(localizedStringResource(R.string.nav_profile), fontSize = 11.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = DeepMidnight,
-                        selectedTextColor = AntiqueGold,
-                        indicatorColor = AntiqueGold,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.testTag("nav_tab_profile")
-                )
+                    NavigationBarItem(
+                        selected = currentNavigationTab == 4,
+                        onClick = { currentNavigationTab = 4 },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentNavigationTab == 4) Icons.Default.Person else Icons.Outlined.Person,
+                                contentDescription = localizedStringResource(R.string.nav_profile)
+                            )
+                        },
+                        label = {
+                            Text(
+                                localizedStringResource(R.string.nav_profile),
+                                fontFamily = PlusJakartaSansFontFamily,
+                                fontWeight = if (currentNavigationTab == 4) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        },
+                        colors = navColors,
+                        modifier = Modifier.testTag("nav_tab_profile")
+                    )
+                }
             }
         },
         floatingActionButton = {
             if (currentNavigationTab == 0) {
-                FloatingActionButton(
+                ExtendedFloatingActionButton(
                     onClick = { currentNavigationTab = 2 },
                     containerColor = VelvetRose,
                     contentColor = Color.White,
+                    shape = RoundedCornerShape(18.dp),
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Create,
+                            contentDescription = "Compose & AI Auto-Post",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "Compose",
+                            fontFamily = PlusJakartaSansFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    },
                     modifier = Modifier.testTag("fab_compose")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Create,
-                        contentDescription = "Compose & AI Auto-Post",
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                )
             }
         }
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .sanctuaryAtmosphere(isDarkTheme)
                 .padding(innerPadding)
         ) {
-            when (currentNavigationTab) {
-                0 -> FeedScreen(
-                    viewModel = viewModel,
-                    audioReciter = audioReciter,
-                    onNavigateToAiStudio = { currentNavigationTab = 2 },
-                    onNavigateToSearch = { currentNavigationTab = 1 },
-                    onOpen3DSanctuary = { showMehfil3D = true }
-                )
-                1 -> ExploreScreen(
-                    viewModel = viewModel,
-                    audioReciter = audioReciter,
-                    onNavigateToAiStudio = { currentNavigationTab = 2 }
-                )
-                2 -> AiStudioScreen(
-                    viewModel = viewModel,
-                    audioReciter = audioReciter
-                )
-                3 -> OfflineScreen(
-                    viewModel = viewModel,
-                    audioReciter = audioReciter,
-                    onNavigateToAiStudio = { currentNavigationTab = 2 }
-                )
-                4 -> ProfileScreen(
-                    viewModel = viewModel,
-                    audioReciter = audioReciter,
-                    onNavigateToAiStudio = { currentNavigationTab = 2 }
-                )
+            Crossfade(
+                targetState = currentNavigationTab,
+                animationSpec = tween(durationMillis = 220),
+                label = "main_tab_crossfade"
+            ) { tab ->
+                when (tab) {
+                    0 -> FeedScreen(
+                        viewModel = viewModel,
+                        audioReciter = audioReciter,
+                        onNavigateToAiStudio = { currentNavigationTab = 2 },
+                        onNavigateToSearch = { currentNavigationTab = 1 },
+                        onOpen3DSanctuary = { showMehfil3D = true }
+                    )
+                    1 -> ExploreScreen(
+                        viewModel = viewModel,
+                        audioReciter = audioReciter,
+                        onNavigateToAiStudio = { currentNavigationTab = 2 }
+                    )
+                    2 -> AiStudioScreen(
+                        viewModel = viewModel,
+                        audioReciter = audioReciter
+                    )
+                    3 -> OfflineScreen(
+                        viewModel = viewModel,
+                        audioReciter = audioReciter,
+                        onNavigateToAiStudio = { currentNavigationTab = 2 }
+                    )
+                    4 -> ProfileScreen(
+                        viewModel = viewModel,
+                        audioReciter = audioReciter,
+                        onNavigateToAiStudio = { currentNavigationTab = 2 }
+                    )
+                }
             }
 
             // Deep Link Details Dialog
@@ -628,9 +792,17 @@ fun MainAppContainer(
                     onPinWidget = { ctx ->
                         viewModel.pinHomescreenWidget(ctx) { pinned ->
                             if (pinned) {
-                                Toast.makeText(ctx, "Widget pinned to home screen!", Toast.LENGTH_SHORT).show()
+                                viewModel.showToast(
+                                    message = "Widget pinned to home screen",
+                                    subtitle = "Daily Shayari will refresh automatically",
+                                    tone = KavyaToastTone.SUCCESS
+                                )
                             } else {
-                                Toast.makeText(ctx, "Widget ready! Long press home screen to add.", Toast.LENGTH_LONG).show()
+                                viewModel.showToast(
+                                    message = "Widget ready to add",
+                                    subtitle = "Long-press your home screen to place Kavya Setu",
+                                    tone = KavyaToastTone.INFO
+                                )
                             }
                         }
                     },
@@ -701,7 +873,12 @@ fun MainAppContainer(
                     onDismiss = { showSettingsDialog = false },
                     onApplySettings = { newSize, newMult, newFont ->
                         viewModel.updatePoetryDisplaySettings(context, newSize, newMult, newFont)
-                        Toast.makeText(context, "Readability preferences applied!", Toast.LENGTH_SHORT).show()
+                        viewModel.showToast(
+                            message = "Readability preferences applied",
+                            subtitle = "${newSize.toInt()}sp • ${newFont.replaceFirstChar { it.uppercase() }}",
+                            tone = KavyaToastTone.SUCCESS,
+                            primaryAction = KavyaToastAction("Adjust") { showSettingsDialog = true }
+                        )
                     }
                 )
             }
@@ -733,6 +910,15 @@ fun MainAppContainer(
                     }
                 )
             }
+
+            // Bottom-Center Spring-Physics Toast Notification Host with Customizable Actions
+            KavyaToastHost(
+                toast = activeToast,
+                onDismiss = { viewModel.dismissToast() },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = if (currentNavigationTab == 0) 64.dp else 6.dp)
+            )
         }
     }
 }

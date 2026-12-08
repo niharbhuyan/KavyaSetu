@@ -30,6 +30,13 @@ import com.example.data.remote.GeminiClient
 import com.example.data.repository.ShayariRepository
 import com.example.firebase.MehfilRoom
 import com.example.notification.DailyNotificationManager
+import com.example.ui.components.ConnectivityDashboardState
+import com.example.ui.components.KavyaToastAction
+import com.example.ui.components.KavyaToastData
+import com.example.ui.components.KavyaToastTone
+import com.example.ui.components.NetworkTransportType
+import com.example.ui.components.OfflineSyncTask
+import com.example.ui.components.SyncTaskKind
 import com.example.util.AppLocaleManager
 import com.example.util.UiLocale
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -445,15 +452,14 @@ class MainViewModel(
             try {
                 val res = repository.resolveOrFetchTranslation(shayari, code)
                 res.onFailure { err ->
-                    if (context != null) {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                context.applicationContext,
-                                "Translation note: ${err.localizedMessage ?: "Using local script"}",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                    showToast(
+                        message = "Using local script",
+                        subtitle = err.localizedMessage ?: "Translation unavailable offline",
+                        tone = KavyaToastTone.WARNING,
+                        primaryAction = KavyaToastAction("Retry") {
+                            requestOnDemandTranslation(shayari, targetLangCode, context)
                         }
-                    }
+                    )
                 }
             } finally {
                 translatingCardKeys.value = translatingCardKeys.value - key
@@ -523,13 +529,45 @@ class MainViewModel(
 
     fun toggleLike(shayari: Shayari) {
         viewModelScope.launch {
+            val willBeLiked = !shayari.isLiked
             repository.toggleLike(shayari)
+            if (!connectivityState.value.isEffectivelyOnline) {
+                enqueueOfflineSyncTask(
+                    targetId = shayari.id,
+                    label = "${if (willBeLiked) "Liked" else "Unliked"} • ${shayari.poet}",
+                    kind = SyncTaskKind.LIKE
+                )
+                showToast(
+                    message = if (willBeLiked) "Like queued for sync" else "Unlike queued for sync",
+                    subtitle = "Saved locally while offline",
+                    tone = KavyaToastTone.WARNING,
+                    primaryAction = KavyaToastAction("Undo") {
+                        viewModelScope.launch { repository.toggleLike(shayari.copy(isLiked = willBeLiked)) }
+                    }
+                )
+            }
         }
     }
 
     fun toggleSave(shayari: Shayari) {
         viewModelScope.launch {
+            val willBeSaved = !shayari.isSaved
             repository.toggleSave(shayari)
+            if (!connectivityState.value.isEffectivelyOnline) {
+                enqueueOfflineSyncTask(
+                    targetId = shayari.id,
+                    label = "${if (willBeSaved) "Bookmarked" else "Unbookmarked"} • ${shayari.poet}",
+                    kind = SyncTaskKind.BOOKMARK
+                )
+            }
+            showToast(
+                message = if (willBeSaved) "Saved to Bookmarks" else "Removed from Bookmarks",
+                subtitle = if (!connectivityState.value.isEffectivelyOnline) "Queued for cloud sync when online" else shayari.poet,
+                tone = if (willBeSaved) KavyaToastTone.SUCCESS else KavyaToastTone.INFO,
+                primaryAction = KavyaToastAction("Undo") {
+                    viewModelScope.launch { repository.toggleSave(shayari.copy(isSaved = willBeSaved)) }
+                }
+            )
         }
     }
 
@@ -549,60 +587,216 @@ class MainViewModel(
     val isVaultSyncing = MutableStateFlow(false)
     val vaultSyncProgressState = MutableStateFlow(VaultSyncProgressState())
 
-    fun syncOfflineVault(context: Context, isConnectivityRegained: Boolean = false) {
-        viewModelScope.launch {
-            if (!isSignedInWithGoogle) {
-                if (!isConnectivityRegained) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context.applicationContext,
-                            "Offline Vault saved locally! Sign in with Google in Profile (optional) to enable Cloud Sync.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+    // Spring-physics bottom-center toast controller state
+    private val _toastState = MutableStateFlow<KavyaToastData?>(null)
+    val toastState: StateFlow<KavyaToastData?> = _toastState.asStateFlow()
+
+    fun showToast(
+        message: String,
+        subtitle: String? = null,
+        tone: KavyaToastTone = KavyaToastTone.INFO,
+        primaryAction: KavyaToastAction? = null,
+        secondaryAction: KavyaToastAction? = null,
+        durationMillis: Long = 4200L
+    ) {
+        _toastState.value = KavyaToastData(
+            message = message,
+            subtitle = subtitle,
+            tone = tone,
+            primaryAction = primaryAction,
+            secondaryAction = secondaryAction,
+            durationMillis = durationMillis
+        )
+    }
+
+    fun dismissToast() {
+        _toastState.value = null
+    }
+
+    // Real-time connectivity & offline sync queue state
+    private val _connectivityState = MutableStateFlow(ConnectivityDashboardState())
+    val connectivityState: StateFlow<ConnectivityDashboardState> = _connectivityState.asStateFlow()
+
+    private var connectivityManagerRef: ConnectivityManager? = null
+    private var networkCallbackRef: ConnectivityManager.NetworkCallback? = null
+
+    private fun enqueueOfflineSyncTask(targetId: String, label: String, kind: SyncTaskKind) {
+        val current = _connectivityState.value
+        val deduped = current.pendingQueue.filterNot { it.targetId == targetId && it.kind == kind }
+        val newTask = OfflineSyncTask(
+            targetId = targetId,
+            label = label,
+            kind = kind
+        )
+        _connectivityState.value = current.copy(
+            pendingQueue = listOf(newTask) + deduped
+        )
+    }
+
+    fun removeOfflineSyncTask(taskId: String) {
+        val current = _connectivityState.value
+        val removed = current.pendingQueue.find { it.id == taskId }
+        _connectivityState.value = current.copy(
+            pendingQueue = current.pendingQueue.filterNot { it.id == taskId }
+        )
+        if (removed != null) {
+            showToast(
+                message = "Removed from sync queue",
+                subtitle = removed.label,
+                tone = KavyaToastTone.INFO,
+                primaryAction = KavyaToastAction("Restore") {
+                    _connectivityState.value = _connectivityState.value.copy(
+                        pendingQueue = listOf(removed) + _connectivityState.value.pendingQueue
+                    )
                 }
+            )
+        }
+    }
+
+    fun clearOfflineSyncQueue() {
+        val previous = _connectivityState.value.pendingQueue
+        if (previous.isEmpty()) return
+        _connectivityState.value = _connectivityState.value.copy(pendingQueue = emptyList())
+        showToast(
+            message = "Offline sync queue cleared",
+            subtitle = "${previous.size} pending item${if (previous.size == 1) "" else "s"} removed",
+            tone = KavyaToastTone.INFO,
+            primaryAction = KavyaToastAction("Undo") {
+                _connectivityState.value = _connectivityState.value.copy(pendingQueue = previous)
+            }
+        )
+    }
+
+    fun syncOfflineVault(
+        context: Context,
+        isConnectivityRegained: Boolean = false,
+        onNavigateToProfile: (() -> Unit)? = null,
+        onNavigateToVault: (() -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val currentConnectivity = _connectivityState.value
+            if (!currentConnectivity.isEffectivelyOnline) {
+                showToast(
+                    message = "Device is offline",
+                    subtitle = "Changes stay queued and sync automatically when online",
+                    tone = KavyaToastTone.WARNING,
+                    primaryAction = if (currentConnectivity.isOfflineSimulated) {
+                        KavyaToastAction("Go Online") { toggleOfflineSimulation(context) }
+                    } else null
+                )
                 return@launch
             }
             if (isVaultSyncing.value) return@launch
+
+            val queuedItems = currentConnectivity.pendingQueue
+
+            if (!isSignedInWithGoogle) {
+                if (queuedItems.isNotEmpty()) {
+                    // Persist local Room state cleanly and clear local-only queue with guidance
+                    _connectivityState.value = _connectivityState.value.copy(
+                        isSyncing = true,
+                        syncProgress = 0.5f,
+                        syncStatusText = "Verifying ${queuedItems.size} queued item${if (queuedItems.size == 1) "" else "s"} locally..."
+                    )
+                    kotlinx.coroutines.delay(450)
+                    _connectivityState.value = _connectivityState.value.copy(
+                        isSyncing = false,
+                        syncProgress = 1f,
+                        syncStatusText = null,
+                        pendingQueue = emptyList(),
+                        lastSyncedAtMillis = System.currentTimeMillis()
+                    )
+                }
+                if (!isConnectivityRegained) {
+                    showToast(
+                        message = "Saved locally in Offline Vault",
+                        subtitle = "Sign in with Google in Profile to enable Cloud Sync",
+                        tone = KavyaToastTone.INFO,
+                        primaryAction = onNavigateToProfile?.let { KavyaToastAction("Sign In", it) },
+                        secondaryAction = onNavigateToVault?.let { KavyaToastAction("Vault", it) },
+                        durationMillis = 5000L
+                    )
+                }
+                return@launch
+            }
+
             isVaultSyncing.value = true
+            _connectivityState.value = _connectivityState.value.copy(
+                isSyncing = true,
+                syncProgress = 0.12f,
+                syncStatusText = if (queuedItems.isNotEmpty()) {
+                    "Syncing ${queuedItems.size} queued item${if (queuedItems.size == 1) "" else "s"}..."
+                } else {
+                    "Synchronizing Offline Vault..."
+                }
+            )
             try {
                 val result = repository.syncOfflineVaultWithLiveProgress(isConnectivityRegained) { state ->
                     vaultSyncProgressState.value = state
+                    _connectivityState.value = _connectivityState.value.copy(
+                        isSyncing = state.isSyncing,
+                        syncProgress = state.overallProgress.coerceIn(0.1f, 1f),
+                        syncStatusText = if (state.totalItems > 0) {
+                            "Syncing ${state.currentItemIndex}/${state.totalItems}: ${state.currentItemTitle}"
+                        } else {
+                            "Synchronizing Offline Vault..."
+                        }
+                    )
                 }
                 result.onSuccess { count ->
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context.applicationContext,
-                            "Offline vault successfully synchronized with the cloud database! ☁️✨ ($count verses verified)",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                    // Auto-hide progress animation after 8 seconds of celebration
+                    val syncedTotal = count + queuedItems.size
+                    _connectivityState.value = _connectivityState.value.copy(
+                        isSyncing = false,
+                        syncProgress = 1f,
+                        syncStatusText = null,
+                        pendingQueue = emptyList(),
+                        lastSyncedAtMillis = System.currentTimeMillis()
+                    )
+                    showToast(
+                        message = "Cloud Sync Complete",
+                        subtitle = "$syncedTotal item${if (syncedTotal == 1) "" else "s"} verified with cloud",
+                        tone = KavyaToastTone.SUCCESS,
+                        primaryAction = onNavigateToVault?.let { KavyaToastAction("Open Vault", it) },
+                        durationMillis = 4500L
+                    )
                     kotlinx.coroutines.delay(8000)
                     if (!isVaultSyncing.value) {
                         vaultSyncProgressState.value = VaultSyncProgressState()
                     }
                 }.onFailure { err ->
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context.applicationContext,
-                            "Cloud sync failed: ${err.message ?: "Network error"}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    _connectivityState.value = _connectivityState.value.copy(
+                        isSyncing = false,
+                        syncProgress = 0f,
+                        syncStatusText = null
+                    )
+                    showToast(
+                        message = "Cloud sync failed",
+                        subtitle = err.message ?: "Network error — items remain queued",
+                        tone = KavyaToastTone.ERROR,
+                        primaryAction = KavyaToastAction("Retry") {
+                            syncOfflineVault(context, isConnectivityRegained = false, onNavigateToProfile, onNavigateToVault)
+                        },
+                        durationMillis = 5200L
+                    )
                     vaultSyncProgressState.value = vaultSyncProgressState.value.copy(
                         isSyncing = false,
                         errorMessage = err.message
                     )
                 }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        context.applicationContext,
-                        "Cloud sync error: ${e.message}",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+                _connectivityState.value = _connectivityState.value.copy(
+                    isSyncing = false,
+                    syncProgress = 0f,
+                    syncStatusText = null
+                )
+                showToast(
+                    message = "Cloud sync interrupted",
+                    subtitle = e.message ?: "Please try again",
+                    tone = KavyaToastTone.ERROR,
+                    primaryAction = KavyaToastAction("Retry") {
+                        syncOfflineVault(context, isConnectivityRegained = false, onNavigateToProfile, onNavigateToVault)
+                    }
+                )
             } finally {
                 isVaultSyncing.value = false
             }
@@ -615,32 +809,116 @@ class MainViewModel(
 
     private var isNetworkMonitoringInitialized = false
 
+    private fun resolveTransportType(capabilities: NetworkCapabilities?): NetworkTransportType {
+        if (capabilities == null) return NetworkTransportType.OFFLINE
+        val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        if (!hasInternet) return NetworkTransportType.OFFLINE
+        return when {
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkTransportType.WIFI
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkTransportType.CELLULAR
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkTransportType.ETHERNET
+            else -> NetworkTransportType.WIFI
+        }
+    }
+
     fun initNetworkConnectivityMonitoring(context: Context) {
         if (isNetworkMonitoringInitialized) return
         isNetworkMonitoringInitialized = true
         try {
             val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            connectivityManagerRef = cm
+
+            // Read immediate current network state so dashboard banner is accurate on launch
+            val activeCaps = cm.getNetworkCapabilities(cm.activeNetwork)
+            val initialTransport = resolveTransportType(activeCaps)
+            val initialOnline = initialTransport != NetworkTransportType.OFFLINE
+            _connectivityState.value = _connectivityState.value.copy(
+                isSystemOnline = initialOnline,
+                transportType = initialTransport
+            )
+
             val request = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .build()
-            cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
-                private var wasDisconnected = false
+
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                private var wasDisconnected = !initialOnline
 
                 override fun onLost(network: Network) {
-                    wasDisconnected = true
+                    val remainingCaps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull()
+                    val transport = resolveTransportType(remainingCaps)
+                    if (transport == NetworkTransportType.OFFLINE) {
+                        wasDisconnected = true
+                        _connectivityState.value = _connectivityState.value.copy(
+                            isSystemOnline = false,
+                            transportType = NetworkTransportType.OFFLINE,
+                            justReconnected = false
+                        )
+                        showToast(
+                            message = "Connection lost",
+                            subtitle = "Switched to Offline Mode — actions will queue automatically",
+                            tone = KavyaToastTone.WARNING,
+                            durationMillis = 4800L
+                        )
+                    }
+                }
+
+                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                    val transport = resolveTransportType(networkCapabilities)
+                    val online = transport != NetworkTransportType.OFFLINE
+                    _connectivityState.value = _connectivityState.value.copy(
+                        isSystemOnline = online,
+                        transportType = transport
+                    )
                 }
 
                 override fun onAvailable(network: Network) {
+                    val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull()
+                    val transport = resolveTransportType(caps).let {
+                        if (it == NetworkTransportType.OFFLINE) NetworkTransportType.WIFI else it
+                    }
+                    _connectivityState.value = _connectivityState.value.copy(
+                        isSystemOnline = true,
+                        transportType = transport
+                    )
                     if (wasDisconnected) {
                         wasDisconnected = false
-                        // Device regained connectivity! Automatically sync offline vault with live progress animation
+                        _connectivityState.value = _connectivityState.value.copy(justReconnected = true)
+                        showToast(
+                            message = "Back online (${transport.label})",
+                            subtitle = if (_connectivityState.value.queuedCount > 0) {
+                                "Syncing ${_connectivityState.value.queuedCount} queued item(s)..."
+                            } else {
+                                "Live cloud sync restored"
+                            },
+                            tone = KavyaToastTone.SYNC,
+                            durationMillis = 4000L
+                        )
                         syncOfflineVault(context, isConnectivityRegained = true)
+                        viewModelScope.launch {
+                            kotlinx.coroutines.delay(4500)
+                            _connectivityState.value = _connectivityState.value.copy(justReconnected = false)
+                        }
                     }
                 }
-            })
+            }
+            networkCallbackRef = callback
+            cm.registerNetworkCallback(request, callback)
         } catch (e: Exception) {
             android.util.Log.w("MainViewModel", "Network callback registration note: ${e.message}")
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        runCatching {
+            val cb = networkCallbackRef
+            if (cb != null) {
+                connectivityManagerRef?.unregisterNetworkCallback(cb)
+            }
+        }
+        networkCallbackRef = null
+        connectivityManagerRef = null
     }
 
     fun triggerHourlySyncNow(context: Context) {
@@ -656,7 +934,23 @@ class MainViewModel(
     // Offline Management
     fun toggleDownload(shayari: Shayari) {
         viewModelScope.launch {
+            val willDownload = !shayari.isDownloaded
             repository.toggleDownload(shayari)
+            if (!connectivityState.value.isEffectivelyOnline) {
+                enqueueOfflineSyncTask(
+                    targetId = shayari.id,
+                    label = "${if (willDownload) "Cached to Vault" else "Removed from Vault"} • ${shayari.poet}",
+                    kind = SyncTaskKind.DOWNLOAD
+                )
+            }
+            showToast(
+                message = if (willDownload) "Saved to Offline Vault" else "Removed from Offline Vault",
+                subtitle = if (willDownload) "Available anytime without internet" else shayari.poet,
+                tone = if (willDownload) KavyaToastTone.SUCCESS else KavyaToastTone.INFO,
+                primaryAction = KavyaToastAction("Undo") {
+                    viewModelScope.launch { repository.toggleDownload(shayari.copy(isDownloaded = willDownload)) }
+                }
+            )
         }
     }
 
@@ -664,26 +958,66 @@ class MainViewModel(
         viewModelScope.launch {
             val favs = savedShayaris.value.map { it.id }
             repository.downloadAllFavorites(favs)
+            showToast(
+                message = "Favorites downloaded offline",
+                subtitle = "${favs.size} saved verse${if (favs.size == 1) "" else "s"} cached to device",
+                tone = KavyaToastTone.SUCCESS
+            )
         }
     }
 
     fun downloadCuratedPack(packType: String) {
         viewModelScope.launch {
             repository.downloadCuratedPack(packType)
+            showToast(
+                message = "Curated pack ready offline",
+                subtitle = "$packType verses cached in your vault",
+                tone = KavyaToastTone.SUCCESS
+            )
         }
     }
 
     fun clearDownloadedStorage() {
         viewModelScope.launch {
             repository.clearDownloadedStorage()
+            showToast(
+                message = "Offline vault storage cleared",
+                tone = KavyaToastTone.INFO
+            )
         }
     }
 
     fun toggleOfflineSimulation(context: Context? = null) {
         val willRegainConnectivity = isOfflineSimulated.value
         isOfflineSimulated.value = !isOfflineSimulated.value
-        if (willRegainConnectivity && context != null) {
-            syncOfflineVault(context, isConnectivityRegained = true)
+        _connectivityState.value = _connectivityState.value.copy(
+            isOfflineSimulated = isOfflineSimulated.value,
+            justReconnected = willRegainConnectivity && _connectivityState.value.isSystemOnline
+        )
+        if (willRegainConnectivity) {
+            showToast(
+                message = "Online Mode Restored",
+                subtitle = if (_connectivityState.value.queuedCount > 0) {
+                    "Syncing ${_connectivityState.value.queuedCount} queued change(s)..."
+                } else {
+                    "Connected to cloud catalog"
+                },
+                tone = KavyaToastTone.SYNC
+            )
+            if (context != null) {
+                syncOfflineVault(context, isConnectivityRegained = true)
+            }
+            viewModelScope.launch {
+                kotlinx.coroutines.delay(4500)
+                _connectivityState.value = _connectivityState.value.copy(justReconnected = false)
+            }
+        } else {
+            showToast(
+                message = "Offline Mode Simulated",
+                subtitle = "Actions now queue in the dashboard sync indicator",
+                tone = KavyaToastTone.WARNING,
+                primaryAction = KavyaToastAction("Go Online") { toggleOfflineSimulation(context) }
+            )
         }
     }
 
@@ -1081,6 +1415,10 @@ class MainViewModel(
         com.example.data.local.ReadingProgressManager.initialize(context)
         com.example.data.local.PoeticStreakManager.initialize(context)
         com.example.data.local.GeneratedPoemManager.initialize(context)
+        com.example.data.local.CircadianThemeManager.initialize(context)
+        com.example.data.local.OfflineDraftHistoryManager.initialize(context)
+        com.example.data.local.PoeticChallengeManager.initialize(context)
+        com.example.data.local.MushairaThreadManager.initialize(context)
         loadDisplayPreferences(context)
         // Sync profile streak with PoeticStreakManager
         val streak = com.example.data.local.PoeticStreakManager.streakState.value.currentStreak

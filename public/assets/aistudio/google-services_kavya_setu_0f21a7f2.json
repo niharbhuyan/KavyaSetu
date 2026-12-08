@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "225496279322",
+    "project_id": "kavya-setu",
+    "storage_bucket": "kavya-setu.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:225496279322:android:8a2eada2ad4a71bf2fa4a3",
+        "android_client_info": {
+          "package_name": "com.niharsales.kavyasetu"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCtZsbYvSmsXY9aX02zs-PYamPlEGfWy3c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

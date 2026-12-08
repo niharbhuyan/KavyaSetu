@@ -6,7 +6,6 @@ import com.example.data.model.GeneratedPoemItem
 import com.example.data.model.PoetryStyle
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +15,7 @@ object GeneratedPoemManager {
     private const val PREFS_NAME = "kavya_setu_generated_history"
     private const val KEY_HISTORY_JSON = "generated_poems_json"
 
-    private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+    private val moshi = Moshi.Builder().build()
     private val listType = Types.newParameterizedType(List::class.java, GeneratedPoemItem::class.java)
     private val adapter = moshi.adapter<List<GeneratedPoemItem>>(listType)
 

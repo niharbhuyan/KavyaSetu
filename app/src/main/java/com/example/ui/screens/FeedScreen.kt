@@ -107,6 +107,7 @@ import com.example.ui.theme.VelvetRose
 import com.example.ui.theme.MysticTeal
 import com.example.util.AppLocaleManager
 import com.example.util.UiLocale
+import kotlinx.coroutines.launch
 
 @Composable
 fun FeedScreen(
@@ -163,9 +164,13 @@ fun FeedScreen(
     var showMushairaPodcast by remember { mutableStateOf(false) }
     var showQrDiwanBuilder by remember { mutableStateOf(false) }
     var showRituChakra by remember { mutableStateOf(false) }
+    var showRecitationMixer by remember { mutableStateOf(false) }
+    var showDailyChallenge by remember { mutableStateOf(false) }
+    var showMushairaThread by remember { mutableStateOf(false) }
     var activeRituSeason by remember {
         mutableStateOf(com.example.ui.components.RituChakraManager.resolveCurrentSeason())
     }
+    val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val updateInfo by viewModel.appUpdateInfo.collectAsStateWithLifecycle()
 
     if (showDailyStreakDialog) {
@@ -441,390 +446,985 @@ fun FeedScreen(
         )
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("feed_lazy_column"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // 4K UHD Sanctuary Editorial Hero Banner
-        item(key = "feed_4k_hero_banner") {
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.55f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(188.dp)
-                    .testTag("feed_4k_hero_banner")
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_play_store_feature_graphic),
-                        contentDescription = "Kavya Setu 4K Sanctuary Courtyard",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+    if (showRecitationMixer) {
+        com.example.ui.components.RecitationMixerDialog(
+            audioReciter = audioReciter,
+            ambientPlayer = ambientPlayer,
+            sampleShayari = dailyPick ?: shayaris.firstOrNull(),
+            onDismiss = { showRecitationMixer = false }
+        )
+    }
+
+    if (showDailyChallenge) {
+        com.example.ui.components.DailyChallengeDialog(
+            poetDisplayName = userProfile.displayName,
+            poetPenName = userProfile.penName,
+            audioReciter = audioReciter,
+            onDismiss = { showDailyChallenge = false }
+        )
+    }
+
+    if (showMushairaThread) {
+        com.example.ui.components.MushairaThreadDialog(
+            poetName = "${userProfile.displayName} '${userProfile.penName}'",
+            audioReciter = audioReciter,
+            onDismiss = { showMushairaThread = false }
+        )
+    }
+
+    var showStudioDirectory by remember { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val feedScope = androidx.compose.runtime.rememberCoroutineScope()
+    val showScrollToTop by remember {
+        androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 3 }
+    }
+    val brandAccent = MaterialTheme.colorScheme.primary
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+
+    val allStudioItems = remember(activeRituSeason, activeUiLocale, dailyPick, shayaris) {
+        listOf(
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "kavya_lens",
+                emoji = "📸",
+                title = "Kavya Lens",
+                subtitle = "Turn photos or handwritten manuscripts into trilingual poetry",
+                badge = "AI VISION",
+                accentColor = AntiqueGold,
+                group = "AI & Visual Studios",
+                onClick = { showKavyaLens = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "kavya_jugalbandi",
+                emoji = "🎶",
+                title = "AI Kavya Jugalbandi",
+                subtitle = "Co-write Jawab-e-Sher live with Ghalib, Kabisurya, Faiz & Tagore",
+                badge = "CO-WRITE",
+                accentColor = MysticTeal,
+                group = "AI & Visual Studios",
+                onClick = {
+                    jugalbandiPersona = "Mirza Ghalib"
+                    jugalbandiLang = activeUiLocale.contentLanguage.code
+                    showKavyaJugalbandi = true
+                }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "mushaira_podcast",
+                emoji = "🎙️",
+                title = "Mushaira Podcast",
+                subtitle = "2-host AI audio story & critique behind any couplet",
+                badge = "AUDIO AI",
+                accentColor = VelvetRose,
+                group = "AI & Visual Studios",
+                onClick = { showMushairaPodcast = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "kalam_ustaad",
+                emoji = "🎭",
+                title = "Kalam-e-Ustaad",
+                subtitle = "Classical islah critique & poetic refinement",
+                accentColor = VelvetRose,
+                group = "AI & Visual Studios",
+                onClick = { showKalamEUstaad = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "story_reel",
+                emoji = "🎴",
+                title = "9:16 Reel & Story Studio",
+                subtitle = "HD vertical status cards & acoustic poetry reels",
+                accentColor = VelvetRose,
+                group = "AI & Visual Studios",
+                onClick = { showStoryReelStudio = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "kavi_darbar",
+                emoji = "🏛️",
+                title = "Kavi Darbar Anthology",
+                subtitle = "Explore Hindi, Urdu, Odia & English classical masters",
+                badge = "CURATED",
+                accentColor = AntiqueGold,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showKaviDarbar = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "chhanda_academy",
+                emoji = "🎼",
+                title = "Chhanda & Bahr Academy",
+                subtitle = "Interactive Urdu Bahr & Odia Chhanda prosody trainer",
+                badge = "ACADEMY",
+                accentColor = com.example.ui.theme.SaffronAmber,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showChhandaAcademy = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "kavya_yatra",
+                emoji = "🗺️",
+                title = "Kavya Yatra Atlas",
+                subtitle = "Interactive literary heritage map of India & Odisha",
+                badge = "MAP",
+                accentColor = com.example.ui.theme.EmeraldSage,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showKavyaYatra = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "ritu_chakra",
+                emoji = "🕯️",
+                title = "Ritu-Chakra Curator",
+                subtitle = "Active: ${activeRituSeason.badgeTitle} — seasonal & festival curation",
+                badge = "AUTO-SYNC",
+                accentColor = Color(activeRituSeason.accentHex),
+                group = "Heritage, Craft & Publishing",
+                onClick = { showRituChakra = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "qr_diwan",
+                emoji = "📜",
+                title = "QR Diwan Chapbook Builder",
+                subtitle = "Design anthologies with AI forewords & scannable QR matrices",
+                accentColor = AntiqueGold,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showQrDiwanBuilder = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "calligraphy",
+                emoji = "✒️",
+                title = "Qalam Calligraphy Studio",
+                subtitle = "Nastaliq, Devanagari & Odia palm-leaf reed brush canvas",
+                accentColor = Color(0xFFD4A373),
+                group = "Heritage, Craft & Publishing",
+                onClick = { showCalligraphy = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "lafz_maani",
+                emoji = "🔍",
+                title = "Lafz-o-Maani Lexicon",
+                subtitle = "Arabic, Persian, Sanskrit & Odia poetic etymology",
+                accentColor = AntiqueGold,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showLafzOMaani = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "diwan_publisher",
+                emoji = "📖",
+                title = "Diwan PDF Publisher",
+                subtitle = "Compile & export an illustrated poetry chapbook PDF",
+                accentColor = VelvetRose,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showDiwanPublisher = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "takhallus_studio",
+                emoji = "🪶",
+                title = "Takhallus Digital Seal",
+                subtitle = "Craft your personal poet signature & ink mohar",
+                accentColor = Color(0xFFE8C88B),
+                group = "Heritage, Craft & Publishing",
+                onClick = { showTakhallusStudio = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "riyaz_journal",
+                emoji = "📓",
+                title = "Personal Riyaz Journal",
+                subtitle = "Qafiya rhyme helper & private draft notebook",
+                accentColor = com.example.ui.theme.MysticTealSoft,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showRiyazJournal = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "virtual_mehfil",
+                emoji = "🌙",
+                title = "Virtual Mehfil Salon",
+                subtitle = "Midnight poetry courtyard with shama & applause",
+                badge = "LIVE",
+                accentColor = AntiqueGold,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showVirtualMehfil = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "live_mehfil_rooms",
+                emoji = "🔥",
+                title = "Live Mehfil Rooms",
+                subtitle = "Real-time cloud Wah-Wah applause & open mic queue",
+                badge = "LIVE DB",
+                accentColor = com.example.ui.theme.EmeraldSage,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showLiveMehfilRooms = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "bait_bazi",
+                emoji = "🏆",
+                title = "Bait-Bazi Championship",
+                subtitle = "45-second classic shayari chain duel vs Gemini AI",
+                badge = "45s",
+                accentColor = AntiqueGold,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showBaitBazi = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "tarannum_mode",
+                emoji = "🪕",
+                title = "Tarannum Raga Chanting",
+                subtitle = "Melodic ghazal recitation paired with classical Ragas",
+                accentColor = MysticTeal,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { tarannumShayari = dailyPick ?: shayaris.firstOrNull() }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "riaz_metronome",
+                emoji = "⏱️",
+                title = "Ghazal Riaz Metronome",
+                subtitle = "Practice classical Bahr cadence & syllable tempo",
+                accentColor = MysticTeal,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showRiazMetronome = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "tarhi_mushaira",
+                emoji = "🎯",
+                title = "Tarhi Mushaira Challenge",
+                subtitle = "Daily classical hemistich prompt challenge",
+                accentColor = AntiqueGold,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showTarhiMushaira = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "raat_mehfil",
+                emoji = "🕯️",
+                title = "Raat Ki Mehfil Mode",
+                subtitle = "Amber candlelight night sanctuary & ambient soundscape",
+                accentColor = com.example.ui.theme.SoftGold,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showRaatMehfil = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "dastaangoi",
+                emoji = "🎭",
+                title = "Dastaangoi Theatre",
+                subtitle = "Live oral storytelling & historical poetic narratives",
+                accentColor = AntiqueGold,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showDastaangoi = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "recitation_mixer",
+                emoji = "🎚️",
+                title = "Recitation & Ambient Mixer",
+                subtitle = "Tune voice pace, pitch, Tanpura/Rain blend & sleep timer",
+                badge = "NEW",
+                accentColor = com.example.ui.theme.MysticTealSoft,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showRecitationMixer = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "daily_challenge",
+                emoji = "🥇",
+                title = "Daily Poetic Challenge",
+                subtitle = "Timed Radif couplet contest & ranked Shayar leaderboard",
+                badge = "CONTEST",
+                accentColor = AntiqueGold,
+                group = "Community & Live Contests",
+                onClick = { showDailyChallenge = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "mushaira_thread",
+                emoji = "🧵",
+                title = "Co-Authored Chain Ghazals",
+                subtitle = "Collaborative Mushaira Threads sharing a unified Radif",
+                badge = "COLLAB",
+                accentColor = VelvetRose,
+                group = "Community & Live Contests",
+                onClick = { showMushairaThread = true }
+            )
+        )
+    }
+
+    if (showStudioDirectory) {
+        com.example.ui.components.KavyaStudioDirectorySheet(
+            items = allStudioItems,
+            onDismiss = { showStudioDirectory = false }
+        )
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("feed_lazy_column"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            // 1. Bespoke Editorial Sanctuary Hero Banner
+            item(key = "feed_4k_hero_banner") {
+                Card(
+                    shape = RoundedCornerShape(26.dp),
+                    border = BorderStroke(1.2.dp, AntiqueGold.copy(alpha = 0.55f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(212.dp)
+                        .testTag("feed_4k_hero_banner")
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_hero_sanctuary_1796751933751),
+                            contentDescription = "Kavya Setu Moonlit Sanctuary Courtyard",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        // Atmospheric left-to-right + bottom editorial scrim
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color(0xE8080712),
+                                            Color(0xAA0C0A1A),
+                                            Color(0x33080712)
+                                        )
+                                    )
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color(0x22080712),
+                                            Color(0x55080712),
+                                            Color(0xE6080712)
+                                        )
+                                    )
+                                )
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    onClick = { showRituChakra = true },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xCC120F22),
+                                    border = BorderStroke(0.9.dp, Color(activeRituSeason.accentHex).copy(alpha = 0.85f))
+                                ) {
+                                    Text(
+                                        text = "🕯️ ${activeRituSeason.badgeTitle}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(activeRituSeason.accentHex),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = AntiqueGold.copy(alpha = 0.92f)
+                                ) {
+                                    Text(
+                                        text = "MEHFIL • v1.5",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = DeepMidnight,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Mehfil-e-Sukhan",
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 24.sp
+                                    ),
+                                    color = Color(0xFFFFF8E8)
+                                )
+                                Text(
+                                    text = "Timeless Hindi, Urdu, Odia & English poetry crafted for quiet reflection",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontStyle = FontStyle.Italic,
+                                    color = Color(0xFFE7DBC0)
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Button(
+                                        onClick = onNavigateToAiStudio,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AntiqueGold,
+                                            contentColor = DeepMidnight
+                                        ),
+                                        shape = RoundedCornerShape(14.dp),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1.05f)
+                                            .testTag("hero_compose_ai_button")
+                                    ) {
+                                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("AI Compose", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    OutlinedButton(
+                                        onClick = onOpen3DSanctuary,
+                                        border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.85f)),
+                                        shape = RoundedCornerShape(14.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .weight(0.95f)
+                                            .testTag("hero_3d_sanctuary_button")
+                                    ) {
+                                        Icon(Icons.Default.ViewInAr, contentDescription = null, tint = AntiqueGold, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("3D Mehfil", style = MaterialTheme.typography.labelLarge, color = AntiqueGold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Sleek Floating Search Trigger Pill
+            item(key = "feed_search_trigger_bar") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.35f)),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateToSearch() }
+                        .testTag("feed_search_trigger_bar")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search poetry",
+                            tint = brandAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Search verses, poets (Ghalib, Kabisurya, Faiz)...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = brandAccent.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "Explore",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = brandAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+
+            // Automated In-App Update Notice Banner
+            if (updateInfo?.isUpdateAvailable == true) {
+                val nonNullInfo = updateInfo!!
+                item(key = "auto_update_banner") {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.checkForAppUpdate(context, force = true) }
+                            .testTag("feed_auto_update_banner"),
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (isDark) Color(0xFF12231B) else Color(0xFFE7F7EF),
+                        border = BorderStroke(1.dp, com.example.ui.theme.EmeraldSage.copy(alpha = 0.55f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = com.example.ui.theme.EmeraldSage.copy(alpha = 0.18f),
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.SystemUpdate,
+                                            contentDescription = null,
+                                            tint = com.example.ui.theme.EmeraldSage,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text(
+                                        text = "Update Available • ${nonNullInfo.latestVersionName}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = com.example.ui.theme.EmeraldSage
+                                    )
+                                    Text(
+                                        text = "Tap to review What's New & install smoothly",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = { viewModel.checkForAppUpdate(context, force = true) },
+                                colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.EmeraldSage),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Text("Update", style = MaterialTheme.typography.labelMedium, color = DeepMidnight)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Shayari of the Day Masterpiece Card
+            item(key = "daily_morning_card") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("daily_morning_banner"),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    border = BorderStroke(1.3.dp, AntiqueGold.copy(alpha = 0.6f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0x33070A14),
-                                        Color(0x99090D1C),
-                                        Color(0xEE070A14)
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFF281024),
+                                        Color(0xFF191233),
+                                        Color(0xFF0E0A1B)
                                     )
                                 )
                             )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .then(com.example.ui.theme.ModifierFiligreeHelper.dailyPickFiligree())
+                            .padding(20.dp)
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = AntiqueGold.copy(alpha = 0.92f)
-                            ) {
-                                Text(
-                                    text = "4K UHD",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = DeepMidnight,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xCC161B2E),
-                                border = BorderStroke(0.5.dp, AntiqueGold.copy(alpha = 0.5f))
-                            ) {
-                                Text(
-                                    text = "AI Auto-Post • Auto-Updates",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = AntiqueGold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Mehfil-e-Sukhan • काव्यसेतु",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 20.sp
-                                ),
-                                color = Color(0xFFFFF8E7)
-                            )
-                            Text(
-                                text = "Curated Hindi, Urdu, Odia & English poetry with instant Gemini AI publishing",
-                                fontSize = 12.sp,
-                                fontStyle = FontStyle.Italic,
-                                color = Color(0xFFE5D7B8)
-                            )
+                        Column {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Button(
-                                    onClick = onNavigateToAiStudio,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = AntiqueGold,
-                                        contentColor = DeepMidnight
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1f).testTag("hero_compose_ai_button")
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text("AI Compose & Post", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = AntiqueGold.copy(alpha = 0.2f),
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.WbSunny,
+                                                contentDescription = null,
+                                                tint = AntiqueGold,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "Shayari of the Day",
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                                fontSize = 17.sp,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = AntiqueGold
+                                        )
+                                        Text(
+                                            text = "Curated 24h Daily Edition",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.68f)
+                                        )
+                                    }
                                 }
-                                OutlinedButton(
-                                    onClick = onOpen3DSanctuary,
-                                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.85f)),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(0.95f).testTag("hero_3d_sanctuary_button")
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = {
+                                            viewModel.triggerTestNotification(context)
+                                            Toast.makeText(context, "Morning Notification sent!", Toast.LENGTH_SHORT).show()
+                                        },
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .testTag("trigger_notification_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.NotificationsActive,
+                                            contentDescription = "Test Morning Notification",
+                                            tint = AntiqueGold,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            viewModel.refreshDailyPickWithWidget(context)
+                                            Toast.makeText(context, "Refreshed daily pick & home widget!", Toast.LENGTH_SHORT).show()
+                                        },
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .testTag("refresh_daily_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = "Refresh Daily Pick",
+                                            tint = Color.White.copy(alpha = 0.78f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            val pick = dailyPick ?: shayaris.firstOrNull()
+                                            if (pick != null) {
+                                                SocialShareHelper.sharePoem(context, pick)
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .testTag("share_daily_pick_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Share,
+                                            contentDescription = "Share Daily Pick",
+                                            tint = AntiqueGold,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            val pick = dailyPick ?: shayaris.firstOrNull()
+                            if (pick != null) {
+                                Text(
+                                    text = pick.lines,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = com.example.ui.theme.CormorantGaramondFontFamily,
+                                        fontSize = 20.sp,
+                                        lineHeight = 30.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = Color(0xFFFFFDF8)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "— ${pick.author} • ${pick.language.replaceFirstChar { it.uppercase() }}",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                        fontStyle = FontStyle.Italic
+                                    ),
+                                    color = AntiqueGold
+                                )
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                // Spacious, horizontally scrollable action pill row (zero text clipping!)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.ViewInAr, contentDescription = null, tint = AntiqueGold, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text("4K 3D Mehfil", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AntiqueGold)
+                                    Button(
+                                        onClick = {
+                                            viewModel.pinHomescreenWidget(context) { pinned ->
+                                                if (pinned) {
+                                                    Toast.makeText(context, "Homescreen widget pinned!", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, "Widget ready! Long-press home screen to add.", Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AntiqueGold,
+                                            contentColor = DeepMidnight
+                                        ),
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.testTag("pin_widget_button")
+                                    ) {
+                                        Icon(Icons.Default.Widgets, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Pin Widget", style = MaterialTheme.typography.labelMedium)
+                                    }
+
+                                    FilledTonalButton(
+                                        onClick = { audioReciter.speak(pick.lines, pick.language) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(Icons.Default.VolumeUp, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Recite", style = MaterialTheme.typography.labelMedium)
+                                    }
+
+                                    FilledTonalButton(
+                                        onClick = { viewModel.openShayariDetail(pick) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.testTag("daily_details_button")
+                                    ) {
+                                        Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Details", style = MaterialTheme.typography.labelMedium)
+                                    }
+
+                                    FilledTonalButton(
+                                        onClick = { cardStudioShayari = pick },
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Quote Card", style = MaterialTheme.typography.labelMedium)
+                                    }
+
+                                    FilledTonalButton(
+                                        onClick = { SocialShareHelper.sharePoem(context, pick) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.testTag("daily_share_button")
+                                    ) {
+                                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Share", style = MaterialTheme.typography.labelMedium)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Kavi Darbar Poet Anthology & AI Kavya Jugalbandi Quick-Launch Row
-        item(key = "feed_kavi_darbar_jugalbandi_row") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("feed_kavi_darbar_jugalbandi_row"),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    onClick = { showKaviDarbar = true },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("open_kavi_darbar_card"),
-                    shape = RoundedCornerShape(16.dp),
-                    color = RoyalPlum,
-                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.65f))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "🏛️ Kavi Darbar",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif,
-                            color = AntiqueGold
-                        )
-                        Text(
-                            text = "Ghalib • Kabisurya • Faiz • Meher • Tagore Anthology",
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
-                            color = Color.White.copy(alpha = 0.82f)
-                        )
-                    }
-                }
-
-                Surface(
-                    onClick = {
-                        jugalbandiPersona = "Mirza Ghalib"
-                        jugalbandiLang = activeUiLocale.contentLanguage.code
-                        showKavyaJugalbandi = true
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("open_kavya_jugalbandi_card"),
-                    shape = RoundedCornerShape(16.dp),
-                    color = RoyalPlum,
-                    border = BorderStroke(1.dp, MysticTeal.copy(alpha = 0.85f))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "🎶 AI Jugalbandi",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif,
-                            color = MysticTeal
-                        )
-                        Text(
-                            text = "Co-write Jawab-e-Sher in EN • HI • OR with Ustaad AI",
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
-                            color = Color.White.copy(alpha = 0.82f)
-                        )
-                    }
-                }
-            }
-        }
-
-        // 6 New Literary Studios Hub: Kavya Lens, Chhanda Academy, Kavya Yatra, Mushaira Podcast, QR Diwan & Ritu-Chakra
-        item(key = "feed_new_literary_studios_hub") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("feed_new_literary_studios_hub"),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "✨ Interactive Kavya Studios & Cultural Atlas",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AntiqueGold
-                    )
-                    Surface(
-                        onClick = { showRituChakra = true },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(activeRituSeason.accentHex).copy(alpha = 0.2f),
-                        border = BorderStroke(0.8.dp, Color(activeRituSeason.accentHex))
-                    ) {
-                        Text(
-                            text = activeRituSeason.badgeTitle,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(activeRituSeason.accentHex),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-
-                Row(
+            // 4. Unified Kavya Studios & Cultural Showcase (Clean Rail + 1-Tap "All Studios" Sheet)
+            item(key = "feed_new_literary_studios_hub") {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .testTag("feed_new_literary_studios_hub"),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    listOf(
-                        Triple("📸 Kavya Lens", "Photo-to-Poetry & OCR", "kavya_lens") to { showKavyaLens = true },
-                        Triple("🎼 Chhanda Academy", "Bahr & Odia Chhanda Pad", "chhanda_academy") to { showChhandaAcademy = true },
-                        Triple("🗺️ Kavya Yatra", "India & Odisha Map", "kavya_yatra") to { showKavyaYatra = true },
-                        Triple("🎙️ Mushaira Podcast", "Story Behind the Sher", "mushaira_podcast") to { showMushairaPodcast = true },
-                        Triple("📜 QR Diwan Builder", "Anthology Chapbook", "qr_diwan") to { showQrDiwanBuilder = true },
-                        Triple("🕯️ Ritu-Chakra", "Seasonal & Festival Curator", "ritu_chakra") to { showRituChakra = true }
-                    ).forEach { (info, action) ->
-                        Surface(
-                            onClick = action,
-                            modifier = Modifier
-                                .width(172.dp)
-                                .testTag("studio_card_${info.third}"),
-                            shape = RoundedCornerShape(16.dp),
-                            color = RoyalPlum,
-                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.5f))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = info.first,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Serif,
-                                    color = AntiqueGold,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = info.second,
-                                    fontSize = 11.sp,
-                                    color = Color.White.copy(alpha = 0.82f),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Universal Local Database Search Bar Trigger
-        item(key = "feed_search_trigger_bar") {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateToSearch() }
-                    .testTag("feed_search_trigger_bar")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search Local Database",
-                        tint = AntiqueGold,
-                        modifier = Modifier.size(20.dp)
+                    com.example.ui.theme.KavyaSectionHeader(
+                        title = "Kavya Studios & Heritage",
+                        subtitle = "AI vision, poetic meters, heritage atlas & live mehfils",
+                        trailingActionLabel = "All ${allStudioItems.size} ➔",
+                        onTrailingActionClick = { showStudioDirectory = true }
                     )
-                    Text(
-                        text = "Search verses, poets (Ghalib, Faiz...), or language...",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = AntiqueGold.copy(alpha = 0.22f),
-                        border = BorderStroke(0.5.dp, AntiqueGold.copy(alpha = 0.45f))
-                    ) {
-                        Text(
-                            text = "Room DB",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AntiqueGold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-            }
-        }
 
-        // Offline Active Alert
-        if (isOfflineSimulated) {
-            item(key = "offline_sim_banner") {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = VelvetRose.copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                    // Spotlight Pair: Kavi Darbar & AI Jugalbandi (Theme-aware surfaces)
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("feed_kavi_darbar_jugalbandi_row"),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.SignalWifiOff,
-                            contentDescription = null,
-                            tint = VelvetRose,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Offline Mode Active (Simulated)",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = VelvetRose
-                            )
-                            Text(
-                                text = "Browsing downloaded couplets stored in local Room database.",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        TextButton(
-                            onClick = { viewModel.toggleOfflineSimulation() },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        Surface(
+                            onClick = { showKaviDarbar = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("open_kavi_darbar_card"),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.45f)),
+                            tonalElevation = 2.dp
                         ) {
-                            Text("Go Online", fontSize = 12.sp, color = AntiqueGold)
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text("🏛️", fontSize = 22.sp)
+                                Text(
+                                    text = "Kavi Darbar",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                        fontSize = 16.sp
+                                    ),
+                                    color = brandAccent
+                                )
+                                Text(
+                                    text = "Ghalib • Kabisurya • Faiz • Tagore",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                jugalbandiPersona = "Mirza Ghalib"
+                                jugalbandiLang = activeUiLocale.contentLanguage.code
+                                showKavyaJugalbandi = true
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("open_kavya_jugalbandi_card"),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MysticTeal.copy(alpha = 0.55f)),
+                            tonalElevation = 2.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text("🎶", fontSize = 22.sp)
+                                Text(
+                                    text = "AI Jugalbandi",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                        fontSize = 16.sp
+                                    ),
+                                    color = MysticTeal
+                                )
+                                Text(
+                                    text = "Co-write Jawab-e-Sher in EN • HI • OR",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                    }
+
+                    // Featured Interactive Studios Horizontal Rail (Theme-aware, spacious cards)
+                    val featuredStudios = remember(allStudioItems) {
+                        val featuredIds = setOf(
+                            "kavya_lens",
+                            "chhanda_academy",
+                            "kavya_yatra",
+                            "mushaira_podcast",
+                            "qr_diwan",
+                            "ritu_chakra",
+                            "virtual_mehfil",
+                            "live_mehfil_rooms",
+                            "bait_bazi"
+                        )
+                        allStudioItems.filter { it.id in featuredIds }
+                    }
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(featuredStudios, key = { it.id }) { studio ->
+                            Surface(
+                                onClick = studio.onClick,
+                                modifier = Modifier
+                                    .width(168.dp)
+                                    .testTag("studio_card_${studio.id}"),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, studio.accentColor.copy(alpha = 0.42f)),
+                                tonalElevation = 2.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(13.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .background(
+                                                    studio.accentColor.copy(alpha = 0.16f),
+                                                    CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(studio.emoji, fontSize = 16.sp)
+                                        }
+                                        if (!studio.badge.isNullOrBlank()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = studio.accentColor.copy(alpha = 0.16f)
+                                            ) {
+                                                Text(
+                                                    text = studio.badge,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = studio.accentColor,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = studio.title,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                            fontSize = 14.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = studio.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Automated In-App Update Notice Banner
-        if (updateInfo?.isUpdateAvailable == true) {
-            val nonNullInfo = updateInfo!!
-            item(key = "auto_update_banner") {
+            // 5. Compact Daily Poetic Streak Pill Banner (Theme-aware)
+            item(key = "daily_poetic_streak_banner") {
+                val streakState by viewModel.poeticStreakState.collectAsStateWithLifecycle()
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { viewModel.checkForAppUpdate(context, force = true) }
-                        .testTag("feed_auto_update_banner"),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF14241B),
-                    border = BorderStroke(1.2.dp, Color(0xFF10B981).copy(alpha = 0.6f)),
-                    shadowElevation = 4.dp
+                        .clickable { showDailyStreakDialog = true }
+                        .testTag("feed_daily_streak_banner"),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.42f)),
+                    tonalElevation = 2.dp
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -833,808 +1433,168 @@ fun FeedScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF10B981).copy(alpha = 0.2f),
-                                border = BorderStroke(1.5.dp, Color(0xFF10B981)),
-                                modifier = Modifier.size(38.dp)
+                                color = brandAccent.copy(alpha = 0.15f),
+                                border = BorderStroke(1.2.dp, brandAccent),
+                                modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.SystemUpdate,
-                                        contentDescription = null,
-                                        tint = Color(0xFF10B981),
-                                        modifier = Modifier.size(20.dp)
+                                    Text(
+                                        text = "🔥${streakState.currentStreak}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = brandAccent
                                     )
                                 }
                             }
                             Column {
+                                Text(
+                                    text = "${streakState.currentStreak}-Day Streak • ${streakState.streakTitle}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (streakState.isCompletedToday) "Today's verse logged! Streak secured." else "Read or compose today to grow your streak.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (streakState.isCompletedToday) com.example.ui.theme.EmeraldSage else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = VelvetRose.copy(alpha = 0.16f),
+                            border = BorderStroke(0.8.dp, VelvetRose.copy(alpha = 0.5f))
+                        ) {
+                            Text(
+                                text = "View",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = VelvetRose,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Refined Feed Section Header & Streamlined Filters
+            item(key = "language_filter_row") {
+                val hasActiveFilters = selectedLanguage != Language.ALL ||
+                        selectedCategory != PoemCategory.ALL ||
+                        selectedEmotion != null
+                val totalCatalogCount = remember(languageBucketCounts) {
+                    languageBucketCounts.values.sum()
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    com.example.ui.theme.KavyaSectionHeader(
+                        title = when (activeUiLocale) {
+                            UiLocale.HINDI -> "काव्य संग्रह"
+                            UiLocale.ODIA -> "କାବ୍ୟ ସଂଗ୍ରହ"
+                            UiLocale.ENGLISH -> "Poetry Feed"
+                        },
+                        subtitle = "${shayaris.size} curated verses ready to read & recite",
+                        trailingActionLabel = if (hasActiveFilters) "Reset Filters" else null,
+                        onTrailingActionClick = if (hasActiveFilters) {
+                            {
+                                viewModel.onLanguageSelected(Language.ALL)
+                                viewModel.selectCategory(PoemCategory.ALL)
+                                viewModel.onEmotionSelected(null)
+                            }
+                        } else null
+                    )
+
+                    // Language Pills
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Language.entries.forEach { lang ->
+                            val isSelected = selectedLanguage == lang
+                            val countForBucket = when (lang) {
+                                Language.ALL -> totalCatalogCount
+                                else -> languageBucketCounts[lang.code.lowercase()] ?: 0
+                            }
+                            Surface(
+                                onClick = { viewModel.onLanguageSelected(lang) },
+                                modifier = Modifier.testTag("lang_chip_${lang.code}"),
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isSelected) brandAccent else MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) brandAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                )
+                            ) {
                                 Row(
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    Text(text = lang.scriptSample, fontSize = 12.sp)
                                     Text(
-                                        text = "Update Available: ${nonNullInfo.latestVersionName}",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF10B981)
+                                        text = if (countForBucket > 0) "${lang.displayName} ($countForBucket)" else lang.displayName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                     )
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = Color(0xFF10B981).copy(alpha = 0.2f)
-                                    ) {
-                                        Text(
-                                            text = "Auto-OTA",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF34D399),
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                        )
-                                    }
                                 }
-                                Text(
-                                    text = "Tap to review What's New & auto-update seamlessly",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
-                        }
-                        Button(
-                            onClick = { viewModel.checkForAppUpdate(context, force = true) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp)
-                        ) {
-                            Text("Update", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                         }
                     }
                 }
             }
-        }
 
-        // Daily Poetic Streak Engagement Banner
-        item(key = "daily_poetic_streak_banner") {
-            val streakState by viewModel.poeticStreakState.collectAsStateWithLifecycle()
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showDailyStreakDialog = true }
-                    .testTag("feed_daily_streak_banner"),
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF1B1124),
-                border = BorderStroke(1.2.dp, AntiqueGold.copy(alpha = 0.5f)),
-                shadowElevation = 4.dp
-            ) {
+            // Canonical Category Filter Row
+            item(key = "canonical_category_filter_row") {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = AntiqueGold.copy(alpha = 0.2f),
-                            border = BorderStroke(1.5.dp, AntiqueGold),
-                            modifier = Modifier.size(42.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "🔥 ${streakState.currentStreak}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = AntiqueGold
-                                )
-                            }
-                        }
-
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "${streakState.currentStreak}-Day Poetic Streak",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = AntiqueGold.copy(alpha = 0.15f)
-                                ) {
-                                    Text(
-                                        text = streakState.streakTitle,
-                                        fontSize = 10.sp,
-                                        color = AntiqueGold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = if (streakState.isCompletedToday) "✨ Today's verse recorded! Streak secured." else "⏳ Read or compose today's verse to protect your streak.",
-                                fontSize = 11.sp,
-                                color = if (streakState.isCompletedToday) Color(0xFF4ADE80) else AntiqueGold.copy(alpha = 0.9f)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = VelvetRose.copy(alpha = 0.25f),
-                        border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.6f))
-                    ) {
-                        Text(
-                            text = "Streak ➔",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = VelvetRose,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Shayari of the Day Feature Card
-        item(key = "daily_morning_card") {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("daily_morning_banner"),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.5.dp, AntiqueGold.copy(alpha = 0.6f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-            ) {
-                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFF2E0F26),
-                                    Color(0xFF1F143D),
-                                    Color(0xFF0F0B1E)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PoemCategory.entries.forEach { category ->
+                        val isSelected = selectedCategory == category
+                        val localizedCategoryLabel = when (activeUiLocale) {
+                            UiLocale.HINDI -> "${category.emoji} ${category.hindiName}"
+                            UiLocale.ODIA -> "${category.emoji} ${category.odiaName}"
+                            UiLocale.ENGLISH -> "${category.emoji} ${category.displayName}"
+                        }
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                viewModel.selectCategory(
+                                    if (isSelected && category != PoemCategory.ALL) PoemCategory.ALL else category
                                 )
-                            )
+                            },
+                            label = { Text(localizedCategoryLabel, style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = brandAccent.copy(alpha = 0.2f),
+                                selectedLabelColor = brandAccent
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                selectedBorderColor = brandAccent
+                            ),
+                            modifier = Modifier.testTag("category_chip_${category.id}")
                         )
-                        .padding(20.dp)
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = AntiqueGold.copy(alpha = 0.2f),
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.WbSunny,
-                                            contentDescription = null,
-                                            tint = AntiqueGold,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                Column {
-                                    Text(
-                                        text = "Daily Pick",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.5.sp,
-                                        color = AntiqueGold
-                                    )
-                                    Text(
-                                        text = "Featured Poem of the Day • 24h Cycle",
-                                        fontSize = 10.sp,
-                                        color = Color.White.copy(alpha = 0.7f)
-                                    )
-                                }
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = {
-                                        viewModel.triggerTestNotification(context)
-                                        Toast.makeText(context, "Morning Notification sent!", Toast.LENGTH_SHORT).show()
-                                    },
-                                    modifier = Modifier.size(32.dp).testTag("trigger_notification_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.NotificationsActive,
-                                        contentDescription = "Test Morning Notification",
-                                        tint = AntiqueGold,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(2.dp))
-                                IconButton(
-                                    onClick = {
-                                        viewModel.refreshDailyPickWithWidget(context)
-                                        Toast.makeText(context, "Refreshed daily pick and updated homescreen widget!", Toast.LENGTH_SHORT).show()
-                                    },
-                                    modifier = Modifier.size(32.dp).testTag("refresh_daily_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = "Refresh Daily Pick",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(2.dp))
-                                IconButton(
-                                    onClick = {
-                                        val pick = dailyPick ?: shayaris.firstOrNull()
-                                        if (pick != null) {
-                                            SocialShareHelper.sharePoem(context, pick)
-                                        }
-                                    },
-                                    modifier = Modifier.size(32.dp).testTag("share_daily_pick_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Share,
-                                        contentDescription = "Share Daily Pick to Social Media",
-                                        tint = AntiqueGold,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        val pick = dailyPick ?: shayaris.firstOrNull()
-                        if (pick != null) {
-                            Text(
-                                text = pick.lines,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontSize = 17.sp,
-                                    lineHeight = 26.sp,
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "— ${pick.author} (${pick.language.replaceFirstChar { it.uppercase() }})",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = AntiqueGold
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color.White.copy(alpha = 0.1f)
-                                ) {
-                                    Text(
-                                        text = "24h Cycle Sync",
-                                        fontSize = 10.sp,
-                                        color = Color.White.copy(alpha = 0.8f),
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Quick Action Buttons Row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                FilledTonalButton(
-                                    onClick = { viewModel.openShayariDetail(pick) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1.1f).testTag("daily_details_button")
-                                ) {
-                                    Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Details", fontSize = 11.sp)
-                                }
-
-                                FilledTonalButton(
-                                    onClick = { audioReciter.speak(pick.lines, pick.language) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(Icons.Default.VolumeUp, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Recite", fontSize = 11.sp)
-                                }
-
-                                FilledTonalButton(
-                                    onClick = {
-                                        SocialShareHelper.sharePoem(context, pick)
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1f).testTag("daily_share_button")
-                                ) {
-                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Share", fontSize = 11.sp)
-                                }
-
-                                FilledTonalButton(
-                                    onClick = { cardStudioShayari = pick },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Card", fontSize = 11.sp)
-                                }
-
-                                Button(
-                                    onClick = {
-                                        viewModel.pinHomescreenWidget(context) { pinned ->
-                                            if (pinned) {
-                                                Toast.makeText(context, "Homescreen widget pinned successfully!", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                Toast.makeText(context, "Widget ready! Long-press your home screen to add the Daily Pick Widget.", Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = AntiqueGold),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                    modifier = Modifier.weight(1.3f).testTag("pin_widget_button")
-                                ) {
-                                    Icon(Icons.Default.Widgets, contentDescription = null, tint = Color(0xFF140D24), modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Widget", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF140D24))
-                                }
-                            }
-                        }
                     }
                 }
             }
-        }
 
-        // Cultural Poetry & Classical Studio Suite
-        item(key = "cultural_mushaira_hub") {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Classical Poetry Studio & Arts",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AntiqueGold
-                    )
-                    Text(
-                        text = "محفل و کلام",
-                        fontSize = 12.sp,
-                        color = VelvetRose
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // 1. Virtual Mehfil
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showVirtualMehfil = true }
-                                .testTag("hub_virtual_mehfil_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1F1230)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.5f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("🌙", fontSize = 22.sp)
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = Color.Green.copy(alpha = 0.15f)
-                                    ) {
-                                        Text("LIVE", fontSize = 9.sp, color = Color(0xFF81C784), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Virtual Mehfil", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AntiqueGold)
-                                Text("Midnight salon with live applause & shama", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 1A. Live Cloud Mehfil Rooms (Firestore Real-Time + Wah-Wah Applause)
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(160.dp)
-                                .clickable { showLiveMehfilRooms = true }
-                                .testTag("hub_live_mehfil_rooms_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF152524)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.65f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("🕯️", fontSize = 22.sp)
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = Color(0xFF4ADE80).copy(alpha = 0.18f)
-                                    ) {
-                                        Text("LIVE DB", fontSize = 9.sp, color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Live Mehfil Rooms", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80))
-                                Text("Real-time Wah-Wah applause & mic queue", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 1B. Bait-Bazi Timed Championship
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showBaitBazi = true }
-                                .testTag("hub_bait_bazi_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF281A0E)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.6f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("🏆", fontSize = 22.sp)
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = AntiqueGold.copy(alpha = 0.2f)
-                                    ) {
-                                        Text("45s", fontSize = 9.sp, color = AntiqueGold, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Bait-Bazi Arena", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AntiqueGold)
-                                Text("Timed shayari chain duel vs Gemini AI", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 2. Kalam-e-Ustaad (Master AI Persona)
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showKalamEUstaad = true }
-                                .testTag("hub_kalam_ustaad_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF231024)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.5f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🎭", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Kalam-e-Ustaad", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VelvetRose)
-                                Text("Ghalib & Upendra Bhanja islah review", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 3. Tarannum Mode
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable {
-                                    tarannumShayari = dailyPick ?: shayaris.firstOrNull()
-                                }
-                                .testTag("hub_tarannum_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF141F30)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.4f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🪕", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Tarannum Mode", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AntiqueGold)
-                                Text("Melodic ghazal chanting with Raga scales", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 4. Qalam Calligraphy Studio
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showCalligraphy = true }
-                                .testTag("hub_calligraphy_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF261D15)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFFD4A373).copy(alpha = 0.6f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("📜", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Qalam Studio", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE8C88B))
-                                Text("Nastaliq & Odia palm-leaf reed brush", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 5. Lafz-o-Maani Etymology
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showLafzOMaani = true }
-                                .testTag("hub_lafz_maani_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF152226)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.4f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🔍", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Lafz-o-Maani", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AntiqueGold)
-                                Text("Arabic, Persian & Sanskrit roots lexicon", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 5B. 9:16 Video Story Reel Studio
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showStoryReelStudio = true }
-                                .testTag("hub_story_reel_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF250D24)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.6f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🎴", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("9:16 Reel Studio", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VelvetRose)
-                                Text("Acoustic scores & HD status video cards", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 5C. Poetic Riaz Metronome
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showRiazMetronome = true }
-                                .testTag("hub_riaz_metronome_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2A)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MysticTeal.copy(alpha = 0.5f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🪕", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Ghazal Metronome", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MysticTeal)
-                                Text("Classical syllable rhythm & bahr practice", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 6. Poet's Diwan Publisher
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showDiwanPublisher = true }
-                                .testTag("hub_diwan_publisher_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF281122)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.6f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("📖", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Diwan Publisher", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VelvetRose)
-                                Text("Publish & export illustrated PDF e-book", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 7. Tarhi Mushaira (Daily Verse Challenge)
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showTarhiMushaira = true }
-                                .testTag("hub_tarhi_mushaira_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1F1A2E)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.6f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🎯", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Tarhi Mushaira", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AntiqueGold)
-                                Text("Daily classical hemistich challenge", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 8. Takhallus Studio (Digital Seal / Mohar)
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showTakhallusStudio = true }
-                                .testTag("hub_takhallus_studio_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1F18)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFFE8C88B).copy(alpha = 0.6f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🪶", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Takhallus Studio", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE8C88B))
-                                Text("Design personal digital poet seal", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 9. Personal Riyaz (Rhyme Finder & Drafts)
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showRiyazJournal = true }
-                                .testTag("hub_riyaz_journal_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2421)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFF57CC99).copy(alpha = 0.5f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("📓", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Personal Riyaz", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF57CC99))
-                                Text("Qafiya dictionary & poetry drafts", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 10. Raat Ki Mehfil (Night Owl Mode)
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showRaatMehfil = true }
-                                .testTag("hub_raat_mehfil_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFFF6D688).copy(alpha = 0.5f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🕯️", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Raat Ki Mehfil", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF6D688))
-                                Text("Amber candle glow & night sanctuary", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 11. Dastaangoi (Live Audio Storytelling Theatre)
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .width(155.dp)
-                                .clickable { showDastaangoi = true }
-                                .testTag("hub_dastaangoi_card"),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF2C1322)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.6f))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("🎙️", fontSize = 22.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Dastaangoi", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AntiqueGold)
-                                Text("Live oral recitation & historical tales", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Language Filter Tabs (All • हिंदी • ଓଡ଼ିଆ • English) with live Room language bucket counts & UI locale switcher
-        item(key = "language_filter_row") {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = when (activeUiLocale) {
-                            UiLocale.HINDI -> "भाषा और लिपि के अनुसार चुनें"
-                            UiLocale.ODIA -> "ଭାଷା ଓ ଲିପି ଅନୁଯାୟୀ ବାଛନ୍ତୁ"
-                            UiLocale.ENGLISH -> "Explore Content by Language"
-                        },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    // 1-Tap UI Locale Pill (EN • हिन्दी • ଓଡ଼ିଆ)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        UiLocale.entries.forEach { localeOption ->
-                            val isLocaleActive = activeUiLocale == localeOption
-                            Surface(
-                                onClick = {
-                                    AppLocaleManager.setUiLocale(context, localeOption)
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isLocaleActive) AntiqueGold else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isLocaleActive) AntiqueGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                ),
-                                modifier = Modifier.testTag("feed_ui_locale_${localeOption.code}")
-                            ) {
-                                Text(
-                                    text = localeOption.nativeLabel,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isLocaleActive) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isLocaleActive) DeepMidnight else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                val totalCatalogCount = remember(languageBucketCounts) {
-                    languageBucketCounts.values.sum()
+            // Emotion Filter Chips
+            item(key = "emotion_filter_row") {
+                val effectiveDisplayLanguage = if (selectedLanguage != Language.ALL) {
+                    selectedLanguage
+                } else {
+                    activeUiLocale.contentLanguage
                 }
                 Row(
                     modifier = Modifier
@@ -1642,177 +1602,140 @@ fun FeedScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Language.entries.forEach { lang ->
-                        val isSelected = selectedLanguage == lang
-                        val countForBucket = when (lang) {
-                            Language.ALL -> totalCatalogCount
-                            else -> languageBucketCounts[lang.code.lowercase()] ?: 0
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { viewModel.onLanguageSelected(lang) }
-                                .testTag("lang_chip_${lang.code}"),
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isSelected) AntiqueGold else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) AntiqueGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = lang.scriptSample,
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = if (countForBucket > 0) "${lang.displayName} ($countForBucket)" else lang.displayName,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) DeepMidnight else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Canonical Category Filter Row (Localized in English / Hindi / Odia)
-        item(key = "canonical_category_filter_row") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PoemCategory.entries.forEach { category ->
-                    val isSelected = selectedCategory == category
-                    val localizedCategoryLabel = when (activeUiLocale) {
-                        UiLocale.HINDI -> "${category.emoji} ${category.hindiName}"
-                        UiLocale.ODIA -> "${category.emoji} ${category.odiaName}"
-                        UiLocale.ENGLISH -> "${category.emoji} ${category.displayName}"
-                    }
                     FilterChip(
-                        selected = isSelected,
-                        onClick = {
-                            viewModel.selectCategory(
-                                if (isSelected && category != PoemCategory.ALL) PoemCategory.ALL else category
+                        selected = selectedEmotion == null,
+                        onClick = { viewModel.onEmotionSelected(null) },
+                        shape = RoundedCornerShape(999.dp),
+                        label = {
+                            Text(
+                                when (activeUiLocale) {
+                                    UiLocale.HINDI -> "✨ सभी भावनाएँ"
+                                    UiLocale.ODIA -> "✨ ସମସ୍ତ ଭାବନା"
+                                    UiLocale.ENGLISH -> "✨ All Moods"
+                                },
+                                style = MaterialTheme.typography.labelMedium
                             )
                         },
-                        label = { Text(localizedCategoryLabel) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AntiqueGold.copy(alpha = 0.22f),
-                            selectedLabelColor = AntiqueGold
-                        ),
-                        modifier = Modifier.testTag("category_chip_${category.id}")
-                    )
-                }
-            }
-        }
-
-        // Emotion Filter Chips
-        item(key = "emotion_filter_row") {
-            val effectiveDisplayLanguage = if (selectedLanguage != Language.ALL) {
-                selectedLanguage
-            } else {
-                activeUiLocale.contentLanguage
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // "All Emotions" chip
-                FilterChip(
-                    selected = selectedEmotion == null,
-                    onClick = { viewModel.onEmotionSelected(null) },
-                    label = {
-                        Text(
-                            when (activeUiLocale) {
-                                UiLocale.HINDI -> "✨ सभी भावनाएँ"
-                                UiLocale.ODIA -> "✨ ସମସ୍ତ ଭାବନା"
-                                UiLocale.ENGLISH -> "✨ All Emotions"
-                            }
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = VelvetRose.copy(alpha = 0.2f),
-                        selectedLabelColor = VelvetRose
-                    )
-                )
-
-                Emotion.entries.forEach { emotion ->
-                    val isSelected = selectedEmotion == emotion
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { viewModel.onEmotionSelected(if (isSelected) null else emotion) },
-                        label = { Text(emotion.getDisplayName(effectiveDisplayLanguage)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = VelvetRose.copy(alpha = 0.2f),
+                            selectedContainerColor = VelvetRose.copy(alpha = 0.18f),
                             selectedLabelColor = VelvetRose
                         )
                     )
+
+                    Emotion.entries.forEach { emotion ->
+                        val isSelected = selectedEmotion == emotion
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { viewModel.onEmotionSelected(if (isSelected) null else emotion) },
+                            shape = RoundedCornerShape(999.dp),
+                            label = {
+                                Text(
+                                    emotion.getDisplayName(effectiveDisplayLanguage),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = VelvetRose.copy(alpha = 0.18f),
+                                selectedLabelColor = VelvetRose
+                            )
+                        )
+                    }
                 }
             }
-        }
 
-        // Shayaris List with AdMob Banners
-        itemsIndexed(
-            items = shayaris,
-            key = { _, item -> item.id }
-        ) { index, shayari ->
-            val cardTranslations = cachedTranslationsMap[shayari.id].orEmpty()
-            val cardLangOverride = activeCardLangOverrides[shayari.id]
-            val busyLang = listOf("en", "hi", "or").firstOrNull { code ->
-                translatingCardKeys.contains("${shayari.id}_$code")
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ShayariCard(
-                    shayari = shayari,
-                    onLikeClick = { viewModel.toggleLike(shayari) },
-                    onSaveClick = { viewModel.toggleSave(shayari) },
-                    onDownloadClick = { viewModel.toggleDownload(shayari) },
-                    onCardClick = { viewModel.openShayariDetail(shayari) },
-                    onReciteClick = { lines, lang ->
-                        audioReciter.speak(lines, lang)
-                    },
-                    onOpenCardStudio = { cardStudioShayari = it },
-                    onOpenMushairaStudio = { mushairaStudioShayari = it },
-                    poetryFontSizeSp = poetryFontSizeSp,
-                    poetryLineHeightMult = poetryLineHeightMult,
-                    poetryFontFamilyType = poetryFontFamilyType,
-                    onEditCategoryClick = { categorizeShayari = it },
-                    cachedTranslations = cardTranslations,
-                    activeLangOverride = cardLangOverride,
-                    isTranslatingLangCode = busyLang,
-                    onRequestTranslation = { targetCode ->
-                        viewModel.requestOnDemandTranslation(shayari, targetCode, context)
-                    },
-                    onAnalyzeWithGemini = {
-                        viewModel.analyzeWithHighThinking(it.lines, it.language)
-                        onNavigateToAiStudio()
-                    }
-                )
-
-                // Inline AdMob Banner every 4 cards
-                if (index > 0 && (index + 1) % 4 == 0) {
-                    AdMobBanner(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
+            // Empty State if active filters yield 0 verses
+            if (shayaris.isEmpty()) {
+                item(key = "feed_empty_state") {
+                    com.example.ui.theme.KavyaEmptyStateCard(
+                        title = "No Matching Verses Yet",
+                        subtitle = "Try resetting your language or mood filters, or compose a fresh couplet with AI Studio.",
+                        primaryActionLabel = "Show All Poetry",
+                        onPrimaryAction = {
+                            viewModel.onLanguageSelected(Language.ALL)
+                            viewModel.selectCategory(PoemCategory.ALL)
+                            viewModel.onEmotionSelected(null)
+                        }
                     )
                 }
             }
+
+            // 7. Shayari Folio Cards List
+            itemsIndexed(
+                items = shayaris,
+                key = { _, item -> item.id }
+            ) { index, shayari ->
+                val cardTranslations = cachedTranslationsMap[shayari.id].orEmpty()
+                val cardLangOverride = activeCardLangOverrides[shayari.id]
+                val busyLang = listOf("en", "hi", "or").firstOrNull { code ->
+                    translatingCardKeys.contains("${shayari.id}_$code")
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ShayariCard(
+                        shayari = shayari,
+                        onLikeClick = { viewModel.toggleLike(shayari) },
+                        onSaveClick = { viewModel.toggleSave(shayari) },
+                        onDownloadClick = { viewModel.toggleDownload(shayari) },
+                        onCardClick = { viewModel.openShayariDetail(shayari) },
+                        onReciteClick = { lines, lang ->
+                            audioReciter.speak(lines, lang)
+                        },
+                        onOpenCardStudio = { cardStudioShayari = it },
+                        onOpenMushairaStudio = { mushairaStudioShayari = it },
+                        poetryFontSizeSp = poetryFontSizeSp,
+                        poetryLineHeightMult = poetryLineHeightMult,
+                        poetryFontFamilyType = poetryFontFamilyType,
+                        onEditCategoryClick = { categorizeShayari = it },
+                        cachedTranslations = cardTranslations,
+                        activeLangOverride = cardLangOverride,
+                        isTranslatingLangCode = busyLang,
+                        onRequestTranslation = { targetCode ->
+                            viewModel.requestOnDemandTranslation(shayari, targetCode, context)
+                        },
+                        onAnalyzeWithGemini = {
+                            viewModel.analyzeWithHighThinking(it.lines, it.language)
+                            onNavigateToAiStudio()
+                        }
+                    )
+
+                    if (index > 0 && (index + 1) % 4 == 0) {
+                        AdMobBanner(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(76.dp))
+            }
         }
 
-        item {
-            Spacer(modifier = Modifier.height(60.dp))
+        // Smooth Scroll-to-Top Pill
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showScrollToTop,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 10.dp)
+        ) {
+            Surface(
+                onClick = {
+                    feedScope.launch { listState.animateScrollToItem(0) }
+                },
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.55f)),
+                shadowElevation = 6.dp
+            ) {
+                Text(
+                    text = "↑ Back to Top",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = brandAccent,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                )
+            }
         }
     }
 }
+

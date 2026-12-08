@@ -104,7 +104,8 @@ data class FloatingParticle(
 fun VirtualMehfilDialog(
     allShayaris: List<Shayari>,
     audioReciter: AudioReciter,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpen3DSanctuary: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val vibrator = remember {
@@ -282,11 +283,34 @@ fun VirtualMehfilDialog(
                             }
                         }
 
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("close_virtual_mehfil")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                            if (onOpen3DSanctuary != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = AntiqueGold.copy(alpha = 0.22f),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onOpen3DSanctuary() }
+                                        .testTag("launch_3d_sanctuary_from_mehfil")
+                                ) {
+                                    Text(
+                                        text = "3D View",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AntiqueGold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag("close_virtual_mehfil")
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                            }
                         }
                     }
 

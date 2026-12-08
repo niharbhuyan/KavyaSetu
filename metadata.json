@@ -1,7 +1,7 @@
 {
   "name": "Kavya Setu",
-  "version": "v1.2.7",
-  "description": "Kavya Setu (v1.2.7) - Multilingual poetry & shayari platform in Hindi, Odia, and English. Features Gemini AI composition, real-time Bahr/Taqti meter scanner, automated background updates, Sher-e-Jawab duets, and offline vault.",
+  "version": "v1.4.0",
+  "description": "Kavya Setu (v1.4.0) - Full 4K UHD multilingual poetry & shayari sanctuary with centered logo branding, optional Google Sign-In + Firestore sync, automatic AI publishing (no manual moderation), Gemini AI Rubric & Semantic Search, 4K 3D Mehfil Sanctuary, and automatic updates.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

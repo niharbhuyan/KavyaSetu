@@ -445,3 +445,56 @@ data class VaultSyncProgressState(
     val errorMessage: String? = null
 )
 
+/**
+ * Structured AI Rubric Evaluation (Sort, Score & Decide) output from Firebase AI Logic.
+ */
+data class PoeticRubricResult(
+    val id: String = "",
+    val shayariId: String = "draft",
+    val excerpt: String = "",
+    val language: String = "hindi",
+    val publishReady: Boolean = true,
+    val meterValid: Boolean = true,
+    val originalityPass: Boolean = true,
+    val category: String = "love",
+    val mood: String = "ishq",
+    val recommendedStyle: String = "Ghazal",
+    val imageryScore: Int = 0,
+    val rhythmScore: Int = 0,
+    val emotionalDepthScore: Int = 0,
+    val originalityScore: Int = 0,
+    val overallScore: Int = 0,
+    val verdict: String = "APPROVE", // FEATURE, APPROVE, REVISE, FLAG
+    val rationale: String = "",
+    val improvementTips: List<String> = emptyList(),
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+/**
+ * Single ranked poem from Smart Semantic Search & Match.
+ */
+data class SemanticMatchItem(
+    val shayari: Shayari,
+    val similarityScore: Int, // 0..100
+    val matchReason: String,
+    val matchedThemes: List<String> = emptyList()
+)
+
+data class SemanticSearchResponse(
+    val query: String,
+    val intentSummary: String,
+    val matches: List<SemanticMatchItem>,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+data class SemanticSearchHistoryEntry(
+    val id: String,
+    val query: String,
+    val matchCount: Int,
+    val topMatchId: String,
+    val topMatchScore: Int,
+    val summary: String,
+    val timestamp: Long
+)
+
+

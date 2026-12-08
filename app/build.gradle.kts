@@ -17,8 +17,8 @@ android {
     applicationId = "com.niharsales.kavyasetu"
     minSdk = 24
     targetSdk = 36
-    versionCode = 10
-    versionName = "v1.2.6"
+    versionCode = 15
+    versionName = "v1.5.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -86,6 +86,7 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("GA_MEASUREMENT_ID")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }

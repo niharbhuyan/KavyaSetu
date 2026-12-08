@@ -57,11 +57,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.example.util.PoetryScriptOption
+import com.example.util.ScriptTransliterator
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,11 +80,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.ContentTranslationEntity
 import com.example.data.model.Emotion
 import com.example.data.model.Language
 import com.example.data.model.Shayari
 import com.example.ui.theme.AntiqueGold
+import com.example.ui.theme.DeepMidnight
 import com.example.ui.theme.VelvetRose
+import com.example.util.AppLocaleManager
+import com.example.util.UiLocale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -97,12 +106,23 @@ fun ShayariCard(
     poetryLineHeightMult: Float = 1.6f,
     poetryFontFamilyType: String = "serif",
     onEditCategoryClick: ((Shayari) -> Unit)? = null,
+    cachedTranslations: List<ContentTranslationEntity> = emptyList(),
+    activeLangOverride: String? = null,
+    isTranslatingLangCode: String? = null,
+    onRequestTranslation: ((String) -> Unit)? = null,
     isAnalyzing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showTranslations by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
+    var selectedScript by remember(shayari.id) { mutableStateOf(PoetryScriptOption.ORIGINAL) }
+    var renderedLines by remember(shayari.id, shayari.lines) { mutableStateOf(shayari.lines) }
+    var scriptHints by remember(shayari.id, shayari.lines) {
+        mutableStateOf(ScriptTransliterator.extractLocalHints(shayari.lines))
+    }
+    var isTransliterating by remember(shayari.id) { mutableStateOf(false) }
     val emotion = Emotion.fromCode(shayari.emotion)
     val lang = Language.fromCode(shayari.language)
     val category = shayari.getCategoryEnum()
@@ -254,12 +274,62 @@ fun ShayariCard(
                 modifier = Modifier.size(28.dp)
             )
 
+            // Resolve active translation override from Room content_translations schema if selected
+            val activeTranslationEntity = remember(activeLangOverride, cachedTranslations) {
+                if (activeLangOverride.isNullOrBlank()) null
+                else cachedTranslations.firstOrNull { it.languageCode.equals(activeLangOverride, ignoreCase = true) }
+            }
+            val displayedText = activeTranslationEntity?.body?.takeIf { it.isNotBlank() } ?: renderedLines
+            val scriptAwareLineHeightMult = remember(activeLangOverride, shayari.language, poetryLineHeightMult) {
+                val targetCode = activeLangOverride ?: shayari.language.lowercase()
+                val minMult = when (targetCode) {
+                    "or", "odia" -> 1.64f
+                    "hi", "hindi", "ur", "urdu" -> 1.58f
+                    else -> 1.38f
+                }
+                maxOf(poetryLineHeightMult, minMult)
+            }
+
+            if (activeTranslationEntity != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "✨ ${activeTranslationEntity.title}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AntiqueGold
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = AntiqueGold.copy(alpha = 0.16f),
+                        border = BorderStroke(0.5.dp, AntiqueGold.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = if (activeTranslationEntity.isMachineTranslated) {
+                                "Gemini AI • ${activeTranslationEntity.languageCode.uppercase()} (${activeTranslationEntity.script})"
+                            } else {
+                                "Room Schema • ${activeTranslationEntity.languageCode.uppercase()} (${activeTranslationEntity.script})"
+                            },
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AntiqueGold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
             // Shayari lines in rich display
             Text(
-                text = shayari.lines,
+                text = displayedText,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = poetryFontSizeSp.sp,
-                    lineHeight = (poetryFontSizeSp * poetryLineHeightMult).sp,
+                    lineHeight = (poetryFontSizeSp * scriptAwareLineHeightMult).sp,
                     letterSpacing = 0.5.sp,
                     fontFamily = resolvedFontFamily
                 ),
@@ -269,6 +339,106 @@ fun ShayariCard(
                     .fillMaxWidth()
                     .padding(vertical = 6.dp)
                     .testTag("shayari_lines_text")
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Multi-Language Schema Switcher (Orig • EN • हिन्दी • ଓଡ଼ିଆ) backed by Room content_translations + Gemini AI
+            if (onRequestTranslation != null) {
+                val cachedCodes = remember(cachedTranslations) {
+                    cachedTranslations.map { it.languageCode.lowercase() }.toSet()
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Translate,
+                        contentDescription = null,
+                        tint = AntiqueGold,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    val langOptions = listOf(
+                        Triple("orig", "Orig", "Original"),
+                        Triple("en", "EN", "English"),
+                        Triple("hi", "हिन्दी", "Hindi"),
+                        Triple("or", "ଓଡ଼ିଆ", "Odia")
+                    )
+                    langOptions.forEach { (code, badge, _) ->
+                        val isActive = (code == "orig" && activeLangOverride == null) ||
+                                (activeLangOverride.equals(code, ignoreCase = true))
+                        val isCached = code == "orig" || cachedCodes.contains(code)
+                        val isBusy = isTranslatingLangCode.equals(code, ignoreCase = true)
+                        Surface(
+                            onClick = { onRequestTranslation(code) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isActive) AntiqueGold else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isActive) AntiqueGold else if (isCached) AntiqueGold.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier.testTag("schema_lang_${shayari.id}_$code")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (isBusy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(10.dp),
+                                        strokeWidth = 1.5.dp,
+                                        color = if (isActive) DeepMidnight else AntiqueGold
+                                    )
+                                }
+                                Text(
+                                    text = if (isCached && code != "orig") "$badge ✓" else badge,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isActive) DeepMidnight else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Multi-Script Instant Transliteration & Nuqta/Izafat Hints
+            ScriptTransliterationControls(
+                shayariId = shayari.id,
+                selectedScript = selectedScript,
+                isLoadingScript = isTransliterating,
+                hints = scriptHints,
+                languageCode = shayari.language,
+                onSelectScript = { targetScript ->
+                    selectedScript = targetScript
+                    val instant = ScriptTransliterator.instantFallbackTransliterate(shayari.lines, targetScript)
+                    renderedLines = instant.lines
+                    if (instant.hints.isNotEmpty()) scriptHints = instant.hints
+                    if (targetScript != PoetryScriptOption.ORIGINAL) {
+                        scope.launch {
+                            isTransliterating = true
+                            val aiResult = ScriptTransliterator.transliterateWithAi(
+                                shayariId = shayari.id,
+                                originalLines = shayari.lines,
+                                target = targetScript
+                            )
+                            if (selectedScript == targetScript) {
+                                renderedLines = aiResult.lines
+                                if (aiResult.hints.isNotEmpty()) scriptHints = aiResult.hints
+                            }
+                            isTransliterating = false
+                        }
+                    } else {
+                        isTransliterating = false
+                    }
+                },
+                onPronounceHint = { word, langCode ->
+                    onReciteClick(word, langCode)
+                }
             )
 
             // Author & Pen Name Signature with Takhallus Seal
@@ -308,6 +478,7 @@ fun ShayariCard(
             }
 
             // Category & Tag Indicators Row
+            val activeUiLocale by AppLocaleManager.currentLocale.collectAsState()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -329,7 +500,11 @@ fun ShayariCard(
                     ) {
                         Text(category.emoji, fontSize = 12.sp)
                         Text(
-                            text = category.displayName,
+                            text = when (activeUiLocale) {
+                                UiLocale.HINDI -> category.hindiName
+                                UiLocale.ODIA -> category.odiaName
+                                UiLocale.ENGLISH -> category.displayName
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AntiqueGold

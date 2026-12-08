@@ -1,0 +1,397 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'niharbhuyan@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['urdu', 'hindi', 'odia', 'english'];
+    }
+
+    function isValidModerationStatus(status) {
+      return status is string && status in ['PENDING', 'APPROVED', 'REJECTED', 'FLAGGED'];
+    }
+
+    function isValidVerdict(verdict) {
+      return verdict is string && verdict in ['FEATURE', 'APPROVE', 'REVISE', 'FLAG'];
+    }
+
+    function isValidScore(val) {
+      return val is int && val >= 0 && val <= 100;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.penName is string && data.penName.size() >= 1 && data.penName.size() <= 60 &&
+             data.bio is string && data.bio.size() <= 300 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120)) &&
+             isValidLanguage(data.preferredLanguage) &&
+             data.favoriteEmotion is string && data.favoriteEmotion.size() >= 1 && data.favoriteEmotion.size() <= 40 &&
+             data.followers is int && data.followers >= 0 && data.followers <= 10000000 &&
+             data.following is int && data.following >= 0 && data.following <= 10000000 &&
+             data.shayariCount is int && data.shayariCount >= 0 && data.shayariCount <= 100000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidShayariDoc(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.lines is string && data.lines.size() >= 1 && data.lines.size() <= 2000 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 100 &&
+             data.penName is string && data.penName.size() <= 80 &&
+             isValidLanguage(data.language) &&
+             data.emotion is string && data.emotion.size() >= 1 && data.emotion.size() <= 40 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.tags is string && data.tags.size() <= 300 &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+             (!('translationEnglish' in data) || data.translationEnglish == null || (data.translationEnglish is string && data.translationEnglish.size() <= 2000)) &&
+             (!('translationHindi' in data) || data.translationHindi == null || (data.translationHindi is string && data.translationHindi.size() <= 2000)) &&
+             (!('translationOdia' in data) || data.translationOdia == null || (data.translationOdia is string && data.translationOdia.size() <= 2000)) &&
+             (!('poeticAnalysis' in data) || data.poeticAnalysis == null || (data.poeticAnalysis is string && data.poeticAnalysis.size() <= 2000)) &&
+             (!('trending' in data) || data.trending is bool) &&
+             (!('dailyPick' in data) || data.dailyPick is bool) &&
+             (!('cardBackgroundUrl' in data) || data.cardBackgroundUrl == null || (data.cardBackgroundUrl is string && data.cardBackgroundUrl.size() <= 500)) &&
+             isValidModerationStatus(data.moderationStatus) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPoeticEvaluation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.shayariId is string && data.shayariId.size() >= 1 && data.shayariId.size() <= 128 &&
+             data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 400 &&
+             isValidLanguage(data.language) &&
+             data.publishReady is bool &&
+             data.meterValid is bool &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.mood is string && data.mood.size() >= 1 && data.mood.size() <= 40 &&
+             isValidScore(data.imageryScore) &&
+             isValidScore(data.rhythmScore) &&
+             isValidScore(data.depthScore) &&
+             isValidScore(data.originalityScore) &&
+             isValidScore(data.overallScore) &&
+             isValidVerdict(data.verdict) &&
+             data.rationale is string && data.rationale.size() >= 1 && data.rationale.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSemanticSearchLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.query is string && data.query.size() >= 1 && data.query.size() <= 300 &&
+             data.matchCount is int && data.matchCount >= 0 && data.matchCount <= 100 &&
+             data.topMatchId is string && data.topMatchId.size() <= 128 &&
+             isValidScore(data.topMatchScore) &&
+             data.summary is string && data.summary.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMehfilRoom(data) {
+      return data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             isValidLanguage(data.language) &&
+             data.currentVerse is string && data.currentVerse.size() >= 1 && data.currentVerse.size() <= 2000 &&
+             data.currentPoet is string && data.currentPoet.size() >= 1 && data.currentPoet.size() <= 100 &&
+             data.wahWahCount is int && data.wahWahCount >= 0 && data.wahWahCount <= 10000000 &&
+             data.irshadCount is int && data.irshadCount >= 0 && data.irshadCount <= 10000000 &&
+             data.mukarrarCount is int && data.mukarrarCount >= 0 && data.mukarrarCount <= 10000000 &&
+             data.speakerQueue is list && data.speakerQueue.size() <= 25 &&
+             data.live is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- USERS COLLECTION (Private PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'penName', 'bio',
+                         'preferredLanguage', 'favoriteEmotion',
+                         'followers', 'following', 'shayariCount', 'streakDays',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'penName', 'bio',
+                         'photoUrl', 'email', 'preferredLanguage', 'favoriteEmotion',
+                         'followers', 'following', 'shayariCount', 'streakDays',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidUserProfile(incoming()) &&
+                       isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'penName', 'bio', 'photoUrl', 'email',
+                         'preferredLanguage', 'favoriteEmotion',
+                         'followers', 'following', 'shayariCount', 'streakDays',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- USER PRIVATE OFFLINE VAULT SUBCOLLECTION ---
+      match /vault_shayaris/{shayariId} {
+        allow get: if isOwner(userId) && isValidId(shayariId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(shayariId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'lines', 'author', 'penName', 'language',
+                           'emotion', 'category', 'tags', 'likesCount',
+                           'moderationStatus', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'lines', 'author', 'penName', 'language',
+                           'emotion', 'category', 'tags', 'likesCount',
+                           'translationEnglish', 'translationHindi', 'translationOdia',
+                           'poeticAnalysis', 'trending', 'dailyPick', 'cardBackgroundUrl',
+                           'moderationStatus', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidShayariDoc(incoming());
+
+        allow update: if isValidShayariDoc(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(shayariId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'lines', 'author', 'penName', 'language', 'emotion',
+                           'category', 'tags', 'likesCount',
+                           'translationEnglish', 'translationHindi', 'translationOdia',
+                           'poeticAnalysis', 'trending', 'dailyPick', 'cardBackgroundUrl',
+                           'moderationStatus', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(shayariId);
+      }
+
+      // --- USER AI RUBRIC EVALUATIONS SUBCOLLECTION ---
+      match /evaluations/{evaluationId} {
+        allow get: if isOwner(userId) && isValidId(evaluationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(evaluationId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'shayariId', 'excerpt', 'language',
+                           'publishReady', 'meterValid', 'category', 'mood',
+                           'imageryScore', 'rhythmScore', 'depthScore',
+                           'originalityScore', 'overallScore', 'verdict',
+                           'rationale', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'shayariId', 'excerpt', 'language',
+                           'publishReady', 'meterValid', 'category', 'mood',
+                           'imageryScore', 'rhythmScore', 'depthScore',
+                           'originalityScore', 'overallScore', 'verdict',
+                           'rationale', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPoeticEvaluation(incoming());
+
+        allow update: if isValidPoeticEvaluation(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(evaluationId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'excerpt', 'language', 'publishReady', 'meterValid',
+                           'category', 'mood', 'imageryScore', 'rhythmScore',
+                           'depthScore', 'originalityScore', 'overallScore',
+                           'verdict', 'rationale', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(evaluationId);
+      }
+
+      // --- USER SEMANTIC SEARCH HISTORY SUBCOLLECTION ---
+      match /semantic_searches/{searchId} {
+        allow get: if isOwner(userId) && isValidId(searchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(searchId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'query', 'matchCount', 'topMatchId',
+                           'topMatchScore', 'summary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'query', 'matchCount', 'topMatchId',
+                           'topMatchScore', 'summary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSemanticSearchLog(incoming());
+
+        allow update: if isValidSemanticSearchLog(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(searchId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'matchCount', 'topMatchId', 'topMatchScore', 'summary', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(searchId);
+      }
+    }
+
+    // --- COMMUNITY SHAYARIS COLLECTION ---
+    match /shayaris/{shayariId} {
+      allow get: if isSignedIn() &&
+                    isValidId(shayariId) &&
+                    (existing().moderationStatus == 'APPROVED' || existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.moderationStatus == 'APPROVED' || resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(shayariId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'lines', 'author', 'penName', 'language',
+                         'emotion', 'category', 'tags', 'likesCount',
+                         'moderationStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'lines', 'author', 'penName', 'language',
+                         'emotion', 'category', 'tags', 'likesCount',
+                         'translationEnglish', 'translationHindi', 'translationOdia',
+                         'poeticAnalysis', 'trending', 'dailyPick', 'cardBackgroundUrl',
+                         'moderationStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidShayariDoc(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(shayariId) &&
+                       isValidShayariDoc(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Admin moderation & curation
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+                           'moderationStatus', 'trending', 'dailyPick', 'category', 'tags', 'updatedAt'
+                         ])) ||
+                         // Action 2: Owner edits own shayari (cannot self-promote trending/dailyPick)
+                         (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+                           'lines', 'author', 'penName', 'language', 'emotion',
+                           'category', 'tags', 'translationEnglish', 'translationHindi',
+                           'translationOdia', 'poeticAnalysis', 'cardBackgroundUrl', 'updatedAt'
+                         ])) ||
+                         // Action 3: Community like toggle (likesCount & updatedAt only, +/- 1 bounded)
+                         (existing().moderationStatus == 'APPROVED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                          (incoming().likesCount == existing().likesCount + 1 ||
+                           incoming().likesCount == existing().likesCount - 1))
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(shayariId) &&
+                       (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- LIVE INTERACTIVE MEHFIL ROOMS ---
+    match /mehfil_rooms/{roomId} {
+      allow get: if isSignedIn() &&
+                    isValidId(roomId) &&
+                    (existing().live == true || existing().hostUid == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.live == true || resource.data.hostUid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'hostUid', 'hostName', 'title', 'language',
+                         'currentVerse', 'currentPoet',
+                         'wahWahCount', 'irshadCount', 'mukarrarCount',
+                         'speakerQueue', 'live', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'hostUid', 'hostName', 'title', 'language',
+                         'currentVerse', 'currentPoet',
+                         'wahWahCount', 'irshadCount', 'mukarrarCount',
+                         'speakerQueue', 'live', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMehfilRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidMehfilRoom(incoming()) &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Room host updates couplet, title, queue, or live status
+                         (existing().hostUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'title', 'language', 'currentVerse', 'currentPoet',
+                            'speakerQueue', 'live', 'updatedAt'
+                          ])) ||
+                         // Action 2: Audience member sends bounded +1 applause reaction
+                         (existing().live == true && (
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['wahWahCount', 'updatedAt']) &&
+                            incoming().wahWahCount == existing().wahWahCount + 1) ||
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['irshadCount', 'updatedAt']) &&
+                            incoming().irshadCount == existing().irshadCount + 1) ||
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['mukarrarCount', 'updatedAt']) &&
+                            incoming().mukarrarCount == existing().mukarrarCount + 1)
+                         )) ||
+                         // Action 3: Signed-in poet joins the speaker queue (max +1 entry, <= 25 total)
+                         (existing().live == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['speakerQueue', 'updatedAt']) &&
+                          incoming().speakerQueue.size() <= 25 &&
+                          incoming().speakerQueue.size() >= existing().speakerQueue.size() &&
+                          incoming().speakerQueue.size() <= existing().speakerQueue.size() + 1)
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       (existing().hostUid == request.auth.uid || isAdmin());
+    }
+  }
+}

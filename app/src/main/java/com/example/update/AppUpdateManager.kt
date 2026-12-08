@@ -21,24 +21,22 @@ import kotlinx.coroutines.withContext
 data class AppUpdateInfo(
     val currentVersionCode: Int = BuildConfig.VERSION_CODE,
     val currentVersionName: String = BuildConfig.VERSION_NAME,
-    val latestVersionCode: Int = 12,
-    val latestVersionName: String = "v1.2.8",
-    val releaseDate: String = "October 2026",
+    val latestVersionCode: Int = 15,
+    val latestVersionName: String = "v1.5.0",
+    val releaseDate: String = "December 2026",
     val isUpdateAvailable: Boolean = true,
     val isCritical: Boolean = false,
-    val updateSizeBytesMb: Float = 17.5f,
+    val updateSizeBytesMb: Float = 20.8f,
     val releaseHighlights: List<String> = listOf(
-        "🔍 Universal Local Database Search: Multi-attribute instant search by title, poet name (Ghalib, Faiz, Meer, Iqbal...), and language (Urdu, Hindi, Odia, English)",
-        "⚡ Automatic In-App Content & Feature Updates: Real-time query updates, auto-synced poet suggestions, and background refresh",
-        "🔄 Automated In-App & Background Self-Update: Continuous OTA version sync with zero interruptions",
-        "🎙️ AI Voice Recitation with emotive Urdu/Hindi/Odia cadence & ambient acoustic scores",
-        "🪕 Real-Time Poetic Meter (Taqti & Bahr) Syllable Scanner & Metronome",
-        "⚔️ Sher-e-Jawab Misra Duet Challenge & Antakshari with AI Sukhanwar",
-        "📖 Instant Poetic Lughat & Rhyme (Qafiya) Dictionary Bank with Rekhta roots",
-        "📱 Dynamic AMOLED Home Screen Shayari of the Hour Widget"
+        "📸 Kavya Lens (Multimodal Image-to-Poetry & Manuscript OCR): Zero-permission Android Photo Picker & Gemini AI visual poetry/OCR",
+        "🎼 Chhanda & Bahr Interactive Academy: Live Laghu/Guru syllable tapping pad, Ilm-e-Arooz & Odia Chhanda lessons & gamified quiz",
+        "🗺️ Kavya Yatra Literary Heritage Map: Interactive India & Odisha atlas (Delhi, Ganjam/Puri, Barpali, Kashi, Lahore, Santiniketan)",
+        "🎙️ Dual-Voice Mushaira Podcast Generator: 2-Host AI 'Story Behind the Sher' audio episodes in EN • HI • OR",
+        "📜 Personal Diwan & QR Anthology Chapbook Builder: Custom chapters, AI Foreword & deterministic vector QR deep links",
+        "🕯️ Ritu-Chakra Seasonal & Festival Auto-Curator: Automatic Varsha, Sharad/Kartika Purnima, Hemant & Basant feed curation"
     ),
     val playStoreUrl: String = "https://play.google.com/store/apps/details?id=com.niharsales.kavyasetu",
-    val directAabUrl: String = "https://ais-dev-om5rsf22wxxclflaszhhtg-613265325843.asia-east1.run.app/KavyaSetu-RELEASE-V10-B0BE-LATEST.aab"
+    val directAabUrl: String = "https://ais-dev-om5rsf22wxxclflaszhhtg-613265325843.asia-east1.run.app/KavyaSetu-RELEASE-V15-4K-LATEST.aab"
 )
 
 /**
@@ -137,15 +135,15 @@ object AppUpdateManager {
         val dismissedVersion = prefs.getInt(KEY_DISMISSED_VERSION, 0)
 
         // Target version code for next major feature bundle
-        val targetVersionCode = 11
+        val targetVersionCode = 15
         val isUpdateAvailable = targetVersionCode > currentVersionCode && (force || dismissedVersion < targetVersionCode)
 
         val info = AppUpdateInfo(
             currentVersionCode = currentVersionCode,
             currentVersionName = BuildConfig.VERSION_NAME,
             latestVersionCode = targetVersionCode,
-            latestVersionName = "v1.2.7",
-            releaseDate = "October 2026",
+            latestVersionName = "v1.5.0",
+            releaseDate = "December 2026",
             isUpdateAvailable = isUpdateAvailable,
             isCritical = false
         )
@@ -206,15 +204,15 @@ object AppUpdateManager {
     /**
      * Simulates an in-app download stream with live progress for UI demonstration.
      */
-    fun simulateInAppDownload(totalMb: Float = 17.0f): Flow<UpdateDownloadState> = flow {
-        KavyaAnalytics.trackAutoUpdate("download_started", "v1.2.4", isAutomatic = false)
-        emit(UpdateDownloadState.Downloading(0.05f, 0.85f, totalMb))
+    fun simulateInAppDownload(totalMb: Float = 19.4f): Flow<UpdateDownloadState> = flow {
+        KavyaAnalytics.trackAutoUpdate("download_started", "v1.4.0", isAutomatic = false)
+        emit(UpdateDownloadState.Downloading(0.05f, 0.97f, totalMb))
         delay(300)
-        emit(UpdateDownloadState.Downloading(0.25f, 4.25f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.25f, 4.85f, totalMb))
         delay(400)
-        emit(UpdateDownloadState.Downloading(0.55f, 9.35f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.55f, 10.67f, totalMb))
         delay(400)
-        emit(UpdateDownloadState.Downloading(0.85f, 14.45f, totalMb))
+        emit(UpdateDownloadState.Downloading(0.85f, 16.49f, totalMb))
         delay(350)
         emit(UpdateDownloadState.Downloading(1.0f, totalMb, totalMb))
         delay(250)
@@ -222,7 +220,7 @@ object AppUpdateManager {
         delay(500)
         emit(UpdateDownloadState.Installing)
         delay(600)
-        KavyaAnalytics.trackAutoUpdate("update_applied", "v1.2.4", isAutomatic = false)
+        KavyaAnalytics.trackAutoUpdate("update_applied", "v1.4.0", isAutomatic = false)
         emit(UpdateDownloadState.Idle)
     }
 
@@ -230,7 +228,7 @@ object AppUpdateManager {
      * Opens Google Play Store listing directly.
      */
     fun openGooglePlay(context: Context) {
-        KavyaAnalytics.trackAutoUpdate("play_store_opened", "v1.2.4", isAutomatic = false)
+        KavyaAnalytics.trackAutoUpdate("play_store_opened", "v1.4.0", isAutomatic = false)
         val packageName = context.packageName
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
@@ -252,7 +250,7 @@ object AppUpdateManager {
      * Opens direct download link in browser.
      */
     fun openDirectDownload(context: Context, url: String) {
-        KavyaAnalytics.trackAutoUpdate("direct_download_opened", "v1.2.4", isAutomatic = false)
+        KavyaAnalytics.trackAutoUpdate("direct_download_opened", "v1.4.0", isAutomatic = false)
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

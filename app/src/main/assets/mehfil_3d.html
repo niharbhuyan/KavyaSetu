@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kavya Setu 3D Mehfil Sanctuary</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #070a14;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Georgia, serif;
+      color: #f5efe0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .title-pill {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 20;
+      padding: 8px 14px;
+      border-radius: 14px;
+      background: rgba(11, 15, 28, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(212, 175, 55, 0.38);
+      pointer-events: none;
+    }
+    .title-pill h1 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #e6c467;
+      letter-spacing: 0.4px;
+    }
+    .title-pill p {
+      font-size: 10px;
+      color: rgba(245, 239, 224, 0.75);
+      margin-top: 2px;
+    }
+
+    .verse-bar {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: 66px;
+      z-index: 20;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(10, 14, 26, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .verse-text {
+      flex: 1;
+      min-width: 0;
+    }
+    .verse-lines {
+      font-family: Georgia, serif;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #faf3e0;
+      white-space: pre-line;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .verse-author {
+      font-size: 10px;
+      color: #e6c467;
+      margin-top: 3px;
+      font-style: italic;
+    }
+    .verse-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      background: rgba(212, 175, 55, 0.16);
+      color: #f3d77f;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn:active { transform: scale(0.94); }
+
+    .controls-toggle {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 30;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      background: rgba(15, 20, 36, 0.85);
+      backdrop-filter: blur(12px);
+      color: #e6c467;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .controls-drawer {
+      position: fixed;
+      right: 14px;
+      bottom: 62px;
+      z-index: 35;
+      width: 248px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(11, 15, 28, 0.92);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(212, 175, 55, 0.42);
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .controls-drawer.open { display: flex; }
+    .drawer-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #e6c467;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .mood-row {
+      display: flex;
+      gap: 6px;
+    }
+    .chip-btn {
+      flex: 1;
+      padding: 7px 6px;
+      border-radius: 10px;
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      background: rgba(255, 255, 255, 0.05);
+      color: #dfd8c8;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip-btn.active {
+      background: rgba(212, 175, 55, 0.25);
+      border-color: #e6c467;
+      color: #f9e29c;
+    }
+    .drawer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #ddd6c5;
+    }
+  </style>
+</head>
+<body>
+  <div id="scene-container"></div>
+
+  <div class="title-pill">
+    <h1>4K 3D Mehfil Sanctuary</h1>
+    <p>4K UHD Rendering • Drag to orbit • Pinch to zoom</p>
+  </div>
+
+  <div class="verse-bar">
+    <div class="verse-text">
+      <div id="hud-verse" class="verse-lines">हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले</div>
+      <div id="hud-author" class="verse-author">— Mirza Ghalib • Hindi</div>
+    </div>
+    <div class="verse-actions">
+      <button class="icon-btn" id="btn-prev" title="Previous Poem">◀</button>
+      <button class="icon-btn" id="btn-recite" title="Recite Poem">🔊</button>
+      <button class="icon-btn" id="btn-next" title="Next Poem">▶</button>
+    </div>
+  </div>
+
+  <div class="controls-drawer" id="controls-drawer">
+    <div class="drawer-title">Sanctuary Lighting</div>
+    <div class="mood-row">
+      <button class="chip-btn active" data-mood="midnight">Midnight</button>
+      <button class="chip-btn" data-mood="dusk">Dusk</button>
+      <button class="chip-btn" data-mood="moonlight">Sufi Moon</button>
+    </div>
+    <div class="drawer-row">
+      <span>Auto-Orbit Camera</span>
+      <button class="chip-btn active" id="btn-orbit" style="flex:0 0 auto;padding:5px 12px;">ON</button>
+    </div>
+    <div class="drawer-row">
+      <span>Camera View</span>
+      <button class="chip-btn" id="btn-reset" style="flex:0 0 auto;padding:5px 12px;">Reset</button>
+    </div>
+  </div>
+
+  <button class="controls-toggle" id="btn-toggle-drawer">⚙ Scene</button>
+
+  <script>
+    // Shared state & Android JS bridge hooks
+    window.__mehfilState = {
+      lines: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले",
+      author: "Mirza Ghalib",
+      language: "Hindi",
+      mood: "midnight",
+      autoRotate: true,
+      onPoemUpdated: null,
+      onMoodUpdated: null,
+      onResetCamera: null
+    };
+
+    window.updateMehfilPoem = function(lines, author, language) {
+      window.__mehfilState.lines = lines || "";
+      window.__mehfilState.author = author || "Poet";
+      window.__mehfilState.language = language || "Hindi";
+      const vEl = document.getElementById("hud-verse");
+      const aEl = document.getElementById("hud-author");
+      if (vEl) vEl.textContent = window.__mehfilState.lines;
+      if (aEl) aEl.textContent = "— " + window.__mehfilState.author + " • " + window.__mehfilState.language;
+      if (typeof window.__mehfilState.onPoemUpdated === "function") {
+        window.__mehfilState.onPoemUpdated();
+      }
+    };
+
+    document.getElementById("btn-toggle-drawer").addEventListener("click", () => {
+      document.getElementById("controls-drawer").classList.toggle("open");
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      if (window.AndroidMehfilBridge && window.AndroidMehfilBridge.prevPoem) {
+        window.AndroidMehfilBridge.prevPoem();
+      }
+    });
+    document.getElementById("btn-next").addEventListener("click", () => {
+      if (window.AndroidMehfilBridge && window.AndroidMehfilBridge.nextPoem) {
+        window.AndroidMehfilBridge.nextPoem();
+      }
+    });
+    document.getElementById("btn-recite").addEventListener("click", () => {
+      if (window.AndroidMehfilBridge && window.AndroidMehfilBridge.reciteCurrent) {
+        window.AndroidMehfilBridge.reciteCurrent();
+      }
+    });
+
+    document.querySelectorAll("[data-mood]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-mood]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        window.__mehfilState.mood = btn.getAttribute("data-mood");
+        if (typeof window.__mehfilState.onMoodUpdated === "function") {
+          window.__mehfilState.onMoodUpdated(window.__mehfilState.mood);
+        }
+      });
+    });
+
+    document.getElementById("btn-orbit").addEventListener("click", (e) => {
+      window.__mehfilState.autoRotate = !window.__mehfilState.autoRotate;
+      e.target.textContent = window.__mehfilState.autoRotate ? "ON" : "OFF";
+      e.target.classList.toggle("active", window.__mehfilState.autoRotate);
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      if (typeof window.__mehfilState.onResetCamera === "function") {
+        window.__mehfilState.onResetCamera();
+      }
+    });
+  </script>
+
+  <script type="module">
+    function launchOfflineFallback3D() {
+      const container = document.getElementById("scene-container");
+      const canvas = document.createElement("canvas");
+      container.innerHTML = "";
+      container.appendChild(canvas);
+      const ctx = canvas.getContext("2d");
+      let angle = 0;
+      let drag = false, lastX = 0;
+      const embers = Array.from({ length: 65 }, () => ({
+        x: (Math.random() - 0.5) * 6,
+        y: Math.random() * 4,
+        z: (Math.random() - 0.5) * 6,
+        s: 0.4 + Math.random() * 0.9
+      }));
+
+      function resize() {
+        canvas.width = window.innerWidth * devicePixelRatio;
+        canvas.height = window.innerHeight * devicePixelRatio;
+      }
+      resize();
+      window.addEventListener("resize", resize);
+      canvas.addEventListener("pointerdown", e => { drag = true; lastX = e.clientX; });
+      window.addEventListener("pointerup", () => { drag = false; });
+      window.addEventListener("pointermove", e => {
+        if (!drag) return;
+        angle += (e.clientX - lastX) * 0.008;
+        lastX = e.clientX;
+      });
+      window.__mehfilState.onResetCamera = () => { angle = 0; };
+
+      function project(x, y, z) {
+        const c = Math.cos(angle), s = Math.sin(angle);
+        const rx = x * c - z * s;
+        const rz = x * s + z * c + 7.5;
+        const scale = (Math.min(canvas.width, canvas.height) * 0.92) / Math.max(1.5, rz);
+        return {
+          x: canvas.width * 0.5 + rx * scale,
+          y: canvas.height * 0.54 - (y - 1.0) * scale,
+          scale,
+          z: rz
+        };
+      }
+
+      function frame(t) {
+        requestAnimationFrame(frame);
+        if (window.__mehfilState.autoRotate && !drag) angle += 0.004;
+        const mood = window.__mehfilState.mood;
+        const bgTop = mood === "dusk" ? "#261224" : mood === "moonlight" ? "#0b1a2d" : "#070b18";
+        const bgBot = mood === "dusk" ? "#3b1c2c" : mood === "moonlight" ? "#13293d" : "#151126";
+        const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        g.addColorStop(0, bgTop);
+        g.addColorStop(1, bgBot);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Octagonal marble plinth
+        ctx.beginPath();
+        for (let i = 0; i <= 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const p = project(Math.cos(a) * 3.1, 0, Math.sin(a) * 3.1);
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        }
+        ctx.fillStyle = "rgba(26, 22, 38, 0.9)";
+        ctx.fill();
+        ctx.strokeStyle = "#d4af37";
+        ctx.lineWidth = 2 * devicePixelRatio;
+        ctx.stroke();
+
+        // 6 Mughal columns & upper ring
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const x = Math.cos(a) * 2.55, z = Math.sin(a) * 2.55;
+          const b = project(x, 0, z), top = project(x, 2.6, z);
+          ctx.strokeStyle = "rgba(218, 185, 112, 0.72)";
+          ctx.lineWidth = Math.max(2, b.scale * 0.14);
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(top.x, top.y);
+          ctx.stroke();
+        }
+
+        // Central flickering Shama flame
+        const base = project(0, 0, 0);
+        const tip = project(0, 1.35 + Math.sin(t * 0.012) * 0.04, 0);
+        const rad = tip.scale * 0.85;
+        const glow = ctx.createRadialGradient(tip.x, tip.y, 2, tip.x, tip.y, rad);
+        glow.addColorStop(0, "rgba(255, 226, 132, 0.95)");
+        glow.addColorStop(0.35, "rgba(244, 152, 54, 0.45)");
+        glow.addColorStop(1, "rgba(244, 152, 54, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(tip.x, tip.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#d4af37";
+        ctx.lineWidth = 4 * devicePixelRatio;
+        ctx.beginPath();
+        ctx.moveTo(base.x, base.y);
+        ctx.lineTo(tip.x, tip.y + 12 * devicePixelRatio);
+        ctx.stroke();
+
+        // Drifting golden embers
+        embers.forEach((e, idx) => {
+          e.y = (e.y + 0.008 * e.s) % 4.0;
+          const p = project(e.x, e.y, e.z);
+          ctx.fillStyle = `rgba(245, 210, 110, ${0.35 + 0.4 * Math.sin(t * 0.004 + idx)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(1.2, p.scale * 0.03), 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      requestAnimationFrame(frame);
+    }
+
+    async function initThreeScene() {
+      try {
+        const THREE = await import("https://esm.sh/three@0.170.0");
+        const { OrbitControls } = await import("https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js");
+
+        const container = document.getElementById("scene-container");
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x070b18);
+        scene.fog = new THREE.FogExp2(0x070b18, 0.048);
+
+        const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 3.6, 8.2);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 2, 3));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI * 0.48;
+        controls.minPolarAngle = Math.PI * 0.15;
+        controls.minDistance = 4.2;
+        controls.maxDistance = 13.5;
+        controls.target.set(0, 1.35, 0);
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.65;
+
+        // Lighting Rig
+        const hemiLight = new THREE.HemisphereLight(0x6d84b8, 0x1b1322, 0.7);
+        scene.add(hemiLight);
+
+        const moonLight = new THREE.DirectionalLight(0xc8dcff, 1.1);
+        moonLight.position.set(6, 10, 5);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.set(2048, 2048);
+        scene.add(moonLight);
+
+        const shamaLight = new THREE.PointLight(0xffb454, 4.2, 13, 1.6);
+        shamaLight.position.set(0, 1.75, 0);
+        shamaLight.castShadow = true;
+        shamaLight.shadow.mapSize.set(1024, 1024);
+        scene.add(shamaLight);
+
+        const rimLight = new THREE.PointLight(0xb8406c, 1.6, 14, 1.8);
+        rimLight.position.set(-4, 2.5, -4);
+        scene.add(rimLight);
+
+        const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
+
+        // Procedural 4K-Crisp Persian Silk Rug Texture (1024x1024)
+        function createRugTexture() {
+          const c = document.createElement("canvas");
+          c.width = 1024; c.height = 1024;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#4b1224";
+          ctx.fillRect(0, 0, 1024, 1024);
+          ctx.strokeStyle = "#d4af37";
+          ctx.lineWidth = 28;
+          ctx.strokeRect(44, 44, 936, 936);
+          ctx.lineWidth = 10;
+          ctx.strokeRect(92, 92, 840, 840);
+          ctx.fillStyle = "#6c1d34";
+          ctx.beginPath();
+          ctx.arc(512, 512, 290, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#e6c467";
+          ctx.lineWidth = 12;
+          ctx.stroke();
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(512 + Math.cos(a) * 100, 512 + Math.sin(a) * 100);
+            ctx.lineTo(512 + Math.cos(a) * 280, 512 + Math.sin(a) * 280);
+            ctx.strokeStyle = "rgba(230, 196, 103, 0.55)";
+            ctx.lineWidth = 5;
+            ctx.stroke();
+          }
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = maxAnisotropy;
+          return tex;
+        }
+
+        // Procedural 4K-Crisp Calligraphy Plaque Texture (2048x1024)
+        const plaqueCanvas = document.createElement("canvas");
+        plaqueCanvas.width = 2048;
+        plaqueCanvas.height = 1024;
+        const plaqueCtx = plaqueCanvas.getContext("2d");
+        const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
+        plaqueTex.colorSpace = THREE.SRGBColorSpace;
+        plaqueTex.anisotropy = maxAnisotropy;
+
+        function redrawPlaque() {
+          const w = plaqueCanvas.width, h = plaqueCanvas.height;
+          const grad = plaqueCtx.createLinearGradient(0, 0, w, h);
+          grad.addColorStop(0, "#12172b");
+          grad.addColorStop(0.5, "#1d1429");
+          grad.addColorStop(1, "#0f1424");
+          plaqueCtx.fillStyle = grad;
+          plaqueCtx.fillRect(0, 0, w, h);
+
+          plaqueCtx.strokeStyle = "#d4af37";
+          plaqueCtx.lineWidth = 20;
+          plaqueCtx.strokeRect(36, 36, w - 72, h - 72);
+          plaqueCtx.strokeStyle = "rgba(230, 196, 103, 0.45)";
+          plaqueCtx.lineWidth = 6;
+          plaqueCtx.strokeRect(68, 68, w - 136, h - 136);
+
+          plaqueCtx.fillStyle = "#e6c467";
+          plaqueCtx.font = "bold 48px Georgia, serif";
+          plaqueCtx.textAlign = "center";
+          plaqueCtx.fillText("✦  MEHFIL-E-SUKHAN • 4K UHD  ✦", w / 2, 172);
+
+          plaqueCtx.fillStyle = "#faf3e0";
+          plaqueCtx.font = "68px Georgia, serif";
+          const rawLines = (window.__mehfilState.lines || "").split("\n").slice(0, 4);
+          let y = 350;
+          rawLines.forEach((line) => {
+            const trimmed = line.length > 48 ? line.slice(0, 46) + "…" : line;
+            plaqueCtx.fillText(trimmed, w / 2, y);
+            y += 116;
+          });
+
+          plaqueCtx.fillStyle = "#e6c467";
+          plaqueCtx.font = "italic 52px Georgia, serif";
+          plaqueCtx.fillText("— " + window.__mehfilState.author + " (" + window.__mehfilState.language + ")", w / 2, h - 124);
+          plaqueTex.needsUpdate = true;
+        }
+        redrawPlaque();
+        window.__mehfilState.onPoemUpdated = redrawPlaque;
+
+        // Materials
+        const marbleMat = new THREE.MeshStandardMaterial({ color: 0x22263a, roughness: 0.32, metalness: 0.12 });
+        const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xcab28b, roughness: 0.58, metalness: 0.08 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.88 });
+        const velvetMat = new THREE.MeshStandardMaterial({ color: 0x7c1f3c, roughness: 0.85, metalness: 0.05 });
+
+        // 1. Octagonal Courtyard Floor & Stepped Plinth
+        const outerGround = new THREE.Mesh(
+          new THREE.CircleGeometry(24, 48),
+          new THREE.MeshStandardMaterial({ color: 0x0b0f1d, roughness: 0.9 })
+        );
+        outerGround.rotation.x = -Math.PI / 2;
+        outerGround.position.y = -0.35;
+        outerGround.receiveShadow = true;
+        scene.add(outerGround);
+
+        const baseStep = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.6, 0.24, 8), marbleMat);
+        baseStep.position.y = -0.22;
+        baseStep.receiveShadow = true;
+        scene.add(baseStep);
+
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 4.05, 0.22, 8), marbleMat);
+        plinth.position.y = 0.0;
+        plinth.receiveShadow = true;
+        scene.add(plinth);
+
+        const goldTrim = new THREE.Mesh(new THREE.TorusGeometry(3.86, 0.045, 12, 8), goldMat);
+        goldTrim.rotation.x = Math.PI / 2;
+        goldTrim.rotation.z = Math.PI / 8;
+        goldTrim.position.y = 0.12;
+        scene.add(goldTrim);
+
+        // 2. Persian Silk Rug
+        const rug = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.35, 2.35, 0.03, 32),
+          new THREE.MeshStandardMaterial({ map: createRugTexture(), roughness: 0.88 })
+        );
+        rug.position.y = 0.125;
+        rug.receiveShadow = true;
+        scene.add(rug);
+
+        // 3. Six Mughal Columns, Arches & Domed Canopy
+        const pavilion = new THREE.Group();
+        const colRadius = 3.15;
+        for (let i = 0; i < 6; i++) {
+          const theta = (i / 6) * Math.PI * 2;
+          const cx = Math.cos(theta) * colRadius;
+          const cz = Math.sin(theta) * colRadius;
+
+          const colGroup = new THREE.Group();
+          colGroup.position.set(cx, 0.11, cz);
+
+          const colBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.27, 0.3, 8), sandstoneMat);
+          colBase.position.y = 0.15;
+          colGroup.add(colBase);
+
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 2.7, 12), sandstoneMat);
+          shaft.position.y = 1.65;
+          shaft.castShadow = true;
+          colGroup.add(shaft);
+
+          const capital = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.28, 8), goldMat);
+          capital.position.y = 3.1;
+          colGroup.add(capital);
+
+          // Hanging brass lantern on every alternate column
+          if (i % 2 === 0) {
+            const lantern = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.14, 0),
+              new THREE.MeshStandardMaterial({
+                color: 0xffd27d,
+                emissive: 0xff9f38,
+                emissiveIntensity: 1.5
+              })
+            );
+            lantern.position.set(-Math.cos(theta) * 0.35, 2.55, -Math.sin(theta) * 0.35);
+            colGroup.add(lantern);
+          }
+
+          pavilion.add(colGroup);
+        }
+
+        // Cornice Ring & Dome
+        const cornice = new THREE.Mesh(new THREE.TorusGeometry(colRadius, 0.14, 12, 6), goldMat);
+        cornice.rotation.x = Math.PI / 2;
+        cornice.position.y = 3.35;
+        pavilion.add(cornice);
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(3.25, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.46),
+          new THREE.MeshStandardMaterial({
+            color: 0x1a2038,
+            roughness: 0.45,
+            metalness: 0.35,
+            side: THREE.DoubleSide
+          })
+        );
+        dome.position.y = 3.32;
+        pavilion.add(dome);
+
+        const finial = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.72, 12), goldMat);
+        finial.position.y = 6.72;
+        pavilion.add(finial);
+        scene.add(pavilion);
+
+        // 4. Central Brass Shama Candelabrum & Animated Flame
+        const shama = new THREE.Group();
+        const sBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 0.16, 16), goldMat);
+        sBase.position.y = 0.21;
+        shama.add(sBase);
+
+        const sStem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.72, 12), goldMat);
+        sStem.position.y = 0.62;
+        shama.add(sStem);
+
+        const sDish = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.14, 0.12, 16), goldMat);
+        sDish.position.y = 0.98;
+        shama.add(sDish);
+
+        const candle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.1, 0.11, 0.48, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf6ebd4, roughness: 0.65 })
+        );
+        candle.position.y = 1.26;
+        shama.add(candle);
+
+        const flameMesh = new THREE.Mesh(
+          new THREE.ConeGeometry(0.085, 0.28, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffd268 })
+        );
+        flameMesh.position.y = 1.62;
+        shama.add(flameMesh);
+
+        const flameCore = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        flameCore.position.y = 1.56;
+        shama.add(flameCore);
+        scene.add(shama);
+
+        // 5. Velvet Bolsters (Masnad) around the Rug
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const bolster = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.68, 8, 14), velvetMat);
+          bolster.rotation.z = Math.PI / 2;
+          bolster.rotation.y = -a;
+          bolster.position.set(Math.cos(a) * 1.78, 0.31, Math.sin(a) * 1.78);
+          bolster.castShadow = true;
+          scene.add(bolster);
+        }
+
+        // 6. Floating Gilded Calligraphy Plaque
+        const plaqueGroup = new THREE.Group();
+        const plaqueBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2, 1.6, 0.08),
+          [
+            goldMat, goldMat, goldMat, goldMat,
+            new THREE.MeshBasicMaterial({ map: plaqueTex }),
+            new THREE.MeshBasicMaterial({ map: plaqueTex })
+          ]
+        );
+        plaqueGroup.add(plaqueBoard);
+        plaqueGroup.position.set(0, 2.45, -1.65);
+        scene.add(plaqueGroup);
+
+        // 7. Drifting Golden Embers & Starfield
+        const emberCount = 130;
+        const emberPositions = new Float32Array(emberCount * 3);
+        for (let i = 0; i < emberCount; i++) {
+          emberPositions[i * 3] = (Math.random() - 0.5) * 9.5;
+          emberPositions[i * 3 + 1] = 0.3 + Math.random() * 5.2;
+          emberPositions[i * 3 + 2] = (Math.random() - 0.5) * 9.5;
+        }
+        const emberGeo = new THREE.BufferGeometry();
+        emberGeo.setAttribute("position", new THREE.BufferAttribute(emberPositions, 3));
+        const emberMat = new THREE.PointsMaterial({
+          color: 0xf4cf72,
+          size: 0.085,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending
+        });
+        const embers = new THREE.Points(emberGeo, emberMat);
+        scene.add(embers);
+
+        // Mood Switcher
+        function applyMood(mood) {
+          if (mood === "dusk") {
+            scene.background = new THREE.Color(0x211120);
+            scene.fog.color.setHex(0x211120);
+            moonLight.color.setHex(0xffb584);
+            hemiLight.color.setHex(0xd98468);
+            rimLight.color.setHex(0xff7744);
+          } else if (mood === "moonlight") {
+            scene.background = new THREE.Color(0x091726);
+            scene.fog.color.setHex(0x091726);
+            moonLight.color.setHex(0xa8e0ff);
+            hemiLight.color.setHex(0x63a6d4);
+            rimLight.color.setHex(0x3ca6a6);
+          } else {
+            scene.background = new THREE.Color(0x070b18);
+            scene.fog.color.setHex(0x070b18);
+            moonLight.color.setHex(0xc8dcff);
+            hemiLight.color.setHex(0x6d84b8);
+            rimLight.color.setHex(0xb8406c);
+          }
+        }
+        window.__mehfilState.onMoodUpdated = applyMood;
+        window.__mehfilState.onResetCamera = () => {
+          camera.position.set(0, 3.6, 8.2);
+          controls.target.set(0, 1.35, 0);
+          controls.update();
+        };
+
+        window.addEventListener("resize", () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+        function animate() {
+          requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+
+          // Flicker Shama flame
+          const flicker = 0.92 + Math.sin(t * 11.5) * 0.08 + Math.cos(t * 17.0) * 0.05;
+          flameMesh.scale.set(0.95 + Math.sin(t * 9) * 0.07, flicker * 1.08, 0.95);
+          shamaLight.intensity = 3.8 + Math.sin(t * 12) * 0.55;
+
+          // Float calligraphy plaque gently
+          plaqueGroup.position.y = 2.42 + Math.sin(t * 1.4) * 0.07;
+
+          // Drift golden embers upward
+          const pos = emberGeo.attributes.position.array;
+          for (let i = 0; i < emberCount; i++) {
+            pos[i * 3 + 1] += 0.0055;
+            if (pos[i * 3 + 1] > 5.6) pos[i * 3 + 1] = 0.25;
+          }
+          emberGeo.attributes.position.needsUpdate = true;
+
+          controls.autoRotate = window.__mehfilState.autoRotate;
+          controls.update();
+          renderer.render(scene, camera);
+        }
+        animate();
+      } catch (err) {
+        console.warn("Three.js CDN/WebGL fallback activated:", err);
+        launchOfflineFallback3D();
+      }
+    }
+
+    initThreeScene();
+  </script>
+</body>
+</html>

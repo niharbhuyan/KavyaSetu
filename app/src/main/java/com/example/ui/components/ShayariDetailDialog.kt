@@ -58,7 +58,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.example.util.PoetryScriptOption
+import com.example.util.ScriptTransliterator
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -96,8 +100,20 @@ fun ShayariDetailDialog(
     isAnalyzing: Boolean = false
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val audioReciter = remember { AudioReciter(context) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            audioReciter.shutdown()
+        }
+    }
     var showEnglishTranslation by remember { mutableStateOf(true) }
+    var selectedScript by remember(shayari.id) { mutableStateOf(PoetryScriptOption.ORIGINAL) }
+    var displayedLines by remember(shayari.id, shayari.lines) { mutableStateOf(shayari.lines) }
+    var scriptHints by remember(shayari.id, shayari.lines) {
+        mutableStateOf(ScriptTransliterator.extractLocalHints(shayari.lines))
+    }
+    var isTransliterating by remember(shayari.id) { mutableStateOf(false) }
     val emotion = Emotion.fromCode(shayari.emotion)
     val lang = Language.fromCode(shayari.language)
 
@@ -373,7 +389,7 @@ fun ShayariDetailDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            val stanzas = shayari.lines.split("\n\n").filter { it.isNotBlank() }
+                            val stanzas = displayedLines.split("\n\n").filter { it.isNotBlank() }
                             if (stanzas.size > 1) {
                                 stanzas.forEachIndexed { sIndex, stanza ->
                                     if (sIndex > 0) {
@@ -409,7 +425,7 @@ fun ShayariDetailDialog(
                                 }
                             } else {
                                 Text(
-                                    text = shayari.lines,
+                                    text = displayedLines,
                                     style = MaterialTheme.typography.headlineSmall.copy(
                                         fontFamily = FontFamily.Serif,
                                         lineHeight = 32.sp,
@@ -436,7 +452,43 @@ fun ShayariDetailDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                ScriptTransliterationControls(
+                    shayariId = "detail_${shayari.id}",
+                    selectedScript = selectedScript,
+                    isLoadingScript = isTransliterating,
+                    hints = scriptHints,
+                    languageCode = shayari.language,
+                    onSelectScript = { targetScript ->
+                        selectedScript = targetScript
+                        val instant = ScriptTransliterator.instantFallbackTransliterate(shayari.lines, targetScript)
+                        displayedLines = instant.lines
+                        if (instant.hints.isNotEmpty()) scriptHints = instant.hints
+                        if (targetScript != PoetryScriptOption.ORIGINAL) {
+                            scope.launch {
+                                isTransliterating = true
+                                val aiRes = ScriptTransliterator.transliterateWithAi(
+                                    shayariId = shayari.id,
+                                    originalLines = shayari.lines,
+                                    target = targetScript
+                                )
+                                if (selectedScript == targetScript) {
+                                    displayedLines = aiRes.lines
+                                    if (aiRes.hints.isNotEmpty()) scriptHints = aiRes.hints
+                                }
+                                isTransliterating = false
+                            }
+                        } else {
+                            isTransliterating = false
+                        }
+                    },
+                    onPronounceHint = { word, langCode ->
+                        audioReciter.speak(word, langCode)
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Translation & Meaning Card
                 if (shayari.translationEnglish.isNotBlank()) {

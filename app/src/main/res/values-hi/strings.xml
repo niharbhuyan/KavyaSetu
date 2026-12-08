@@ -1,0 +1,45 @@
+<resources>
+    <string name="app_name">काव्य सेतु</string>
+    <string name="app_subtitle_4k">4K अल्ट्रा HD • AI ऑटो-सिंक • बहुभाषी</string>
+    <string name="widget_name">काव्य सेतु दैनिक शायरी</string>
+    <string name="widget_header_title">काव्य सेतु • आज की शायरी</string>
+    <string name="widget_description">आपकी होम स्क्रीन पर आज की चुनिंदा शायरी और कविता प्रदर्शित करता है।</string>
+    <string name="widget_title">काव्य सेतु • आज की शायरी</string>
+    <string name="widget_refresh">ताज़ा करें</string>
+    <string name="widget_open_app">ऐप में पढ़ें</string>
+    <string name="daily_notification_channel_name">दैनिक काव्य और शायरी</string>
+    <string name="daily_notification_channel_desc">हर घंटे क्लाउड सिंक और दैनिक चुनिंदा शायरी सूचनाएं</string>
+    <string name="music_notification_channel_name">परिवेश काव्य संगीत</string>
+    <string name="music_notification_channel_desc">काव्य पाठ के लिए पृष्ठभूमि तानपुरा और बांसुरी संगीत</string>
+    <!-- Navigation Tabs -->
+    <string name="nav_feed">फ़ीड</string>
+    <string name="nav_explore">खोजें</string>
+    <string name="nav_ai_studio">AI स्टूडियो</string>
+    <string name="nav_vault">तिजोरी</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+    <!-- Multi-Language UI & Search -->
+    <string name="ui_language_label">ऐप की भाषा</string>
+    <string name="ui_language_sub">तुरंत UI भाषा बदलें (EN • हिन्दी • ଓଡ଼ିଆ)</string>
+    <string name="search_placeholder_multilang">शायरी, कवि, भावनाएं या लिपि खोजें…</string>
+    <string name="lang_filter_all">सभी भाषाएँ</string>
+    <string name="lang_filter_en">English (अंग्रेज़ी)</string>
+    <string name="lang_filter_hi">हिन्दी</string>
+    <string name="lang_filter_or">ଓଡ଼ିଆ (ओड़िया)</string>
+    <string name="lang_filter_ur">اردو (उर्दू)</string>
+    <!-- Canonical Categories -->
+    <string name="category_all">सभी श्रेणियाँ</string>
+    <string name="category_love">प्रेम और शृंगार</string>
+    <string name="category_nature">प्रकृति</string>
+    <string name="category_sorrow">विरह और दर्द</string>
+    <string name="category_inspiration">प्रेरणा</string>
+    <string name="category_mystic">सूफ़ी और रहस्य</string>
+    <string name="category_friendship">मित्रता</string>
+    <string name="category_life">ज़िन्दगी</string>
+    <string name="category_philosophy">दर्शन</string>
+    <!-- Multi-Language Schema Actions -->
+    <string name="schema_translations_header">बहुभाषी अनुवाद कैश (EN • HI • OR)</string>
+    <string name="on_demand_translate_btn">AI अनुवाद और सेव</string>
+    <string name="translated_cached_badge">रूम कैश</string>
+    <string name="translated_ai_badge">Gemini AI कैश</string>
+    <string name="auto_sync_language_buckets">भाषा कैटलॉग ऑटो-सिंक</string>
+</resources>

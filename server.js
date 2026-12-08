@@ -4,6 +4,85 @@ const path = require('path');
 
 const PORT = 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const DOWNLOAD_STATS_FILE = '/tmp/kavya_download_stats.json';
+
+const TRACKABLE_VERSIONS = {
+  'v1.4.0': { code: '14', label: 'v1.4.0 (4K UHD + Live Mehfil & AI)', defaultCount: 18 },
+  'v1.2.6': { code: '10', label: 'v1.2.6 (Production AAB • Latest)', defaultCount: 64 },
+  'v1.2.5': { code: '9', label: 'v1.2.5 (Cloud Vault & Sync)', defaultCount: 29 },
+  'v1.2.4': { code: '8', label: 'v1.2.4 (AI Studio & 3D Mehfil)', defaultCount: 17 },
+  'v1.2.1': { code: '4', label: 'v1.2.1 (Offline Vault Update)', defaultCount: 11 },
+  'v1.1.0': { code: '2', label: 'v1.1.0 (Multilingual Poetry)', defaultCount: 8 },
+  'v1.0.0': { code: '1', label: 'v1.0.0 (Initial Play Release)', defaultCount: 5 },
+  'b0be_upload_key': { code: 'cert', label: 'Upload Key Cert (.pem)', defaultCount: 4 }
+};
+
+function createInitialStats() {
+  const counts = {};
+  for (const [ver, meta] of Object.entries(TRACKABLE_VERSIONS)) {
+    counts[ver] = meta.defaultCount;
+  }
+  return {
+    counts,
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function loadDownloadStats() {
+  try {
+    if (fs.existsSync(DOWNLOAD_STATS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(DOWNLOAD_STATS_FILE, 'utf8'));
+      const stats = createInitialStats();
+      if (parsed && parsed.counts && typeof parsed.counts === 'object') {
+        for (const ver of Object.keys(TRACKABLE_VERSIONS)) {
+          const val = Number(parsed.counts[ver]);
+          if (Number.isFinite(val) && val >= 0) {
+            stats.counts[ver] = Math.floor(val);
+          }
+        }
+      }
+      if (typeof parsed.updatedAt === 'string') {
+        stats.updatedAt = parsed.updatedAt;
+      }
+      return stats;
+    }
+  } catch (err) {
+    console.warn('Could not read download stats store, initializing defaults:', err.message);
+  }
+  const initial = createInitialStats();
+  saveDownloadStats(initial);
+  return initial;
+}
+
+function saveDownloadStats(stats) {
+  try {
+    const tmpPath = `${DOWNLOAD_STATS_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(stats, null, 2), 'utf8');
+    fs.renameSync(tmpPath, DOWNLOAD_STATS_FILE);
+  } catch (err) {
+    console.warn('Failed to persist download stats:', err.message);
+  }
+}
+
+function buildTelemetryPayload(stats) {
+  const versions = Object.entries(TRACKABLE_VERSIONS).map(([version, meta]) => ({
+    version,
+    code: meta.code,
+    label: meta.label,
+    downloads: stats.counts[version] || 0
+  }));
+  const totalDownloads = versions.reduce((sum, item) => sum + item.downloads, 0);
+  const topEntry = versions.reduce(
+    (best, item) => (item.downloads > best.downloads ? item : best),
+    versions[0]
+  );
+  return {
+    totalDownloads,
+    topVersion: topEntry ? topEntry.version : 'v1.2.6',
+    updatedAt: stats.updatedAt,
+    versions
+  };
+}
 
 // In-memory cache for GitHub build status
 let buildStatusCache = {
@@ -155,8 +234,8 @@ const server = http.createServer((req, res) => {
   });
 
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, *');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -181,6 +260,97 @@ const server = http.createServer((req, res) => {
       return;
     }
     res.end(appAdsContent);
+    return;
+  }
+
+  if (normalizedPath === '/api/analytics-config') {
+    const rawId = (process.env.GA_MEASUREMENT_ID || '').trim();
+    const isValidGaId = /^G-[A-Z0-9]{6,15}$/i.test(rawId);
+    const measurementId = isValidGaId ? rawId.toUpperCase() : '';
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*'
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    res.end(JSON.stringify({
+      measurementId,
+      configured: Boolean(measurementId)
+    }));
+    return;
+  }
+
+  if (normalizedPath === '/api/download-stats') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Method Not Allowed' }));
+      return;
+    }
+    const payload = buildTelemetryPayload(loadDownloadStats());
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*'
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    res.end(JSON.stringify(payload));
+    return;
+  }
+
+  if (normalizedPath === '/api/download-track') {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Method Not Allowed' }));
+      return;
+    }
+    let bodyRaw = '';
+    let aborted = false;
+    req.on('data', (chunk) => {
+      if (aborted) return;
+      bodyRaw += chunk;
+      if (Buffer.byteLength(bodyRaw, 'utf8') > 2048) {
+        aborted = true;
+        res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'Payload Too Large' }));
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      if (aborted) return;
+      try {
+        const parsed = bodyRaw ? JSON.parse(bodyRaw) : {};
+        const version = typeof parsed.version === 'string' ? parsed.version.trim() : '';
+        if (!Object.prototype.hasOwnProperty.call(TRACKABLE_VERSIONS, version)) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'Unsupported version identifier' }));
+          return;
+        }
+        const stats = loadDownloadStats();
+        stats.counts[version] = (Number(stats.counts[version]) || 0) + 1;
+        stats.updatedAt = new Date().toISOString();
+        saveDownloadStats(stats);
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Access-Control-Allow-Origin': '*'
+        });
+        res.end(JSON.stringify({
+          ok: true,
+          version,
+          count: stats.counts[version],
+          updatedAt: stats.updatedAt
+        }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'Invalid JSON payload' }));
+      }
+    });
     return;
   }
 

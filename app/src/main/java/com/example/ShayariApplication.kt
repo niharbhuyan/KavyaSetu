@@ -1,10 +1,12 @@
 package com.example
 
 import android.app.Application
+import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.remote.FirebaseService
 import com.example.data.repository.ShayariRepository
 import com.example.notification.DailyNotificationManager
+import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,36 +23,50 @@ class ShayariApplication : Application() {
         super.onCreate()
         instance = this
 
-        DailyNotificationManager.createNotificationChannel(this)
-        DailyNotificationManager.scheduleDailyMorningAlarm(this)
-        com.example.widget.ShayariDailyWidgetProvider.schedule24HourUpdate(this)
-        com.example.sync.HourlySyncManager.scheduleHourlySync(this)
-        com.example.ads.AdMobManager.initialize(this)
-        com.example.analytics.KavyaAnalytics.initialize(this)
-        com.example.analytics.KavyaAnalytics.trackSessionStart(this)
+        runCatching {
+            if (FirebaseApp.getApps(this).isEmpty()) {
+                FirebaseApp.initializeApp(this)
+            }
+        }.onFailure { e ->
+            Log.w(TAG, "FirebaseApp early init note: ${e.message}")
+        }
 
-        // Initialize feature managers
-        com.example.data.local.PoeticStreakManager.initialize(this)
-        com.example.notification.StreakReminderScheduler.scheduleDailyReminder(this)
-        com.example.data.local.TakhallusSealManager.initialize(this)
-        com.example.data.local.TarhiMushairaManager.initialize(this)
-        com.example.data.local.RiyazJournalManager.initialize(this)
-        com.example.data.local.RaatMehfilManager.initialize(this)
+        runCatching { DailyNotificationManager.createNotificationChannel(this) }
+        runCatching { DailyNotificationManager.scheduleDailyMorningAlarm(this) }
+        runCatching { com.example.widget.ShayariDailyWidgetProvider.schedule24HourUpdate(this) }
+        runCatching { com.example.sync.HourlySyncManager.scheduleHourlySync(this) }
+        runCatching { com.example.ads.AdMobManager.initialize(this) }
+        runCatching { com.example.analytics.KavyaAnalytics.initialize(this) }
+        runCatching { com.example.analytics.KavyaAnalytics.trackSessionStart(this) }
+
+        // Initialize feature managers defensively
+        runCatching { com.example.data.local.PoeticStreakManager.initialize(this) }
+        runCatching { com.example.notification.StreakReminderScheduler.scheduleDailyReminder(this) }
+        runCatching { com.example.data.local.TakhallusSealManager.initialize(this) }
+        runCatching { com.example.data.local.TarhiMushairaManager.initialize(this) }
+        runCatching { com.example.data.local.RiyazJournalManager.initialize(this) }
+        runCatching { com.example.data.local.RaatMehfilManager.initialize(this) }
 
         database = AppDatabase.getDatabase(this)
-        firebaseService = FirebaseService()
+        firebaseService = FirebaseService(this)
         repository = ShayariRepository(database.shayariDao(), firebaseService)
 
         // Seed initial data asynchronously
         CoroutineScope(Dispatchers.IO).launch {
-            repository.initializeSeedDataIfNeeded()
-            repository.checkAndUpdateDailyTrending()
-            com.example.data.repository.ShayariOfTheDayManager.resolveDailyPick(this@ShayariApplication, database)
+            runCatching {
+                repository.initializeSeedDataIfNeeded()
+                repository.checkAndUpdateDailyTrending()
+                com.example.data.repository.ShayariOfTheDayManager.resolveDailyPick(this@ShayariApplication, database)
+            }.onFailure { e ->
+                Log.w(TAG, "Background seed initialization note: ${e.message}")
+            }
         }
     }
 
     companion object {
+        private const val TAG = "ShayariApplication"
         lateinit var instance: ShayariApplication
             private set
     }
 }
+

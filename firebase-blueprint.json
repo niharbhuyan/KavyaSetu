@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated poet profile stored privately per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Poet display name (1-80 chars)." },
+        "penName": { "type": "string", "description": "Takhallus / poetic pen name (1-60 chars)." },
+        "bio": { "type": "string", "description": "Short poetic biography (0-300 chars)." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL (0-500 chars)." },
+        "email": { "type": "string", "description": "Optional verified Google email (0-120 chars)." },
+        "preferredLanguage": { "type": "string", "enum": ["urdu", "hindi", "odia", "english"] },
+        "favoriteEmotion": { "type": "string", "enum": ["ishq", "dard", "hausla", "dosti", "sufi", "yaadein"] },
+        "followers": { "type": "integer", "description": "Follower count (>= 0)." },
+        "following": { "type": "integer", "description": "Following count (>= 0)." },
+        "shayariCount": { "type": "integer", "description": "Published verse count (>= 0)." },
+        "streakDays": { "type": "integer", "description": "Daily poetic streak count (>= 0)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "penName", "bio", "preferredLanguage", "favoriteEmotion", "followers", "following", "shayariCount", "streakDays", "createdAt", "updatedAt"]
+    },
+    "ShayariDocument": {
+      "title": "ShayariDocument",
+      "description": "A poetry or shayari record stored in user's vault or community feed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "lines": { "type": "string", "description": "Verse lines (1-2000 chars)." },
+        "author": { "type": "string", "description": "Poet name (1-100 chars)." },
+        "penName": { "type": "string", "description": "Takhallus (0-80 chars)." },
+        "language": { "type": "string", "enum": ["urdu", "hindi", "odia", "english"] },
+        "emotion": { "type": "string", "description": "Mood code (1-40 chars)." },
+        "category": { "type": "string", "description": "Category ID (1-40 chars)." },
+        "tags": { "type": "string", "description": "Comma-separated tags (0-300 chars)." },
+        "likesCount": { "type": "integer", "description": "Likes count (>= 0)." },
+        "translationEnglish": { "type": "string", "description": "English translation (0-2000 chars)." },
+        "translationHindi": { "type": "string", "description": "Hindi translation (0-2000 chars)." },
+        "translationOdia": { "type": "string", "description": "Odia translation (0-2000 chars)." },
+        "poeticAnalysis": { "type": "string", "description": "Literary commentary (0-2000 chars)." },
+        "trending": { "type": "boolean", "description": "Trending flag." },
+        "dailyPick": { "type": "boolean", "description": "Daily pick flag." },
+        "cardBackgroundUrl": { "type": "string", "description": "Optional card art URL (0-500 chars)." },
+        "moderationStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "FLAGGED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "lines", "author", "penName", "language", "emotion", "category", "tags", "likesCount", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "PoeticEvaluation": {
+      "title": "PoeticEvaluation",
+      "description": "Structured AI rubric score, category sort, and calibrated decision for a poem.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "shayariId": { "type": "string", "description": "Evaluated poem ID or custom draft ID." },
+        "excerpt": { "type": "string", "description": "Evaluated verse excerpt (1-400 chars)." },
+        "language": { "type": "string", "enum": ["urdu", "hindi", "odia", "english"] },
+        "publishReady": { "type": "boolean", "description": "Calibrated yes/no publish decision." },
+        "meterValid": { "type": "boolean", "description": "Calibrated yes/no meter cadence check." },
+        "category": { "type": "string", "description": "Sorted poetic category (1-40 chars)." },
+        "mood": { "type": "string", "description": "Sorted emotional mood (1-40 chars)." },
+        "imageryScore": { "type": "integer", "description": "Imagery rubric score (0-100)." },
+        "rhythmScore": { "type": "integer", "description": "Rhythm/Bahr rubric score (0-100)." },
+        "depthScore": { "type": "integer", "description": "Emotional depth score (0-100)." },
+        "originalityScore": { "type": "integer", "description": "Originality rubric score (0-100)." },
+        "overallScore": { "type": "integer", "description": "Composite rubric score (0-100)." },
+        "verdict": { "type": "string", "enum": ["FEATURE", "APPROVE", "REVISE", "FLAG"] },
+        "rationale": { "type": "string", "description": "Concise AI evaluation rationale (1-1000 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "shayariId", "excerpt", "language", "publishReady", "meterValid", "category", "mood", "imageryScore", "rhythmScore", "depthScore", "originalityScore", "overallScore", "verdict", "rationale", "createdAt", "updatedAt"]
+    },
+    "SemanticSearchLog": {
+      "title": "SemanticSearchLog",
+      "description": "Saved smart semantic search query and top similarity match metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "query": { "type": "string", "description": "Natural-language search intent (1-300 chars)." },
+        "matchCount": { "type": "integer", "description": "Number of matched verses (0-100)." },
+        "topMatchId": { "type": "string", "description": "Top matched poem ID (0-128 chars)." },
+        "topMatchScore": { "type": "integer", "description": "Top similarity score (0-100)." },
+        "summary": { "type": "string", "description": "Semantic matching summary (0-500 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "query", "matchCount", "topMatchId", "topMatchScore", "summary", "createdAt", "updatedAt"]
+    },
+    "MehfilRoom": {
+      "title": "MehfilRoom",
+      "description": "Live interactive Mehfil poetry salon room with real-time applause and speaker queue.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "description": "Host Firebase Auth UID." },
+        "hostName": { "type": "string", "description": "Host poet display name (1-80 chars)." },
+        "title": { "type": "string", "description": "Mehfil room title (1-120 chars)." },
+        "language": { "type": "string", "enum": ["urdu", "hindi", "odia", "english"] },
+        "currentVerse": { "type": "string", "description": "Currently recited couplet (1-2000 chars)." },
+        "currentPoet": { "type": "string", "description": "Author of the recited couplet (1-100 chars)." },
+        "wahWahCount": { "type": "integer", "description": "Wah-Wah applause count (>= 0)." },
+        "irshadCount": { "type": "integer", "description": "Irshad appreciation count (>= 0)." },
+        "mukarrarCount": { "type": "integer", "description": "Mukarrar encore count (>= 0)." },
+        "speakerQueue": { "type": "array", "items": { "type": "string" }, "description": "Queued poets waiting to recite (max 25)." },
+        "live": { "type": "boolean", "description": "Whether the Mehfil room is currently live." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["hostUid", "hostName", "title", "language", "currentVerse", "currentPoet", "wahWahCount", "irshadCount", "mukarrarCount", "speakerQueue", "live", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user poet profile document isolated to the authenticated owner."
+    },
+    "/users/{userId}/vault_shayaris/{shayariId}": {
+      "schema": { "$ref": "#/entities/ShayariDocument" },
+      "description": "User's private Offline Vault cloud backup collection."
+    },
+    "/users/{userId}/evaluations/{evaluationId}": {
+      "schema": { "$ref": "#/entities/PoeticEvaluation" },
+      "description": "User's AI Rubric evaluations (Sort, Score & Decide history)."
+    },
+    "/users/{userId}/semantic_searches/{searchId}": {
+      "schema": { "$ref": "#/entities/SemanticSearchLog" },
+      "description": "User's Smart Semantic Search and similarity matching history."
+    },
+    "/shayaris/{shayariId}": {
+      "schema": { "$ref": "#/entities/ShayariDocument" },
+      "description": "Community shayari feed readable when APPROVED or owned by the caller."
+    },
+    "/mehfil_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MehfilRoom" },
+      "description": "Live interactive Mehfil rooms with real-time applause, couplets, and speaker queue."
+    }
+  }
+}

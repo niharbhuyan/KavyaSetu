@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -148,7 +149,7 @@ fun CardStudioDialog(
     var customSignature by remember { mutableStateOf(shayari.penName.ifBlank { shayari.author }) }
     var showSignatureField by remember { mutableStateOf(false) }
 
-    var selectedResolution by remember { mutableStateOf("1K") } // "1K", "2K", "4K"
+    var selectedResolution by remember { mutableStateOf("4K") } // "1K", "2K", "4K" (4K UHD default)
     var aiGeneratedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isGeneratingAiImage by remember { mutableStateOf(false) }
     var aiImageError by remember { mutableStateOf<String?>(null) }
@@ -193,6 +194,19 @@ fun CardStudioDialog(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = AntiqueGold.copy(alpha = 0.2f),
+                            border = BorderStroke(0.5.dp, AntiqueGold.copy(alpha = 0.6f))
+                        ) {
+                            Text(
+                                text = "4K UHD",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AntiqueGold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
                     }
 
                     IconButton(onClick = onDismiss) {
@@ -221,9 +235,10 @@ fun CardStudioDialog(
                     if (aiGeneratedBitmap != null) {
                         Image(
                             bitmap = aiGeneratedBitmap!!.asImageBitmap(),
-                            contentDescription = "AI Artwork Background",
+                            contentDescription = "4K AI Artwork Background",
                             modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
+                            contentScale = ContentScale.Crop,
+                            filterQuality = FilterQuality.High
                         )
                         // Dark overlay to keep text legible
                         Box(

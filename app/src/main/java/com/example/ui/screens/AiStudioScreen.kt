@@ -53,7 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -94,7 +95,10 @@ import com.example.ui.components.KalamEUstaadDialog
 import com.example.ui.components.LafzOMaaniDialog
 import com.example.ui.components.MeterAnalysisResult
 import com.example.ui.components.PoeticMeterAnalyzer
+import com.example.ui.components.PoeticRubricSection
 import com.example.ui.components.SherBaaziGameDialog
+import com.example.ui.components.BaitBaziDialog
+import com.example.ui.components.VoiceDictationAssistantCard
 import com.example.util.SocialShareHelper
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.filled.Speed
@@ -116,6 +120,7 @@ fun AiStudioScreen(
     val scope = rememberCoroutineScope()
     var selectedTab by remember { mutableIntStateOf(0) }
     var showSherBaaziDialog by remember { mutableStateOf(false) }
+    var showBaitBaziDialog by remember { mutableStateOf(false) }
     var showKalamEUstaad by remember { mutableStateOf(false) }
     var showLafzOMaani by remember { mutableStateOf(false) }
     var showTarhiMushaira by remember { mutableStateOf(false) }
@@ -124,13 +129,28 @@ fun AiStudioScreen(
     var showRiazMetronome by remember { mutableStateOf(false) }
     val allShayaris by viewModel.allShayaris.collectAsStateWithLifecycle()
 
-    val tabs = listOf("Compose (Flash)", "High Thinking (Pro)", "Rhymes (Lite)", "Card Art (3 Pro)", "Meter & Beher")
+    val tabs = listOf(
+        "Compose",
+        "Rubric & Decide",
+        "High Thinking",
+        "Rhymes",
+        "Card Art",
+        "Meter & Beher"
+    )
 
     if (showSherBaaziDialog) {
         SherBaaziGameDialog(
             allShayaris = allShayaris,
             audioReciter = audioReciter,
             onDismiss = { showSherBaaziDialog = false }
+        )
+    }
+
+    if (showBaitBaziDialog) {
+        BaitBaziDialog(
+            allShayaris = allShayaris,
+            audioReciter = audioReciter,
+            onDismiss = { showBaitBaziDialog = false }
         )
     }
 
@@ -186,8 +206,9 @@ fun AiStudioScreen(
             .testTag("ai_studio_screen")
     ) {
         // Tab Row
-        PrimaryTabRow(
+        ScrollableTabRow(
             selectedTabIndex = selectedTab,
+            edgePadding = 12.dp,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = AntiqueGold
         ) {
@@ -198,7 +219,7 @@ fun AiStudioScreen(
                     text = {
                         Text(
                             text = title,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal
                         )
                     }
@@ -292,6 +313,53 @@ fun AiStudioScreen(
                     Text(
                         text = "Play Now",
                         color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        // Bait-Bazi Timed Championship Quick Banner
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .clickable { showBaitBaziDialog = true }
+                .testTag("bait_bazi_banner"),
+            shape = RoundedCornerShape(14.dp),
+            color = AntiqueGold.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.45f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = "🏆", fontSize = 19.sp)
+                    Column {
+                        Text(
+                            text = "Bait-Bazi Arena (बैत-बाज़ी चैंपियनशिप)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = AntiqueGold
+                        )
+                        Text(
+                            text = "45s timed couplet chain vs Gemini AI • Streaks & Ustaad Hint",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = AntiqueGold
+                ) {
+                    Text(
+                        text = "Arena",
+                        color = DeepMidnight,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -411,10 +479,11 @@ fun AiStudioScreen(
         ) {
             when (selectedTab) {
                 0 -> ComposeTab(viewModel, audioReciter)
-                1 -> HighThinkingTab(viewModel)
-                2 -> RhymeAssistantTab(viewModel)
-                3 -> ImageGeneratorTab()
-                4 -> MeterTutorTab(audioReciter)
+                1 -> PoeticRubricSection(viewModel = viewModel)
+                2 -> HighThinkingTab(viewModel)
+                3 -> RhymeAssistantTab(viewModel)
+                4 -> ImageGeneratorTab()
+                5 -> MeterTutorTab(audioReciter)
             }
             Spacer(modifier = Modifier.height(16.dp))
             AdMobBanner(
@@ -445,6 +514,26 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
     val resultText by viewModel.composedResult.collectAsStateWithLifecycle()
     val errorText by viewModel.compositionError.collectAsStateWithLifecycle()
     val selectedStyle by viewModel.selectedPoetryStyle.collectAsStateWithLifecycle()
+
+    VoiceDictationAssistantCard(
+        selectedLanguage = selectedLang,
+        penName = penName,
+        onApplyToComposer = { polished ->
+            topic = polished
+            Toast.makeText(context, "Voice couplet loaded into Composer inspiration!", Toast.LENGTH_SHORT).show()
+        },
+        onAutoPublishVerse = { polished ->
+            viewModel.publishNewShayari(
+                lines = polished,
+                emotion = selectedEmotion,
+                language = selectedLang,
+                author = penName,
+                penName = penName
+            ) { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    )
 
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -789,6 +878,7 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                         Text("Share", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DeepMidnight)
                     }
 
+                    val isPublishingWithAi by viewModel.isPublishingWithAi.collectAsStateWithLifecycle()
                     Button(
                         onClick = {
                             viewModel.publishNewShayari(
@@ -797,16 +887,23 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                                 language = selectedLang,
                                 author = penName,
                                 penName = penName
-                            ) {
-                                Toast.makeText(context, "Published to Community Feed!", Toast.LENGTH_SHORT).show()
+                            ) { aiDecisionMessage ->
+                                Toast.makeText(context, aiDecisionMessage, Toast.LENGTH_LONG).show()
                             }
                         },
+                        enabled = !isPublishingWithAi,
                         colors = ButtonDefaults.buttonColors(containerColor = VelvetRose),
-                        modifier = Modifier.weight(1.2f).testTag("ai_publish_button")
+                        modifier = Modifier.weight(1.25f).testTag("ai_publish_button")
                     ) {
-                        Icon(Icons.Default.Publish, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Publish", fontSize = 12.sp)
+                        if (isPublishingWithAi) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.White)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("AI Posting...", fontSize = 11.sp)
+                        } else {
+                            Icon(Icons.Default.Publish, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("AI Auto-Post", fontSize = 11.sp)
+                        }
                     }
                 }
 
@@ -1071,7 +1168,7 @@ private fun ImageGeneratorTab() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var prompt by remember { mutableStateOf("Golden moonlight illuminating a vintage ink bottle and rose petals on dark velvet") }
-    var selectedSize by remember { mutableStateOf("1K") } // "1K", "2K", "4K"
+    var selectedSize by remember { mutableStateOf("4K") } // "1K", "2K", "4K" (4K UHD default)
     var isGenerating by remember { mutableStateOf(false) }
     var generatedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -1088,14 +1185,14 @@ private fun ImageGeneratorTab() {
             ) {
                 Icon(Icons.Default.Image, contentDescription = null, tint = AntiqueGold)
                 Text(
-                    text = "Aesthetic Card Backgrounds",
+                    text = "4K UHD Art Studio",
                     style = MaterialTheme.typography.titleLarge,
                     color = AntiqueGold,
                     fontWeight = FontWeight.Bold
                 )
             }
             Text(
-                text = "Model: gemini-3-pro-image-preview. Generates atmospheric art with selectable resolution (1K, 2K, 4K) for wallpapers and poetry cards.",
+                text = "Generates ultra-crisp 4K UHD atmospheric poetry backgrounds and wallpapers (Default: 4K • 1K/2K/4K selectable).",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1187,12 +1284,13 @@ private fun ImageGeneratorTab() {
                 Spacer(modifier = Modifier.height(10.dp))
                 Image(
                     bitmap = generatedBitmap!!.asImageBitmap(),
-                    contentDescription = "Generated art",
+                    contentDescription = "Generated 4K art",
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(14.dp)),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
+                    filterQuality = FilterQuality.High
                 )
             }
         }

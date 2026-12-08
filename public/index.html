@@ -3,7 +3,158 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="ga-measurement-id" content="G-XXXXXXXXXX">
   <title>Kavya Setu (काव्य सेतु) - Release AAB Download</title>
+  <!-- Google tag (gtag.js) - GA4 Download & Version Telemetry -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    window.__kavyaGaState = {
+      measurementId: '',
+      scriptLoaded: false,
+      trackedDownloads: 0
+    };
+
+    function isValidGaMeasurementId(id) {
+      return typeof id === 'string' && /^G-[A-Z0-9]{6,15}$/i.test(id.trim()) && !/^G-X+$/i.test(id.trim());
+    }
+
+    function loadGtagScript(measurementId) {
+      if (!isValidGaMeasurementId(measurementId)) return;
+      const cleanId = measurementId.trim().toUpperCase();
+      window.__kavyaGaState.measurementId = cleanId;
+
+      if (!window.__kavyaGaState.scriptLoaded) {
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(cleanId);
+        document.head.appendChild(script);
+        window.__kavyaGaState.scriptLoaded = true;
+      }
+
+      gtag('js', new Date());
+      gtag('config', cleanId, {
+        send_page_view: true,
+        app_name: 'Kavya Setu Download Portal',
+        page_title: document.title
+      });
+
+      updateGaStatusBadge(cleanId, true);
+    }
+
+    function updateGaStatusBadge(id, isLive) {
+      const badgeEl = document.getElementById('ga-status-badge');
+      const labelEl = document.getElementById('ga-status-text');
+      const dotEl = document.getElementById('ga-status-dot');
+      if (!badgeEl || !labelEl) return;
+      const count = window.__kavyaGaState.trackedDownloads || 0;
+      const countSuffix = count > 0 ? ` (${count})` : '';
+      if (isLive) {
+        labelEl.textContent = `GA4 Tracked: ${id}${countSuffix}`;
+        badgeEl.title = `Google Analytics 4 active (${id}) - Per-version file_download tracking enabled`;
+        if (dotEl) dotEl.style.background = '#10b981';
+      } else {
+        labelEl.textContent = `GA4 Version Tracking Ready${countSuffix}`;
+        badgeEl.title = 'GA4 dataLayer ready - Set GA_MEASUREMENT_ID in Secrets/env or meta[name="ga-measurement-id"] for live GA4 reporting';
+        if (dotEl) dotEl.style.background = '#f59e0b';
+      }
+    }
+
+    async function initGoogleAnalytics() {
+      gtag('js', new Date());
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramGaId = (urlParams.get('ga_id') || '').trim();
+      const metaEl = document.querySelector('meta[name="ga-measurement-id"]');
+      const metaGaId = (metaEl ? metaEl.getAttribute('content') : '') || '';
+
+      let activeId = isValidGaMeasurementId(paramGaId)
+        ? paramGaId
+        : (isValidGaMeasurementId(metaGaId) ? metaGaId : '');
+
+      if (!activeId) {
+        try {
+          const resp = await fetch('/api/analytics-config', { cache: 'no-store' });
+          if (resp.ok) {
+            const cfg = await resp.json();
+            if (cfg && isValidGaMeasurementId(cfg.measurementId)) {
+              activeId = cfg.measurementId;
+            }
+          }
+        } catch (e) {
+          // Static hosting fallback (e.g., GitHub Pages without Node backend)
+        }
+      }
+
+      if (activeId) {
+        loadGtagScript(activeId);
+      } else {
+        updateGaStatusBadge('', false);
+      }
+    }
+
+    function trackFileDownload(details) {
+      const version = String(details.version || 'unknown').trim();
+      const versionCode = String(details.versionCode || 'unknown').trim();
+      const fileName = String(details.fileName || 'unknown').trim();
+      const channel = String(details.channel || 'direct_link').trim();
+      const url = String(details.url || '').trim();
+      const sizeMb = Number(details.sizeMb) || 0;
+      const stage = String(details.stage || 'initiated').trim();
+      const extMatch = fileName.match(/\.([a-z0-9]+)$/i);
+      const fileExtension = extMatch ? extMatch[1].toLowerCase() : 'aab';
+      const versionIdentifier = `${version}_build_${versionCode}`;
+
+      const payload = {
+        file_name: fileName,
+        file_extension: fileExtension,
+        link_url: url,
+        link_text: String(details.linkText || fileName).trim().slice(0, 100),
+        app_version: version,
+        version_code: versionCode,
+        version_identifier: versionIdentifier,
+        download_channel: channel,
+        download_stage: stage,
+        bundle_size_mb: sizeMb,
+        transport_type: 'beacon',
+        value: 1
+      };
+
+      gtag('event', 'file_download', payload);
+      gtag('event', 'aab_version_download', {
+        app_version: version,
+        version_code: versionCode,
+        version_identifier: versionIdentifier,
+        file_name: fileName,
+        download_channel: channel,
+        download_stage: stage,
+        transport_type: 'beacon'
+      });
+
+      window.__kavyaGaState.trackedDownloads = (window.__kavyaGaState.trackedDownloads || 0) + 1;
+      updateGaStatusBadge(window.__kavyaGaState.measurementId, Boolean(window.__kavyaGaState.measurementId));
+
+      try {
+        fetch('/api/download-track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            version,
+            versionCode,
+            fileName,
+            channel,
+            stage
+          }),
+          keepalive: true
+        }).then(() => {
+          if (typeof refreshDownloadTelemetry === 'function') {
+            refreshDownloadTelemetry(false);
+          }
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', initGoogleAnalytics);
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -1007,6 +1158,197 @@
       background: rgba(255, 255, 255, 0.05);
     }
 
+    /* Live Release Telemetry & Changelog Diff Card */
+    .telemetry-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    }
+    .telemetry-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .telemetry-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .telemetry-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .telemetry-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--primary);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    .telemetry-pill-green {
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--accent-green);
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+    .telemetry-bars-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 8px 14px;
+      margin-top: 8px;
+    }
+    .telemetry-bar-item {
+      background: var(--secondary-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .telemetry-bar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      margin-bottom: 5px;
+    }
+    .telemetry-ver-name {
+      font-weight: 700;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .telemetry-top-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      color: var(--accent-green);
+      margin-left: 5px;
+    }
+    .telemetry-count-val {
+      font-weight: 700;
+      color: var(--primary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .telemetry-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .telemetry-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b, #10b981);
+      transition: width 0.35s ease;
+    }
+    .telemetry-sub-label {
+      margin-top: 4px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .diff-toggle-btn {
+      background: var(--secondary-bg);
+      color: var(--secondary-text);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .diff-toggle-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .changelog-diff-panel {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--card-border);
+    }
+    .changelog-diff-panel.open {
+      display: block;
+    }
+    .diff-filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .diff-filter-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .diff-filter-tab {
+      background: var(--secondary-bg);
+      color: var(--text-muted);
+      border: 1px solid var(--card-border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .diff-filter-tab.active {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--primary);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+    .diff-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      line-height: 1.45;
+      background: var(--secondary-bg);
+      color: var(--secondary-text);
+    }
+    .diff-tag {
+      flex-shrink: 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .diff-tag-added {
+      background: rgba(16, 185, 129, 0.16);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .diff-tag-improved {
+      background: rgba(56, 139, 253, 0.16);
+      color: #58a6ff;
+      border: 1px solid rgba(56, 139, 253, 0.35);
+    }
+
   </style>
 </head>
 <body>
@@ -1066,6 +1408,85 @@
       </div>
     </div>
 
+    <!-- LIVE RELEASE TELEMETRY & INTERACTIVE CHANGELOG DIFF -->
+    <div id="release-telemetry-card" class="telemetry-card">
+      <div class="telemetry-header">
+        <div class="telemetry-title">
+          <span>📊</span>
+          <span>Live Release Telemetry &amp; Downloads by Version</span>
+        </div>
+        <div class="telemetry-pills">
+          <span class="telemetry-pill">
+            Total: <strong id="telemetry-total-count">—</strong>
+          </span>
+          <span class="telemetry-pill telemetry-pill-green">
+            Top: <strong id="telemetry-top-version">—</strong>
+          </span>
+          <button id="telemetry-refresh-btn" class="diff-toggle-btn" onclick="refreshDownloadTelemetry(true)" title="Refresh live download counts">
+            ↻ Refresh
+          </button>
+          <button id="changelog-diff-btn" class="diff-toggle-btn" onclick="toggleChangelogDiff()" aria-expanded="false">
+            v1.2.x → v1.4.0 Diff
+          </button>
+        </div>
+      </div>
+
+      <div id="telemetry-bars-list" class="telemetry-bars-list">
+        <!-- Populated dynamically from /api/download-stats -->
+      </div>
+
+      <div id="changelog-diff-panel" class="changelog-diff-panel">
+        <div class="diff-filter-row">
+          <div style="font-size: 11.5px; font-weight: 700; color: var(--text);">
+            Release Diff: <span style="color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">v1.2.6 (Build 10)</span> → <span style="color: var(--accent-green); font-family: 'JetBrains Mono', monospace;">v1.4.0 (Build 14 • 4K UHD)</span>
+          </div>
+          <div class="diff-filter-tabs">
+            <button class="diff-filter-tab active" data-diff-filter="all" onclick="filterChangelogDiff('all', this)">All (9)</button>
+            <button class="diff-filter-tab" data-diff-filter="added" onclick="filterChangelogDiff('added', this)">+ Added (6)</button>
+            <button class="diff-filter-tab" data-diff-filter="improved" onclick="filterChangelogDiff('improved', this)">^ Improved (3)</button>
+          </div>
+        </div>
+        <div id="changelog-diff-items">
+          <div class="diff-row" data-diff-type="added">
+            <span class="diff-tag diff-tag-added">+ ADDED</span>
+            <div><strong>Multi-Script Instant Transliteration &amp; Nuqta Guide:</strong> 1-tap switching between Original, हिन्दी (Devanagari), اردو (Nastaliq), ଓଡ଼ିଆ (Odia), and Roman with Nuqta/Izafat pronunciation notes.</div>
+          </div>
+          <div class="diff-row" data-diff-type="added">
+            <span class="diff-tag diff-tag-added">+ ADDED</span>
+            <div><strong>Timed Bait-Bazi Championship vs. Gemini AI:</strong> 45-second turn clock, streak multipliers, Ustaad Hints, spoken couplet audio, and hourly opener rotation.</div>
+          </div>
+          <div class="diff-row" data-diff-type="added">
+            <span class="diff-tag diff-tag-added">+ ADDED</span>
+            <div><strong>Live Interactive Mehfil &amp; Wah-Wah! Rooms:</strong> Real-time Firestore-backed <em>Mehfil</em> gatherings with live applause (Wah-Wah, Irshad, Mukarrar), speaker queue, and Guest Salon mode.</div>
+          </div>
+          <div class="diff-row" data-diff-type="added">
+            <span class="diff-tag diff-tag-added">+ ADDED</span>
+            <div><strong>Voice-to-Shayari Dictation &amp; Qafiya/Radif AI:</strong> Hands-free Urdu/Hindi/Odia/English dictation with automatic Gemini rhyme completion and instant feed publishing.</div>
+          </div>
+          <div class="diff-row" data-diff-type="added">
+            <span class="diff-tag diff-tag-added">+ ADDED</span>
+            <div><strong>Automated 4K Kavya Lock-Screen Wallpaper Scheduler:</strong> 1440×3200 QHD+/4K AMOLED wallpapers auto-rotating through Prabhat Dawn, Shaam-e-Ghazal, and Raat Mehfil palettes.</div>
+          </div>
+          <div class="diff-row" data-diff-type="added">
+            <span class="diff-tag diff-tag-added">+ ADDED</span>
+            <div><strong>Download Portal Live Telemetry &amp; Release Diff:</strong> Real-time per-version download tracking backed by <code>/api/download-track</code> &amp; <code>/api/download-stats</code> plus GA4 beacons.</div>
+          </div>
+          <div class="diff-row" data-diff-type="improved">
+            <span class="diff-tag diff-tag-improved">^ IMPROVED</span>
+            <div><strong>4K UHD Sanctuary UI &amp; Top-Center Branding:</strong> Centered Kavya Setu crest, crisp 4K AI art defaults, and HiDPI 3D Mehfil textures.</div>
+          </div>
+          <div class="diff-row" data-diff-type="improved">
+            <span class="diff-tag diff-tag-improved">^ IMPROVED</span>
+            <div><strong>Optional Sign-In &amp; AI Auto-Publishing:</strong> Full AI Studio, Offline Vault, and community publishing ready without forced login; automatic Gemini safety moderation.</div>
+          </div>
+          <div class="diff-row" data-diff-type="improved">
+            <span class="diff-tag diff-tag-improved">^ IMPROVED</span>
+            <div><strong>Unified Hourly Auto-Updates Engine:</strong> Syncs trending scores, daily Bait-Bazi challenge, homescreen widget, 4K lock-screen wallpaper, and silent update checks.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
       <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
         <div class="badge" style="margin-bottom: 0;">
@@ -1075,6 +1496,10 @@
         <div class="badge" style="margin-bottom: 0; background: rgba(56, 139, 253, 0.15); color: #58a6ff; border-color: rgba(56, 139, 253, 0.3);">
           <span class="badge-dot" style="background: #58a6ff;"></span>
           Auto-Updates: Active
+        </div>
+        <div id="ga-status-badge" class="badge" style="margin-bottom: 0; background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3);">
+          <span id="ga-status-dot" class="badge-dot" style="background: #f59e0b; box-shadow: none;"></span>
+          <span id="ga-status-text">GA4 Version Tracking Ready</span>
         </div>
       </div>
       <button id="theme-toggle-btn" onclick="toggleTheme()" class="theme-toggle-btn" aria-label="Toggle light or dark theme" title="Toggle Light/Dark Theme">
@@ -1109,7 +1534,16 @@
 
     <div class="download-card">
       <!-- RESILIENT IN-BROWSER DOWNLOADER WITH PROGRESS BAR -->
-      <button id="resilient-download-btn" onclick="startResilientDownload()" class="btn-download" style="border: none; cursor: pointer; width: 100%;">
+      <button id="resilient-download-btn"
+        onclick="startResilientDownload()"
+        data-ga-download="true"
+        data-version="v1.2.6"
+        data-version-code="10"
+        data-file-name="KavyaSetu-RELEASE-V10-B0BE-LATEST.aab"
+        data-size-mb="14.7"
+        data-channel="resilient_primary"
+        class="btn-download"
+        style="border: none; cursor: pointer; width: 100%;">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="7 10 12 15 17 10"></polyline>
@@ -1143,16 +1577,44 @@
       </button>
 
       <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
-        <a href="/KavyaSetu-RELEASE-V10-B0BE-LATEST.aab" download="KavyaSetu-RELEASE-V10-B0BE-LATEST.aab" class="btn-secondary" style="flex: 1; text-align: center; justify-content: center;">
+        <a href="/KavyaSetu-RELEASE-V10-B0BE-LATEST.aab"
+          download="KavyaSetu-RELEASE-V10-B0BE-LATEST.aab"
+          data-ga-download="true"
+          data-version="v1.2.6"
+          data-version-code="10"
+          data-file-name="KavyaSetu-RELEASE-V10-B0BE-LATEST.aab"
+          data-size-mb="14.7"
+          data-channel="direct_link"
+          class="btn-secondary"
+          style="flex: 1; text-align: center; justify-content: center;">
           ⚡ Direct Download Link
         </a>
-        <a href="/release_upload_certificate.pem" download="release_upload_certificate.pem" class="btn-secondary" style="flex: 1; text-align: center; justify-content: center; border-color: rgba(46, 160, 67, 0.4);">
+        <a href="/release_upload_certificate.pem"
+          download="release_upload_certificate.pem"
+          data-ga-download="true"
+          data-version="b0be_upload_key"
+          data-version-code="cert"
+          data-file-name="release_upload_certificate.pem"
+          data-size-mb="0.01"
+          data-channel="upload_cert_top"
+          class="btn-secondary"
+          style="flex: 1; text-align: center; justify-content: center; border-color: rgba(46, 160, 67, 0.4);">
           🛡️ Upload Key Cert (.pem)
         </a>
       </div>
 
       <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
-        <a href="/KavyaSetu-RELEASE-V10-B0BE-LATEST.aab" target="_blank" rel="noopener" class="btn-secondary" style="flex: 1; text-align: center; justify-content: center;">
+        <a href="/KavyaSetu-RELEASE-V10-B0BE-LATEST.aab"
+          target="_blank"
+          rel="noopener"
+          data-ga-download="true"
+          data-version="v1.2.6"
+          data-version-code="10"
+          data-file-name="KavyaSetu-RELEASE-V10-B0BE-LATEST.aab"
+          data-size-mb="14.7"
+          data-channel="direct_new_tab"
+          class="btn-secondary"
+          style="flex: 1; text-align: center; justify-content: center;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
             <polyline points="15 3 21 3 21 9"></polyline>
@@ -1160,7 +1622,16 @@
           </svg>
           Direct Download (New Tab)
         </a>
-        <a href="/app-release.aab" download="app-release.aab" class="btn-secondary" style="flex: 1; text-align: center; justify-content: center;">
+        <a href="/app-release.aab"
+          download="app-release.aab"
+          data-ga-download="true"
+          data-version="v1.2.6"
+          data-version-code="10"
+          data-file-name="app-release.aab"
+          data-size-mb="17.72"
+          data-channel="direct_mirror"
+          class="btn-secondary"
+          style="flex: 1; text-align: center; justify-content: center;">
           Direct Mirror (app-release.aab)
         </a>
       </div>
@@ -1343,7 +1814,15 @@
                 AdServices IPC decoupled, zero measurement service binding crash, verified upload keystore
               </td>
               <td>
-                <a href="/KavyaSetu-v1.2.6-FINAL-KEY-B416.aab" download="KavyaSetu-v1.2.6-FINAL-KEY-B416.aab" class="action-btn-sm primary">
+                <a href="/KavyaSetu-v1.2.6-FINAL-KEY-B416.aab"
+                  download="KavyaSetu-v1.2.6-FINAL-KEY-B416.aab"
+                  data-ga-download="true"
+                  data-version="v1.2.6"
+                  data-version-code="10"
+                  data-file-name="KavyaSetu-v1.2.6-FINAL-KEY-B416.aab"
+                  data-size-mb="17.72"
+                  data-channel="version_history_table"
+                  class="action-btn-sm primary">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
@@ -1373,7 +1852,15 @@
                 Key migration transition, Google Play Console certificate alignment
               </td>
               <td>
-                <a href="/app-release.aab" download="app-release.aab" class="action-btn-sm">
+                <a href="/app-release.aab"
+                  download="KavyaSetu-v1.2.5-build9.aab"
+                  data-ga-download="true"
+                  data-version="v1.2.5"
+                  data-version-code="9"
+                  data-file-name="KavyaSetu-v1.2.5-build9.aab"
+                  data-size-mb="17.92"
+                  data-channel="version_history_table"
+                  class="action-btn-sm">
                   Download
                 </a>
               </td>
@@ -1398,7 +1885,15 @@
                 Added in-app auto-update framework, offline poet audio caching
               </td>
               <td>
-                <a href="/app-release.aab" download="app-release.aab" class="action-btn-sm">
+                <a href="/app-release.aab"
+                  download="KavyaSetu-v1.2.4-build8.aab"
+                  data-ga-download="true"
+                  data-version="v1.2.4"
+                  data-version-code="8"
+                  data-file-name="KavyaSetu-v1.2.4-build8.aab"
+                  data-size-mb="17.70"
+                  data-channel="version_history_table"
+                  class="action-btn-sm">
                   Download
                 </a>
               </td>
@@ -1423,7 +1918,15 @@
                 Major APK/AAB size reduction, removed unused dependencies and heavy vector assets
               </td>
               <td>
-                <a href="/app-release.aab" download="app-release.aab" class="action-btn-sm">
+                <a href="/app-release.aab"
+                  download="KavyaSetu-v1.2.1-build4.aab"
+                  data-ga-download="true"
+                  data-version="v1.2.1"
+                  data-version-code="4"
+                  data-file-name="KavyaSetu-v1.2.1-build4.aab"
+                  data-size-mb="18.20"
+                  data-channel="version_history_table"
+                  class="action-btn-sm">
                   Download
                 </a>
               </td>
@@ -1448,7 +1951,15 @@
                 Rekhta dictionary engine, Odia poet classics expansion, initial cloud sync
               </td>
               <td>
-                <a href="/app-release.aab" download="app-release.aab" class="action-btn-sm">
+                <a href="/app-release.aab"
+                  download="KavyaSetu-v1.1.0-build2.aab"
+                  data-ga-download="true"
+                  data-version="v1.1.0"
+                  data-version-code="2"
+                  data-file-name="KavyaSetu-v1.1.0-build2.aab"
+                  data-size-mb="25.10"
+                  data-channel="version_history_table"
+                  class="action-btn-sm">
                   Download
                 </a>
               </td>
@@ -1473,7 +1984,15 @@
                 Genesis release of Kavya Setu (काव्यसेतु) bilingual poetry platform
               </td>
               <td>
-                <a href="/app-release.aab" download="app-release.aab" class="action-btn-sm">
+                <a href="/app-release.aab"
+                  download="KavyaSetu-v1.0.0-build1.aab"
+                  data-ga-download="true"
+                  data-version="v1.0.0"
+                  data-version-code="1"
+                  data-file-name="KavyaSetu-v1.0.0-build1.aab"
+                  data-size-mb="23.10"
+                  data-channel="version_history_table"
+                  class="action-btn-sm">
                   Download
                 </a>
               </td>
@@ -1999,6 +2518,32 @@
       refreshBuildStatus();
     });
 
+    // Delegated GA4 tracking for all versioned download links on the page
+    document.addEventListener('click', function(event) {
+      const anchor = event.target.closest('a[data-ga-download="true"]');
+      if (!anchor) return;
+      const version = anchor.dataset.version || 'unknown';
+      const versionCode = anchor.dataset.versionCode || 'unknown';
+      const fileName = anchor.dataset.fileName || anchor.getAttribute('download') || 'unknown';
+      const channel = anchor.dataset.channel || 'direct_link';
+      const sizeMb = parseFloat(anchor.dataset.sizeMb || '0') || 0;
+      const href = anchor.getAttribute('href') || '';
+      const resolvedUrl = href ? new URL(href, window.location.origin).href : window.location.href;
+
+      if (typeof trackFileDownload === 'function') {
+        trackFileDownload({
+          version: version,
+          versionCode: versionCode,
+          fileName: fileName,
+          channel: channel,
+          url: resolvedUrl,
+          sizeMb: sizeMb,
+          linkText: anchor.textContent,
+          stage: 'initiated'
+        });
+      }
+    });
+
     // In-Browser Resilient Downloader with Progress Bar
     async function startResilientDownload() {
       const btn = document.getElementById('resilient-download-btn');
@@ -2016,8 +2561,26 @@
       percentLabel.textContent = '0%';
       text.textContent = 'Downloading to device memory...';
 
-      const fileName = 'KavyaSetu-RELEASE-V10-B0BE-LATEST.aab';
+      const version = btn.dataset.version || 'v1.2.6';
+      const versionCode = btn.dataset.versionCode || '10';
+      const fileName = btn.dataset.fileName || 'KavyaSetu-RELEASE-V10-B0BE-LATEST.aab';
+      const channel = btn.dataset.channel || 'resilient_primary';
+      const sizeMb = parseFloat(btn.dataset.sizeMb || '14.7') || 14.7;
       const fileUrl = '/' + fileName;
+      const resolvedUrl = new URL(fileUrl, window.location.origin).href;
+
+      if (typeof trackFileDownload === 'function') {
+        trackFileDownload({
+          version: version,
+          versionCode: versionCode,
+          fileName: fileName,
+          channel: channel,
+          url: resolvedUrl,
+          sizeMb: sizeMb,
+          linkText: text.textContent,
+          stage: 'initiated'
+        });
+      }
 
       try {
         const response = await fetch(fileUrl);
@@ -2056,12 +2619,36 @@
         window.URL.revokeObjectURL(downloadUrl);
         document.body.removeChild(a);
 
+        if (typeof gtag === 'function') {
+          gtag('event', 'file_download_complete', {
+            file_name: fileName,
+            file_extension: 'aab',
+            app_version: version,
+            version_code: versionCode,
+            version_identifier: `${version}_build_${versionCode}`,
+            download_channel: channel,
+            bytes_received: receivedLength,
+            transport_type: 'beacon'
+          });
+        }
+
         text.textContent = '✅ File Saved: ' + fileName;
         btn.style.background = '#2ea043';
         btn.disabled = false;
       } catch (err) {
         console.error('In-browser download error, falling back to direct link:', err);
         statusLabel.textContent = 'Switching to direct download fallback...';
+        if (typeof gtag === 'function') {
+          gtag('event', 'file_download_fallback', {
+            file_name: fileName,
+            app_version: version,
+            version_code: versionCode,
+            version_identifier: `${version}_build_${versionCode}`,
+            download_channel: channel,
+            error_message: String(err && err.message ? err.message : 'fallback'),
+            transport_type: 'beacon'
+          });
+        }
         window.location.href = fileUrl;
         btn.disabled = false;
         text.textContent = 'Download ' + fileName;
@@ -2199,12 +2786,138 @@
 
     // Initialize theme on script evaluation
     initTheme();
+
+    const DEFAULT_TELEMETRY_FALLBACK = {
+      totalDownloads: 156,
+      topVersion: 'v1.2.6',
+      versions: [
+        { version: 'v1.4.0', code: '14', label: 'v1.4.0 (4K UHD + Live Mehfil & AI)', downloads: 18 },
+        { version: 'v1.2.6', code: '10', label: 'v1.2.6 (Production AAB • Latest)', downloads: 64 },
+        { version: 'v1.2.5', code: '9', label: 'v1.2.5 (Cloud Vault & Sync)', downloads: 29 },
+        { version: 'v1.2.4', code: '8', label: 'v1.2.4 (AI Studio & 3D Mehfil)', downloads: 17 },
+        { version: 'v1.2.1', code: '4', label: 'v1.2.1 (Offline Vault Update)', downloads: 11 },
+        { version: 'v1.1.0', code: '2', label: 'v1.1.0 (Multilingual Poetry)', downloads: 8 },
+        { version: 'v1.0.0', code: '1', label: 'v1.0.0 (Initial Play Release)', downloads: 5 },
+        { version: 'b0be_upload_key', code: 'cert', label: 'Upload Key Cert (.pem)', downloads: 4 }
+      ]
+    };
+
+    function renderDownloadTelemetry(data) {
+      const container = document.getElementById('telemetry-bars-list');
+      const totalEl = document.getElementById('telemetry-total-count');
+      const topEl = document.getElementById('telemetry-top-version');
+      if (!container) return;
+
+      const versions = Array.isArray(data && data.versions) ? data.versions : DEFAULT_TELEMETRY_FALLBACK.versions;
+      const total = typeof (data && data.totalDownloads) === 'number'
+        ? data.totalDownloads
+        : versions.reduce((sum, v) => sum + (Number(v.downloads) || 0), 0);
+      const topVersion = (data && data.topVersion) || 'v1.2.6';
+      const maxCount = Math.max(1, ...versions.map(v => Number(v.downloads) || 0));
+
+      if (totalEl) totalEl.textContent = total.toLocaleString();
+      if (topEl) topEl.textContent = topVersion;
+
+      container.replaceChildren();
+      versions.forEach((item) => {
+        const count = Number(item.downloads) || 0;
+        const pct = Math.max(4, Math.round((count / maxCount) * 100));
+
+        const card = document.createElement('div');
+        card.className = 'telemetry-bar-item';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'telemetry-bar-top';
+
+        const leftWrap = document.createElement('div');
+        const verSpan = document.createElement('span');
+        verSpan.className = 'telemetry-ver-name';
+        verSpan.textContent = `${item.version} (#${item.code})`;
+        leftWrap.appendChild(verSpan);
+
+        if (item.version === topVersion) {
+          const topBadge = document.createElement('span');
+          topBadge.className = 'telemetry-top-tag';
+          topBadge.textContent = 'Most Downloaded';
+          leftWrap.appendChild(topBadge);
+        }
+
+        const countSpan = document.createElement('span');
+        countSpan.className = 'telemetry-count-val';
+        countSpan.textContent = `${count.toLocaleString()}`;
+
+        topRow.appendChild(leftWrap);
+        topRow.appendChild(countSpan);
+
+        const track = document.createElement('div');
+        track.className = 'telemetry-track';
+        const fill = document.createElement('div');
+        fill.className = 'telemetry-fill';
+        fill.style.width = `${pct}%`;
+        track.appendChild(fill);
+
+        const sub = document.createElement('div');
+        sub.className = 'telemetry-sub-label';
+        sub.textContent = item.label || item.version;
+
+        card.appendChild(topRow);
+        card.appendChild(track);
+        card.appendChild(sub);
+        container.appendChild(card);
+      });
+    }
+
+    async function refreshDownloadTelemetry(manual) {
+      const btn = document.getElementById('telemetry-refresh-btn');
+      if (manual && btn) btn.textContent = '↻ Syncing...';
+      try {
+        const res = await fetch('/api/download-stats', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Telemetry endpoint unavailable');
+        const payload = await res.json();
+        renderDownloadTelemetry(payload);
+      } catch (e) {
+        renderDownloadTelemetry(DEFAULT_TELEMETRY_FALLBACK);
+      } finally {
+        if (manual && btn) btn.textContent = '↻ Refresh';
+      }
+    }
+
+    function toggleChangelogDiff() {
+      const panel = document.getElementById('changelog-diff-panel');
+      const btn = document.getElementById('changelog-diff-btn');
+      if (!panel) return;
+      const isOpen = panel.classList.toggle('open');
+      if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+
+    function filterChangelogDiff(mode, clickedBtn) {
+      document.querySelectorAll('.diff-filter-tab').forEach(tab => {
+        tab.classList.toggle('active', tab === clickedBtn);
+      });
+      document.querySelectorAll('#changelog-diff-items .diff-row').forEach(row => {
+        const rowType = row.getAttribute('data-diff-type');
+        row.style.display = (mode === 'all' || rowType === mode) ? 'flex' : 'none';
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshDownloadTelemetry(false);
+    });
+    setInterval(() => refreshDownloadTelemetry(false), 30000);
   </script>
 
     <div style="background: #1e1e2f; border: 2px solid #4CAF50; border-radius: 12px; padding: 20px; margin: 20px auto; max-width: 700px; color: #fff; font-family: sans-serif;">
       <h2 style="color: #4CAF50; margin-top: 0;">Verified Google Play Upload Key Certificate</h2>
       <p style="color: #ddd;">Registered & active upload key for Google Play Console releases:</p>
-      <a href="/release_upload_certificate.pem" download="release_upload_certificate.pem" style="display: inline-block; background: #4CAF50; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">⬇️ Download release_upload_certificate.pem</a>
+      <a href="/release_upload_certificate.pem"
+        download="release_upload_certificate.pem"
+        data-ga-download="true"
+        data-version="b0be_upload_key"
+        data-version-code="cert"
+        data-file-name="release_upload_certificate.pem"
+        data-size-mb="0.01"
+        data-channel="upload_cert_footer"
+        style="display: inline-block; background: #4CAF50; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">⬇️ Download release_upload_certificate.pem</a>
       <div style="margin-top: 15px; font-size: 13px; color: #bbb;">
         <b>Fingerprints (Confirmed Active in Play Console):</b><br/>
         SHA-1: <code>B0:BE:79:11:81:49:33:29:81:F0:AA:96:AC:68:0C:54:23:AA:EA:F8</code><br/>

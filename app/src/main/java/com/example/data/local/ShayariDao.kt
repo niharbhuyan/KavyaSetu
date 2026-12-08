@@ -143,4 +143,60 @@ interface ShayariDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUserProfile(user: UserProfileEntity)
+
+    // --- Poetic Rubric Evaluations SQL Queries (Sort, Score & Decide) ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPoeticEvaluation(evaluation: PoeticEvaluationEntity)
+
+    @Query("SELECT * FROM poetic_evaluations ORDER BY timestamp DESC LIMIT 30")
+    fun getRecentEvaluations(): Flow<List<PoeticEvaluationEntity>>
+
+    @Query("SELECT AVG(overallScore) FROM poetic_evaluations")
+    fun getAverageEvaluationScore(): Flow<Float?>
+
+    @Query("DELETE FROM poetic_evaluations WHERE id = :id")
+    suspend fun deleteEvaluation(id: String)
+
+    // --- Smart Semantic Search Logs SQL Queries ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSemanticSearchLog(log: SemanticSearchLogEntity)
+
+    @Query("SELECT * FROM semantic_search_logs ORDER BY timestamp DESC LIMIT 20")
+    fun getRecentSemanticSearches(): Flow<List<SemanticSearchLogEntity>>
+
+    // --- Multi-Language Schema (en / hi / or) & Categorized Fetching Queries ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTranslation(translation: ContentTranslationEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTranslations(translations: List<ContentTranslationEntity>)
+
+    @Query("SELECT * FROM content_translations WHERE shayariId = :shayariId ORDER BY languageCode ASC")
+    fun getTranslationsForShayari(shayariId: String): Flow<List<ContentTranslationEntity>>
+
+    @Query("SELECT * FROM content_translations ORDER BY updatedAt DESC")
+    fun getAllTranslations(): Flow<List<ContentTranslationEntity>>
+
+    @Query("SELECT * FROM content_translations WHERE shayariId = :shayariId AND languageCode = :languageCode LIMIT 1")
+    suspend fun getTranslationOnce(shayariId: String, languageCode: String): ContentTranslationEntity?
+
+    @Query("SELECT * FROM content_translations WHERE languageCode = :languageCode AND (:category = 'all' OR LOWER(category) = LOWER(:category)) ORDER BY updatedAt DESC")
+    fun getTranslationsByLanguageAndCategory(languageCode: String, category: String = "all"): Flow<List<ContentTranslationEntity>>
+
+    @Query("""
+        SELECT * FROM shayari_posts
+        WHERE moderationStatus = 'APPROVED'
+        AND (:lang = 'all' OR LOWER(language) = LOWER(:lang))
+        AND (:category = 'all' OR LOWER(category) = LOWER(:category) OR LOWER(tags) LIKE '%' || LOWER(:category) || '%')
+        ORDER BY isDailyPick DESC, isTrending DESC, timestamp DESC
+    """)
+    fun getShayarisByLanguageAndCategory(lang: String, category: String): Flow<List<ShayariEntity>>
+
+    @Query("""
+        SELECT LOWER(language) AS language, COUNT(*) AS count
+        FROM shayari_posts
+        WHERE moderationStatus = 'APPROVED'
+        GROUP BY LOWER(language)
+    """)
+    fun getLanguageCatalogCounts(): Flow<List<LanguageBucketCount>>
 }

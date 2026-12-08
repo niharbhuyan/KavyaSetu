@@ -1,14 +1,45 @@
 <resources>
     <string name="app_name">Kavya Setu</string>
-    <string name="built_by">Built by Nihar Sales</string>
-    <string name="widget_name">Daily Pick</string>
-    <string name="widget_description">Displays a featured poem from the collection, updating once every 24 hours.</string>
-    <string name="widget_header_title">✨ Daily Pick</string>
-    <string name="admob_app_id">ca-app-pub-4880243637225183~0000000000</string>
-    <string name="admob_banner_id">ca-app-pub-4880243637225183/8892147365</string>
-    <string name="beta_testing_title">Google Play Internal Testing</string>
-    <string name="beta_testing_subtitle">Get early access to future builds</string>
-    <!-- Fallback Firebase configuration placeholders to silence missing google_app_id in emulator -->
-    <string name="google_app_id" translatable="false">1:613265325843:android:e67ff989417d5a92693a6932</string>
-    <string name="gcm_defaultSenderId" translatable="false">613265325843</string>
+    <string name="app_subtitle_4k">4K ULTRA HD • AI AUTO-SYNC • MULTILINGUAL</string>
+    <string name="widget_name">Kavya Setu Daily Shayari</string>
+    <string name="widget_header_title">Kavya Setu • Daily Pick</string>
+    <string name="widget_description">Displays the featured Shayari of the Day on your home screen with 1-tap refresh.</string>
+    <string name="widget_title">Kavya Setu • Daily Pick</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_open_app">Read in App</string>
+    <string name="daily_notification_channel_name">Daily Poetry &amp; Shayari</string>
+    <string name="daily_notification_channel_desc">Hourly cloud sync and daily featured Shayari notifications</string>
+    <string name="music_notification_channel_name">Ambient Poetry Audio</string>
+    <string name="music_notification_channel_desc">Background ambient tanpura and flute audio for poetry reading</string>
+    <!-- Navigation Tabs -->
+    <string name="nav_feed">Feed</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_ai_studio">AI Studio</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_profile">Profile</string>
+    <!-- Multi-Language UI & Search -->
+    <string name="ui_language_label">App Language</string>
+    <string name="ui_language_sub">Instant UI localization (EN • हिन्दी • ଓଡ଼ିଆ)</string>
+    <string name="search_placeholder_multilang">Search poetry, poets, emotions, or scripts…</string>
+    <string name="lang_filter_all">All Languages</string>
+    <string name="lang_filter_en">English</string>
+    <string name="lang_filter_hi">हिन्दी (Hindi)</string>
+    <string name="lang_filter_or">ଓଡ଼ିଆ (Odia)</string>
+    <string name="lang_filter_ur">اردو (Urdu)</string>
+    <!-- Canonical Categories -->
+    <string name="category_all">All Themes</string>
+    <string name="category_love">Love &amp; Romance</string>
+    <string name="category_nature">Nature</string>
+    <string name="category_sorrow">Melancholy</string>
+    <string name="category_inspiration">Inspiration</string>
+    <string name="category_mystic">Mystic &amp; Sufi</string>
+    <string name="category_friendship">Friendship</string>
+    <string name="category_life">Life</string>
+    <string name="category_philosophy">Philosophy</string>
+    <!-- Multi-Language Schema Actions -->
+    <string name="schema_translations_header">Multi-Language Schema Cache (EN • HI • OR)</string>
+    <string name="on_demand_translate_btn">AI Translate &amp; Cache</string>
+    <string name="translated_cached_badge">Room Cached</string>
+    <string name="translated_ai_badge">Gemini AI Cached</string>
+    <string name="auto_sync_language_buckets">Auto-Sync Language Buckets</string>
 </resources>

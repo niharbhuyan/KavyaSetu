@@ -489,4 +489,38 @@ class ExampleRobolectricTest {
     com.example.notification.StreakReminderScheduler.cancelDailyReminder(context)
     assertEquals(false, com.example.data.local.PoeticStreakManager.isReminderEnabled(context))
   }
+
+  @Test
+  fun `verify multi-language UI localization and ContentTranslationEntity schema`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    com.example.util.AppLocaleManager.initialize(context)
+
+    com.example.util.AppLocaleManager.setUiLocale(context, com.example.util.UiLocale.ENGLISH)
+    assertEquals("Kavya Setu", com.example.util.AppLocaleManager.getString(context, R.string.app_name))
+
+    com.example.util.AppLocaleManager.setUiLocale(context, com.example.util.UiLocale.HINDI)
+    assertEquals("काव्य सेतु", com.example.util.AppLocaleManager.getString(context, R.string.app_name))
+
+    com.example.util.AppLocaleManager.setUiLocale(context, com.example.util.UiLocale.ODIA)
+    assertEquals("କାବ୍ୟ ସେତୁ", com.example.util.AppLocaleManager.getString(context, R.string.app_name))
+
+    // Restore default English locale
+    com.example.util.AppLocaleManager.setUiLocale(context, com.example.util.UiLocale.ENGLISH)
+
+    val translationEntity = com.example.data.local.ContentTranslationEntity(
+      shayariId = "poem_1",
+      languageCode = "or",
+      primaryLanguage = "hindi",
+      category = "love",
+      title = "Mirza Ghalib • ପ୍ରେମ",
+      body = "ହଜାର ଇଚ୍ଛା ଏପରି ଯେ ପ୍ରତ୍ୟେକ ଇଚ୍ଛାରେ ପ୍ରାଣ ବାହାରିଯାଏ",
+      script = "Orya",
+      isMachineTranslated = true
+    )
+    assertEquals("poem_1", translationEntity.shayariId)
+    assertEquals("or", translationEntity.languageCode)
+    assertTrue(translationEntity.body.isNotBlank())
+  }
 }
+
+

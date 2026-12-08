@@ -5,14 +5,10 @@ import com.example.data.model.UstaadId
 import com.example.data.model.UstaadPersona
 import com.example.data.model.WordIslah
 import com.example.data.remote.GeminiClient
-import com.example.data.remote.GeminiContent
-import com.example.data.remote.GeminiGenerationConfig
-import com.example.data.remote.GeminiPart
-import com.example.data.remote.GeminiRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import org.json.JSONObject
 
 object UstaadMentorRepository {
 
@@ -100,90 +96,70 @@ object UstaadMentorRepository {
         coupletText: String,
         language: String
     ): Result<UstaadCritiqueResult> = withContext(Dispatchers.IO) {
-        val apiKey = GeminiClient.getApiKey()
-        if (apiKey.isNotBlank()) {
-            try {
-                val prompt = """
-                    You are impersonating the legendary classical poet: ${persona.name} (${persona.title}).
-                    Your voice and tone: ${persona.signatureStyle}
-                    
-                    The aspiring student has submitted this poetic couplet for your master's review (Islah):
-                    Couplet:
-                    "$coupletText"
-                    Language Context: $language
-                    
-                    Perform an authentic, in-character master's critique (Islah).
-                    Respond STRICTLY in valid JSON matching this schema:
+        try {
+            val prompt = """
+                You are impersonating the legendary classical poet: ${persona.name} (${persona.title}).
+                Your voice and tone: ${persona.signatureStyle}
+
+                The aspiring student has submitted this poetic couplet for your master's review (Islah):
+                Couplet:
+                "$coupletText"
+                Language Context: $language
+
+                Perform an authentic, in-character master's critique (Islah).
+                Respond STRICTLY in valid JSON matching this schema:
+                {
+                  "greeting": "An in-character greeting from ${persona.name} (e.g. ${persona.greetingSalutation})",
+                  "critique": "A detailed 2-3 paragraph poetic appraisal written strictly in character, praising strengths and dissecting meter, emotional resonance, and word choice.",
+                  "revisedCouplet": "Your masterly revised version of the user's couplet, maintaining their original thought but vastly improving the rhythm, rhyme, and lyrical power.",
+                  "wordReplacements": [
                     {
-                      "greeting": "An in-character greeting from ${persona.name} (e.g. ${persona.greetingSalutation})",
-                      "critique": "A detailed 2-3 paragraph poetic appraisal written strictly in character, praising strengths and dissecting meter, emotional resonance, and word choice.",
-                      "revisedCouplet": "Your masterly revised version of the user's couplet, maintaining their original thought but vastly improving the rhythm, rhyme, and lyrical power.",
-                      "wordReplacements": [
-                        {
-                          "originalWord": "word from user verse",
-                          "suggestedWord": "your elevated replacement",
-                          "poeticReason": "brief aesthetic reason for the swap"
-                        }
-                      ],
-                      "meterComment": "Commentary on the rhythm, wazn, or chhanda.",
-                      "encouragement": "A warm concluding blessing/encouragement from ${persona.name}."
+                      "originalWord": "word from user verse",
+                      "suggestedWord": "your elevated replacement",
+                      "poeticReason": "brief aesthetic reason for the swap"
                     }
-                """.trimIndent()
-
-                val request = GeminiRequest(
-                    contents = listOf(GeminiContent(parts = listOf(GeminiPart(text = prompt)))),
-                    generationConfig = GeminiGenerationConfig(temperature = 0.7f)
-                )
-
-                val response = GeminiClient.api.generateContent("gemini-3.5-flash", apiKey, request)
-                val rawText = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text?.trim()
-
-                if (!rawText.isNullOrBlank()) {
-                    val cleanJson = rawText
-                        .removePrefix("```json")
-                        .removePrefix("```")
-                        .removeSuffix("```")
-                        .trim()
-
-                    val json = JSONObject(cleanJson)
-                    val greeting = json.optString("greeting", persona.greetingSalutation)
-                    val critique = json.optString("critique", "A commendable effort with poignant emotion.")
-                    val revised = json.optString("revisedCouplet", coupletText)
-                    val meter = json.optString("meterComment", "Cadence aligns well with classical meter.")
-                    val encouragement = json.optString("encouragement", "Keep writing with an open heart.")
-
-                    val replacements = mutableListOf<WordIslah>()
-                    val wordsArray = json.optJSONArray("wordReplacements") ?: JSONArray()
-                    for (i in 0 until wordsArray.length()) {
-                        val obj = wordsArray.optJSONObject(i) ?: continue
-                        replacements.add(
-                            WordIslah(
-                                originalWord = obj.optString("originalWord"),
-                                suggestedWord = obj.optString("suggestedWord"),
-                                poeticReason = obj.optString("poeticReason")
-                            )
-                        )
-                    }
-
-                    return@withContext Result.success(
-                        UstaadCritiqueResult(
-                            persona = persona,
-                            greeting = greeting,
-                            critique = critique,
-                            revisedCouplet = revised,
-                            wordReplacements = replacements,
-                            meterComment = meter,
-                            encouragement = encouragement
-                        )
-                    )
+                  ],
+                  "meterComment": "Commentary on the rhythm, wazn, or chhanda.",
+                  "encouragement": "A warm concluding blessing/encouragement from ${persona.name}."
                 }
-            } catch (e: Exception) {
-                // Fall back to persona-tailored offline critique
-            }
-        }
+            """.trimIndent()
 
-        // Offline / Fallback Critique engine tailored to each persona
-        Result.success(generateOfflineCritique(persona, coupletText))
+            val json = GeminiClient.generateJsonWithFailover(prompt = prompt, temperature = 0.7f)
+            val greeting = json.optString("greeting", persona.greetingSalutation)
+            val critique = json.optString("critique", "A commendable effort with poignant emotion.")
+            val revised = json.optString("revisedCouplet", coupletText)
+            val meter = json.optString("meterComment", "Cadence aligns well with classical meter.")
+            val encouragement = json.optString("encouragement", "Keep writing with an open heart.")
+
+            val replacements = mutableListOf<WordIslah>()
+            val wordsArray = json.optJSONArray("wordReplacements") ?: JSONArray()
+            for (i in 0 until wordsArray.length()) {
+                val obj = wordsArray.optJSONObject(i) ?: continue
+                replacements.add(
+                    WordIslah(
+                        originalWord = obj.optString("originalWord"),
+                        suggestedWord = obj.optString("suggestedWord"),
+                        poeticReason = obj.optString("poeticReason")
+                    )
+                )
+            }
+
+            Result.success(
+                UstaadCritiqueResult(
+                    persona = persona,
+                    greeting = greeting,
+                    critique = critique,
+                    revisedCouplet = revised,
+                    wordReplacements = replacements,
+                    meterComment = meter,
+                    encouragement = encouragement
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(Exception("Ustaad critique unavailable right now: ${e.localizedMessage ?: "Network error"}"))
+        }
     }
 
     fun generateOfflineCritique(persona: UstaadPersona, coupletText: String): UstaadCritiqueResult {

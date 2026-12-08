@@ -961,6 +961,14 @@ fun OfflineScreen(
                         }
                     }
 
+                    val cachedMap by viewModel.cachedTranslationsMap.collectAsStateWithLifecycle()
+                    val activeOverrides by viewModel.activeCardLanguageOverride.collectAsStateWithLifecycle()
+                    val translatingKeys by viewModel.translatingCardKeys.collectAsStateWithLifecycle()
+                    val cardTranslations = cachedMap[shayari.id].orEmpty()
+                    val cardLangOverride = activeOverrides[shayari.id]
+                    val busyLang = listOf("en", "hi", "or").firstOrNull { code ->
+                        translatingKeys.contains("${shayari.id}_$code")
+                    }
                     ShayariCard(
                         shayari = shayari,
                         onLikeClick = { viewModel.toggleLike(shayari) },
@@ -979,6 +987,12 @@ fun OfflineScreen(
                         poetryLineHeightMult = poetryLineHeightMult,
                         poetryFontFamilyType = poetryFontFamilyType,
                         onEditCategoryClick = { categorizeShayari = it },
+                        cachedTranslations = cardTranslations,
+                        activeLangOverride = cardLangOverride,
+                        isTranslatingLangCode = busyLang,
+                        onRequestTranslation = { targetCode ->
+                            viewModel.requestOnDemandTranslation(shayari, targetCode, context)
+                        },
                         onAnalyzeWithGemini = {
                             viewModel.analyzeWithHighThinking(it.lines, it.language)
                             onNavigateToAiStudio()

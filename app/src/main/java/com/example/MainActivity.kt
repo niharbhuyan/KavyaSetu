@@ -13,7 +13,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,8 +24,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
@@ -32,19 +36,15 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.FolderSpecial
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -54,48 +54,61 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Shayari
-import com.example.notification.ShayariFirebaseMessagingService
+import com.example.firebase.attemptAutoSignIn
+import com.example.firebase.authStateFlow
+import com.example.firebase.configureAppCheck
 import com.example.ui.MainViewModel
 import com.example.ui.MainViewModelFactory
 import com.example.ui.components.AudioReciter
 import com.example.ui.components.CardStudioDialog
 import com.example.ui.components.FcmNotificationDialog
+import com.example.ui.components.Mehfil3DSanctuaryDialog
 import com.example.ui.components.PoetrySettingsDialog
 import com.example.ui.components.ShayariDetailDialog
 import com.example.ui.components.VirtualMehfilDialog
 import com.example.ui.screens.AiStudioScreen
 import com.example.ui.screens.ExploreScreen
 import com.example.ui.screens.FeedScreen
-import com.example.ui.screens.ModerationScreen
 import com.example.ui.screens.OfflineScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.DeepMidnight
 import com.example.ui.theme.ShayariTheme
 import com.example.ui.theme.VelvetRose
+import com.example.util.AppLocaleManager
 import com.example.util.FirebaseDynamicLinkManager
+import com.example.util.UiLocale
+import com.example.util.localizedStringResource
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
     private var audioReciter: AudioReciter? = null
@@ -104,6 +117,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
+        AppLocaleManager.initialize(this)
         enableEdgeToEdge()
 
         audioReciter = AudioReciter(this)
@@ -114,26 +129,45 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val context = LocalContext.current
+            val scope = rememberCoroutineScope()
             var isDarkTheme by remember {
                 val prefs = context.getSharedPreferences("kavyasetu_theme_prefs", Context.MODE_PRIVATE)
                 mutableStateOf(prefs.getBoolean("is_dark_theme", true))
             }
 
-            ShayariTheme(darkTheme = isDarkTheme) {
-                MainAppContainer(
-                    audioReciter = audioReciter!!,
-                    incomingDeepLinkId = pendingDeepLinkShayariId.value,
-                    incomingOpenStreak = pendingOpenStreak.value,
-                    isDarkTheme = isDarkTheme,
-                    onToggleDarkTheme = {
-                        val newMode = !isDarkTheme
-                        isDarkTheme = newMode
-                        val prefs = context.getSharedPreferences("kavyasetu_theme_prefs", Context.MODE_PRIVATE)
-                        prefs.edit().putBoolean("is_dark_theme", newMode).apply()
-                    },
-                    onDeepLinkConsumed = { pendingDeepLinkShayariId.value = null },
-                    onOpenStreakConsumed = { pendingOpenStreak.value = false }
+            // Optional Sign-In: silently restore authorized returning Google user without blocking guests
+            LaunchedEffect(Unit) {
+                attemptAutoSignIn(
+                    context = context,
+                    credentialManager = CredentialManager.create(context),
+                    onAuthSuccess = {},
+                    onUnauthenticated = {},
+                    scope = scope
                 )
+            }
+
+            ShayariTheme(darkTheme = isDarkTheme) {
+                val currentUser by Firebase.auth.authStateFlow()
+                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+
+                val activeUserId = currentUser?.uid ?: MainViewModel.LOCAL_GUEST_UID
+                key(activeUserId) {
+                    MainAppContainer(
+                        currentUserId = activeUserId,
+                        audioReciter = audioReciter!!,
+                        incomingDeepLinkId = pendingDeepLinkShayariId.value,
+                        incomingOpenStreak = pendingOpenStreak.value,
+                        isDarkTheme = isDarkTheme,
+                        onToggleDarkTheme = {
+                            val newMode = !isDarkTheme
+                            isDarkTheme = newMode
+                            val prefs = context.getSharedPreferences("kavyasetu_theme_prefs", Context.MODE_PRIVATE)
+                            prefs.edit().putBoolean("is_dark_theme", newMode).apply()
+                        },
+                        onDeepLinkConsumed = { pendingDeepLinkShayariId.value = null },
+                        onOpenStreakConsumed = { pendingOpenStreak.value = false }
+                    )
+                }
             }
         }
     }
@@ -165,6 +199,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppContainer(
+    currentUserId: String,
     audioReciter: AudioReciter,
     incomingDeepLinkId: String? = null,
     incomingOpenStreak: Boolean = false,
@@ -176,12 +211,14 @@ fun MainAppContainer(
     val context = LocalContext.current
     val app = context.applicationContext as ShayariApplication
     val viewModel: MainViewModel = viewModel(
-        factory = MainViewModelFactory(app.repository)
+        key = currentUserId,
+        factory = MainViewModelFactory(app.repository, currentUserId)
     )
 
     var currentNavigationTab by remember { mutableIntStateOf(0) }
     var showFcmDialog by remember { mutableStateOf(false) }
     var showVirtualMehfil by remember { mutableStateOf(false) }
+    var showMehfil3D by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var detailCardStudioShayari by remember { mutableStateOf<Shayari?>(null) }
 
@@ -192,7 +229,12 @@ fun MainAppContainer(
     val poetryLineHeightMult by viewModel.poetryLineHeightMult.collectAsStateWithLifecycle()
     val poetryFontFamilyType by viewModel.poetryFontFamilyType.collectAsStateWithLifecycle()
 
-    // Initialize FCM and retrieve token, load saved reading display settings, auto-update all features
+    // Back gesture returns from secondary tabs to Feed
+    BackHandler(enabled = currentNavigationTab != 0) {
+        currentNavigationTab = 0
+    }
+
+    // Automatic initialization & hourly auto-updates across all features
     LaunchedEffect(Unit) {
         viewModel.initFcm(context)
         viewModel.initManagers(context)
@@ -238,7 +280,6 @@ fun MainAppContainer(
         if (openUpdate) {
             viewModel.checkForAppUpdate(context, force = true)
         } else if (com.example.update.AppUpdateManager.isAutoCheckEnabled(context)) {
-            // Auto-check for app updates on app launch seamlessly
             viewModel.checkForAppUpdate(context, force = false)
         }
         viewModel.initNetworkConnectivityMonitoring(context)
@@ -247,146 +288,127 @@ fun MainAppContainer(
     LaunchedEffect(currentNavigationTab) {
         val screenName = when (currentNavigationTab) {
             0 -> "feed"
-            1 -> "ai_studio"
-            2 -> "offline"
-            3 -> "moderation"
+            1 -> "explore_search"
+            2 -> "ai_studio"
+            3 -> "offline_vault"
             4 -> "profile"
-            5 -> "explore_search"
             else -> "unknown"
         }
         com.example.analytics.KavyaAnalytics.trackScreenView(screenName)
     }
 
     val downloadedCount by viewModel.downloadedCount.collectAsStateWithLifecycle()
-    val pendingSubmissions by viewModel.pendingModerationSubmissions.collectAsStateWithLifecycle()
+    val streakState by viewModel.poeticStreakState.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = {
+            CenterAlignedTopAppBar(
+                navigationIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(id = R.drawable.app_logo),
-                            contentDescription = "Kavya Setu Logo",
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        // Daily Poetic Streak Flame Action
+                        IconButton(
+                            onClick = { viewModel.openDailyStreakDialog() },
+                            modifier = Modifier.testTag("appbar_streak_action")
+                        ) {
+                            BadgedBox(
+                                badge = {
+                                    Badge(containerColor = AntiqueGold, contentColor = DeepMidnight) {
+                                        Text("${streakState.currentStreak}")
+                                    }
+                                }
+                            ) {
+                                Text("🔥", fontSize = 18.sp)
+                            }
+                        }
+
+                        // 4K Interactive 3D Mehfil Sanctuary (Three.js)
+                        IconButton(
+                            onClick = { showMehfil3D = true },
+                            modifier = Modifier.testTag("appbar_3d_mehfil_action")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ViewInAr,
+                                contentDescription = "3D Mehfil Sanctuary",
+                                tint = AntiqueGold
+                            )
+                        }
+                    }
+                },
+                title = {
+                    // Centered App Logo & Brand Name
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.testTag("top_center_brand_header")
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = DeepMidnight,
+                            border = BorderStroke(1.5.dp, AntiqueGold),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.app_logo),
+                                contentDescription = "Kavya Setu Logo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.Start) {
                             Text(
-                                text = "Kavya Setu • काव्यसेतु • କାବ୍ୟସେତୁ",
-                                style = MaterialTheme.typography.titleLarge.copy(
+                                text = localizedStringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = FontFamily.Serif,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp
+                                    fontSize = 18.sp
                                 ),
-                                color = AntiqueGold
+                                color = AntiqueGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Built by Nihar Sales",
+                                text = localizedStringResource(R.string.app_subtitle_4k),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 },
                 actions = {
-                    // Daily Poetic Streak Flame Action
-                    val streakState by viewModel.poeticStreakState.collectAsStateWithLifecycle()
-                    IconButton(
-                        onClick = { viewModel.openDailyStreakDialog() },
-                        modifier = Modifier.testTag("appbar_streak_action")
+                    val activeUiLocale by AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
+                    // 1-Tap UI Locale Switcher (EN • हि • ଓ)
+                    Surface(
+                        onClick = {
+                            val next = AppLocaleManager.cycleNextLocale(context)
+                            Toast.makeText(
+                                context,
+                                "UI Language: ${next.nativeLabel} (${next.code.uppercase()})",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = AntiqueGold.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .padding(end = 2.dp)
+                            .testTag("appbar_ui_locale_switcher")
                     ) {
-                        BadgedBox(
-                            badge = {
-                                Badge(containerColor = AntiqueGold, contentColor = DeepMidnight) {
-                                    Text("${streakState.currentStreak}")
-                                }
-                            }
-                        ) {
-                            Text("🔥", fontSize = 18.sp)
-                        }
-                    }
-
-                    // Universal Search & Discovery Hub (Local Database)
-                    IconButton(
-                        onClick = { currentNavigationTab = 5 },
-                        modifier = Modifier.testTag("appbar_search_action")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search Poetry & Shayari",
-                            tint = if (currentNavigationTab == 5) VelvetRose else AntiqueGold
+                        Text(
+                            text = "🌐 ${activeUiLocale.shortBadge}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AntiqueGold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                         )
                     }
 
-                    // Offline Vault shortcut with badge
-                    IconButton(
-                        onClick = { currentNavigationTab = 2 },
-                        modifier = Modifier.testTag("appbar_offline_action")
-                    ) {
-                        BadgedBox(
-                            badge = {
-                                if (downloadedCount > 0) {
-                                    Badge(containerColor = AntiqueGold, contentColor = DeepMidnight) {
-                                        Text("$downloadedCount")
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FolderSpecial,
-                                contentDescription = "Offline Vault",
-                                tint = if (currentNavigationTab == 2) AntiqueGold else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Content Moderation console shortcut with badge
-                    IconButton(
-                        onClick = { currentNavigationTab = 3 },
-                        modifier = Modifier.testTag("appbar_moderation_action")
-                    ) {
-                        BadgedBox(
-                            badge = {
-                                if (pendingSubmissions.isNotEmpty()) {
-                                    Badge(containerColor = VelvetRose, contentColor = Color.White) {
-                                        Text("${pendingSubmissions.size}")
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Shield,
-                                contentDescription = "Content Moderation Console",
-                                tint = if (currentNavigationTab == 3) VelvetRose else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Live Virtual Mehfil Room
-                    IconButton(
-                        onClick = { showVirtualMehfil = true },
-                        modifier = Modifier.testTag("appbar_mehfil_action")
-                    ) {
-                        Text("🌙", fontSize = 18.sp)
-                    }
-
-                    // Reading Display Settings (Font Size, Line Height, Typography)
-                    IconButton(
-                        onClick = { showSettingsDialog = true },
-                        modifier = Modifier.testTag("appbar_settings_action")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FormatSize,
-                            contentDescription = "Reading Display Settings",
-                            tint = AntiqueGold
-                        )
-                    }
-
-                    // 1-Tap Accessibility Theme Toggle (Switch between Dark & Light themes)
+                    // 1-Tap Dark / Light Theme Toggle
                     IconButton(
                         onClick = onToggleDarkTheme,
                         modifier = Modifier.testTag("appbar_theme_toggle_action")
@@ -398,25 +420,21 @@ fun MainAppContainer(
                         )
                     }
 
-                    // Firebase Cloud Messaging & Morning Notification Center
+                    // Reading Display Settings
                     IconButton(
-                        onClick = {
-                            showFcmDialog = true
-                        },
-                        modifier = Modifier.testTag("appbar_notification_action")
+                        onClick = { showSettingsDialog = true },
+                        modifier = Modifier.testTag("appbar_settings_action")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = "FCM Morning Push Center",
+                            imageVector = Icons.Default.FormatSize,
+                            contentDescription = "Reading Display Settings",
                             tint = AntiqueGold
                         )
                     }
 
-                    // In-App Update Checker & Version Center
+                    // Auto-Update Checker & Release Center
                     IconButton(
-                        onClick = {
-                            viewModel.checkForAppUpdate(context, force = true)
-                        },
+                        onClick = { viewModel.checkForAppUpdate(context, force = true) },
                         modifier = Modifier.testTag("appbar_update_action")
                     ) {
                         BadgedBox(
@@ -436,7 +454,7 @@ fun MainAppContainer(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = AntiqueGold
                 )
@@ -451,9 +469,9 @@ fun MainAppContainer(
                     selected = currentNavigationTab == 0,
                     onClick = { currentNavigationTab = 0 },
                     icon = {
-                        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Feed")
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = localizedStringResource(R.string.nav_feed))
                     },
-                    label = { Text("Feed", fontSize = 11.sp) },
+                    label = { Text(localizedStringResource(R.string.nav_feed), fontSize = 11.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = DeepMidnight,
                         selectedTextColor = AntiqueGold,
@@ -468,9 +486,26 @@ fun MainAppContainer(
                     selected = currentNavigationTab == 1,
                     onClick = { currentNavigationTab = 1 },
                     icon = {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "AI Studio")
+                        Icon(Icons.Default.Search, contentDescription = localizedStringResource(R.string.nav_explore))
                     },
-                    label = { Text("AI Studio", fontSize = 11.sp) },
+                    label = { Text(localizedStringResource(R.string.nav_explore), fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = DeepMidnight,
+                        selectedTextColor = AntiqueGold,
+                        indicatorColor = AntiqueGold,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.testTag("nav_tab_explore")
+                )
+
+                NavigationBarItem(
+                    selected = currentNavigationTab == 2,
+                    onClick = { currentNavigationTab = 2 },
+                    icon = {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = localizedStringResource(R.string.nav_ai_studio))
+                    },
+                    label = { Text(localizedStringResource(R.string.nav_ai_studio), fontSize = 11.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = DeepMidnight,
                         selectedTextColor = AntiqueGold,
@@ -482,8 +517,8 @@ fun MainAppContainer(
                 )
 
                 NavigationBarItem(
-                    selected = currentNavigationTab == 2,
-                    onClick = { currentNavigationTab = 2 },
+                    selected = currentNavigationTab == 3,
+                    onClick = { currentNavigationTab = 3 },
                     icon = {
                         BadgedBox(
                             badge = {
@@ -494,10 +529,10 @@ fun MainAppContainer(
                                 }
                             }
                         ) {
-                            Icon(Icons.Default.CloudDownload, contentDescription = "Offline")
+                            Icon(Icons.Default.CloudDownload, contentDescription = localizedStringResource(R.string.nav_vault))
                         }
                     },
-                    label = { Text("Offline", fontSize = 11.sp) },
+                    label = { Text(localizedStringResource(R.string.nav_vault), fontSize = 11.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = DeepMidnight,
                         selectedTextColor = AntiqueGold,
@@ -509,39 +544,12 @@ fun MainAppContainer(
                 )
 
                 NavigationBarItem(
-                    selected = currentNavigationTab == 3,
-                    onClick = { currentNavigationTab = 3 },
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (pendingSubmissions.isNotEmpty()) {
-                                    Badge(containerColor = VelvetRose, contentColor = Color.White) {
-                                        Text("${pendingSubmissions.size}", fontSize = 9.sp)
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(Icons.Default.Security, contentDescription = "Moderation")
-                        }
-                    },
-                    label = { Text("Mod Review", fontSize = 10.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = DeepMidnight,
-                        selectedTextColor = AntiqueGold,
-                        indicatorColor = AntiqueGold,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.testTag("nav_tab_moderation")
-                )
-
-                NavigationBarItem(
                     selected = currentNavigationTab == 4,
                     onClick = { currentNavigationTab = 4 },
                     icon = {
-                        Icon(Icons.Default.Person, contentDescription = "Profile")
+                        Icon(Icons.Default.Person, contentDescription = localizedStringResource(R.string.nav_profile))
                     },
-                    label = { Text("Profile", fontSize = 11.sp) },
+                    label = { Text(localizedStringResource(R.string.nav_profile), fontSize = 11.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = DeepMidnight,
                         selectedTextColor = AntiqueGold,
@@ -556,14 +564,14 @@ fun MainAppContainer(
         floatingActionButton = {
             if (currentNavigationTab == 0) {
                 FloatingActionButton(
-                    onClick = { currentNavigationTab = 1 },
+                    onClick = { currentNavigationTab = 2 },
                     containerColor = VelvetRose,
                     contentColor = Color.White,
                     modifier = Modifier.testTag("fab_compose")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Create,
-                        contentDescription = "Compose with AI",
+                        contentDescription = "Compose & AI Auto-Post",
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -579,34 +587,29 @@ fun MainAppContainer(
                 0 -> FeedScreen(
                     viewModel = viewModel,
                     audioReciter = audioReciter,
-                    onNavigateToAiStudio = { currentNavigationTab = 1 },
-                    onNavigateToSearch = { currentNavigationTab = 5 }
+                    onNavigateToAiStudio = { currentNavigationTab = 2 },
+                    onNavigateToSearch = { currentNavigationTab = 1 },
+                    onOpen3DSanctuary = { showMehfil3D = true }
                 )
-                1 -> AiStudioScreen(
+                1 -> ExploreScreen(
+                    viewModel = viewModel,
+                    audioReciter = audioReciter,
+                    onNavigateToAiStudio = { currentNavigationTab = 2 }
+                )
+                2 -> AiStudioScreen(
                     viewModel = viewModel,
                     audioReciter = audioReciter
                 )
-                2 -> OfflineScreen(
+                3 -> OfflineScreen(
                     viewModel = viewModel,
                     audioReciter = audioReciter,
-                    onNavigateToAiStudio = { currentNavigationTab = 1 }
-                )
-                3 -> ModerationScreen(
-                    viewModel = viewModel
+                    onNavigateToAiStudio = { currentNavigationTab = 2 }
                 )
                 4 -> ProfileScreen(
                     viewModel = viewModel,
                     audioReciter = audioReciter,
-                    onNavigateToAiStudio = { currentNavigationTab = 1 }
+                    onNavigateToAiStudio = { currentNavigationTab = 2 }
                 )
-                5 -> {
-                    BackHandler { currentNavigationTab = 0 }
-                    ExploreScreen(
-                        viewModel = viewModel,
-                        audioReciter = audioReciter,
-                        onNavigateToAiStudio = { currentNavigationTab = 1 }
-                    )
-                }
             }
 
             // Deep Link Details Dialog
@@ -669,7 +672,21 @@ fun MainAppContainer(
                 VirtualMehfilDialog(
                     allShayaris = allShayaris,
                     audioReciter = audioReciter,
-                    onDismiss = { showVirtualMehfil = false }
+                    onDismiss = { showVirtualMehfil = false },
+                    onOpen3DSanctuary = {
+                        showVirtualMehfil = false
+                        showMehfil3D = true
+                    }
+                )
+            }
+
+            // Interactive 4K 3D Mehfil Sanctuary (Three.js WebView)
+            if (showMehfil3D) {
+                val allShayaris by viewModel.allShayaris.collectAsStateWithLifecycle()
+                Mehfil3DSanctuaryDialog(
+                    allShayaris = allShayaris,
+                    audioReciter = audioReciter,
+                    onDismiss = { showMehfil3D = false }
                 )
             }
 
@@ -712,7 +729,7 @@ fun MainAppContainer(
                         }
                     },
                     onNavigateToComposer = {
-                        currentNavigationTab = 1
+                        currentNavigationTab = 2
                     }
                 )
             }

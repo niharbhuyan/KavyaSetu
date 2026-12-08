@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.ContentTranslationEntity
 import com.example.data.local.PoetryDisplayPreferences
 import com.example.data.model.ActivityType
 import com.example.data.model.Anthology
@@ -16,7 +17,10 @@ import com.example.data.model.Emotion
 import com.example.data.model.Language
 import com.example.data.model.PoemCategory
 import com.example.data.model.PoeticAnalysisResult
+import com.example.data.model.PoeticRubricResult
 import com.example.data.model.SearchScope
+import com.example.data.model.SemanticSearchHistoryEntry
+import com.example.data.model.SemanticSearchResponse
 import com.example.data.model.Shayari
 import com.example.data.model.UserActivityItem
 import com.example.data.model.UserProfile
@@ -24,12 +28,18 @@ import com.example.data.model.VaultItemUploadStatus
 import com.example.data.model.VaultSyncProgressState
 import com.example.data.remote.GeminiClient
 import com.example.data.repository.ShayariRepository
+import com.example.firebase.MehfilRoom
 import com.example.notification.DailyNotificationManager
+import com.example.util.AppLocaleManager
+import com.example.util.UiLocale
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -37,7 +47,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
+class MainViewModel(
+    private val repository: ShayariRepository,
+    val currentUserId: String
+) : ViewModel() {
 
     val selectedLanguage = MutableStateFlow(Language.ALL)
     val selectedEmotion = MutableStateFlow<Emotion?>(null)
@@ -94,8 +107,19 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
     // Daily Push Notification Preference
     val dailyPickNotificationEnabled = MutableStateFlow(true)
 
+    val isSignedInWithGoogle: Boolean
+        get() = currentUserId != LOCAL_GUEST_UID
+
     private val _userProfileState = MutableStateFlow(
-        UserProfile("local_poet_guest", "Guest Shayar", "Parwaaz", bio = "Words carrying the weight of my heart.", streakDays = 5)
+        UserProfile(
+            uid = currentUserId,
+            displayName = if (currentUserId == LOCAL_GUEST_UID) "Guest Poet" else "Poet",
+            penName = "Sukhanwar",
+            bio = "Words carrying the weight of my heart.",
+            authProvider = if (currentUserId == LOCAL_GUEST_UID) "local" else "google",
+            isGuest = currentUserId == LOCAL_GUEST_UID,
+            streakDays = 5
+        )
     )
     val userProfile: StateFlow<UserProfile> = _userProfileState.asStateFlow()
 
@@ -121,7 +145,7 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
             try {
                 val info = com.example.update.AppUpdateManager.checkForUpdate(context, force)
                 appUpdateInfo.value = info
-                if (info.isUpdateAvailable) {
+                if (info.isUpdateAvailable || force) {
                     showUpdateDialog.value = true
                 }
             } catch (e: Exception) {
@@ -138,9 +162,17 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            repository.getUserProfile("local_poet_guest").collect { p ->
-                if (p != null && _userProfileState.value.isGuest) {
+            repository.getUserProfile(currentUserId).collect { p ->
+                if (p != null) {
                     _userProfileState.value = p
+                }
+            }
+        }
+        if (isSignedInWithGoogle) {
+            viewModelScope.launch {
+                val result = repository.loadAuthenticatedUserProfile()
+                result.onSuccess { profile ->
+                    _userProfileState.value = profile
                 }
             }
         }
@@ -206,6 +238,25 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
     val selectedDetailShayari = MutableStateFlow<Shayari?>(null)
     val fcmToken = MutableStateFlow<String?>(null)
 
+    // --- Multi-Language Schema StateFlows (en / hi / or) ---
+    val languageBucketCounts: StateFlow<Map<String, Int>> = repository.languageCatalogCounts
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyMap()
+        )
+
+    val cachedTranslationsMap: StateFlow<Map<String, List<ContentTranslationEntity>>> =
+        repository.allCachedTranslations
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyMap()
+            )
+
+    val translatingCardKeys = MutableStateFlow<Set<String>>(emptySet())
+    val activeCardLanguageOverride = MutableStateFlow<Map<String, String>>(emptyMap())
+
     @Suppress("UNCHECKED_CAST")
     val displayedShayaris: StateFlow<List<Shayari>> = combine(
         repository.allShayaris,
@@ -213,6 +264,7 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
         isOfflineSimulated,
         selectedLanguage,
         selectedEmotion,
+        selectedCategory,
         searchQuery,
         searchScope,
         selectedSearchPoet,
@@ -223,10 +275,11 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
         val simulatedOffline = args[2] as Boolean
         val lang = args[3] as Language
         val emotion = args[4] as Emotion?
-        val query = (args[5] as String).trim()
-        val scope = args[6] as SearchScope
-        val poetFilter = args[7] as String?
-        val langFilter = args[8] as String
+        val category = args[5] as PoemCategory
+        val query = (args[6] as String).trim()
+        val scope = args[7] as SearchScope
+        val poetFilter = args[8] as String?
+        val langFilter = args[9] as String
 
         val sourceList = if (simulatedOffline) downloaded else all
         sourceList.filter { shayari ->
@@ -234,6 +287,13 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
             val matchesLang = when (lang) {
                 Language.ALL -> true
                 else -> shayari.language.equals(lang.code, ignoreCase = true)
+            }
+            // Canonical Category filter (Love, Nature, Sorrow, Inspiration, Mystic, etc.)
+            val matchesCategory = when (category) {
+                PoemCategory.ALL -> true
+                else -> shayari.category.equals(category.id, ignoreCase = true) ||
+                        PoemCategory.fromId(shayari.category) == category ||
+                        shayari.tags.contains(category.id, ignoreCase = true)
             }
             // Direct language filter from search bar chips (Urdu, Hindi, Odia, English)
             val matchesSearchLang = when {
@@ -290,7 +350,7 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
                 }
             }
 
-            matchesLang && matchesSearchLang && matchesPoetFilter && matchesEmotion && matchesQuery
+            matchesLang && matchesCategory && matchesSearchLang && matchesPoetFilter && matchesEmotion && matchesQuery
         }
     }.stateIn(
         scope = viewModelScope,
@@ -310,6 +370,34 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
     val isSearchingRhymes = MutableStateFlow(false)
     val rhymingSuggestions = MutableStateFlow<List<String>>(emptyList())
 
+    // Sort, Score & Decide (Gemini AI Rubric Evaluator + SQLite/Firestore Persistence)
+    val isScoringRubric = MutableStateFlow(false)
+    val rubricResult = MutableStateFlow<PoeticRubricResult?>(null)
+    val rubricError = MutableStateFlow<String?>(null)
+    val recentEvaluations: StateFlow<List<PoeticRubricResult>> = repository.recentEvaluations
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+    val averageEvaluationScore: StateFlow<Float?> = repository.averageEvaluationScore
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
+    // Smart Search & Match (Gemini AI Semantic Ranking + SQLite/Firestore History)
+    val isSemanticSearching = MutableStateFlow(false)
+    val semanticSearchResponse = MutableStateFlow<SemanticSearchResponse?>(null)
+    val semanticSearchError = MutableStateFlow<String?>(null)
+    val recentSemanticSearches: StateFlow<List<SemanticSearchHistoryEntry>> = repository.recentSemanticSearches
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     init {
         viewModelScope.launch {
             repository.initializeSeedDataIfNeeded()
@@ -318,6 +406,59 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
 
     fun onLanguageSelected(lang: Language) {
         selectedLanguage.value = lang
+        if (isSignedInWithGoogle && lang != Language.ALL) {
+            viewModelScope.launch {
+                repository.syncLanguageCategorizedCatalog(
+                    preferredLang = lang.code,
+                    category = selectedCategory.value.id
+                )
+            }
+        }
+    }
+
+    /**
+     * Resolves or fetches a localized translation (`"en"`, `"hi"`, `"or"`) for [shayari]
+     * from Room's `content_translations` table, invoking Gemini AI on-demand if uncached.
+     */
+    fun requestOnDemandTranslation(shayari: Shayari, targetLangCode: String, context: Context? = null) {
+        val code = when (targetLangCode.trim().lowercase()) {
+            "hi", "hindi" -> "hi"
+            "or", "odia" -> "or"
+            "orig", "original" -> {
+                activeCardLanguageOverride.value = activeCardLanguageOverride.value - shayari.id
+                return
+            }
+            else -> "en"
+        }
+        val currentOverride = activeCardLanguageOverride.value[shayari.id]
+        if (currentOverride == code) {
+            // Toggle back to original script on second tap
+            activeCardLanguageOverride.value = activeCardLanguageOverride.value - shayari.id
+            return
+        }
+        activeCardLanguageOverride.value = activeCardLanguageOverride.value + (shayari.id to code)
+        val key = "${shayari.id}_$code"
+        if (translatingCardKeys.value.contains(key)) return
+
+        viewModelScope.launch {
+            translatingCardKeys.value = translatingCardKeys.value + key
+            try {
+                val res = repository.resolveOrFetchTranslation(shayari, code)
+                res.onFailure { err ->
+                    if (context != null) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                context.applicationContext,
+                                "Translation note: ${err.localizedMessage ?: "Using local script"}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            } finally {
+                translatingCardKeys.value = translatingCardKeys.value - key
+            }
+        }
     }
 
     fun onEmotionSelected(emotion: Emotion?) {
@@ -331,6 +472,7 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
     fun clearAllFilters() {
         selectedEmotion.value = null
         selectedLanguage.value = Language.ALL
+        selectedCategory.value = PoemCategory.ALL
         searchQuery.value = ""
         selectedSearchPoet.value = null
         selectedSearchLanguage.value = "all"
@@ -358,6 +500,7 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
         selectedSearchLanguage.value = "all"
         selectedEmotion.value = null
         selectedLanguage.value = Language.ALL
+        selectedCategory.value = PoemCategory.ALL
     }
 
     fun addRecentSearch(query: String) {
@@ -408,6 +551,18 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
 
     fun syncOfflineVault(context: Context, isConnectivityRegained: Boolean = false) {
         viewModelScope.launch {
+            if (!isSignedInWithGoogle) {
+                if (!isConnectivityRegained) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            context.applicationContext,
+                            "Offline Vault saved locally! Sign in with Google in Profile (optional) to enable Cloud Sync.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                return@launch
+            }
             if (isVaultSyncing.value) return@launch
             isVaultSyncing.value = true
             try {
@@ -687,29 +842,106 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
         }
     }
 
+    // --- Sort, Score & Decide (Gemini AI Rubric Evaluation) ---
+    fun evaluateWithRubric(shayariText: String, language: String, shayariId: String = "custom_draft") {
+        val cleaned = shayariText.trim()
+        if (cleaned.isBlank()) {
+            rubricError.value = "Enter a poem or couplet to evaluate."
+            return
+        }
+        viewModelScope.launch {
+            isScoringRubric.value = true
+            rubricError.value = null
+            rubricResult.value = null
+            val result = GeminiClient.scoreAndDecidePoetry(cleaned, language, shayariId)
+            result.onSuccess { rubric ->
+                rubricResult.value = rubric
+                repository.savePoeticEvaluation(rubric)
+            }.onFailure { err ->
+                rubricError.value = err.message ?: "Rubric evaluation failed."
+            }
+            isScoringRubric.value = false
+        }
+    }
+
+    fun deletePoeticEvaluation(id: String) {
+        viewModelScope.launch {
+            repository.deletePoeticEvaluation(id)
+        }
+    }
+
+    fun clearRubricResult() {
+        rubricResult.value = null
+        rubricError.value = null
+    }
+
+    // --- Smart Search & Match (Gemini AI Semantic Similarity) ---
+    fun runSmartSemanticSearch(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) {
+            semanticSearchError.value = "Describe a theme, mood, or metaphor to search."
+            return
+        }
+        addRecentSearch(trimmed)
+        viewModelScope.launch {
+            isSemanticSearching.value = true
+            semanticSearchError.value = null
+            val catalog = allShayaris.value.ifEmpty { repository.allShayaris.first() }
+            val result = GeminiClient.semanticSearchAndMatch(trimmed, catalog)
+            result.onSuccess { response ->
+                semanticSearchResponse.value = response
+                repository.saveSemanticSearchLog(response)
+            }.onFailure { err ->
+                semanticSearchError.value = err.message ?: "Smart semantic search failed."
+            }
+            isSemanticSearching.value = false
+        }
+    }
+
+    fun clearSemanticSearch() {
+        semanticSearchResponse.value = null
+        semanticSearchError.value = null
+    }
+
+    val isPublishingWithAi = MutableStateFlow(false)
+
     fun publishNewShayari(
         lines: String,
         emotion: String,
         language: String,
         author: String,
         penName: String,
-        onSuccess: () -> Unit
+        onSuccess: (String) -> Unit
     ) {
         viewModelScope.launch {
-            val newShayari = Shayari(
-                id = "usr_" + UUID.randomUUID().toString().take(8),
-                lines = lines,
-                author = author.ifBlank { "You" },
-                penName = penName,
-                language = language,
-                emotion = emotion,
-                likesCount = 1,
-                isLiked = true,
-                timestamp = System.currentTimeMillis()
-            )
-            repository.publishShayari(newShayari)
-            onSuccess()
+            isPublishingWithAi.value = true
+            try {
+                val newShayari = Shayari(
+                    id = "usr_" + UUID.randomUUID().toString().take(8),
+                    lines = lines,
+                    author = author.ifBlank { userProfile.value.displayName.ifBlank { "Poet" } },
+                    penName = penName.ifBlank { userProfile.value.penName },
+                    language = language,
+                    emotion = emotion,
+                    likesCount = 1,
+                    isLiked = true,
+                    timestamp = System.currentTimeMillis()
+                )
+                val published = repository.publishShayari(newShayari)
+                val msg = published.moderationReason ?: if (published.moderationStatus == "APPROVED") {
+                    "Auto-Published by AI to the Feed!"
+                } else {
+                    "AI Safety Check declined this post."
+                }
+                onSuccess(msg)
+            } finally {
+                isPublishingWithAi.value = false
+            }
         }
+    }
+
+    companion object {
+        const val LOCAL_GUEST_UID = "local_guest_poet"
     }
 
     fun updateUserProfile(profile: UserProfile) {
@@ -724,135 +956,20 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
         }
     }
 
-    // --- Firebase Auth Actions ---
-    fun signInWithEmail(email: String, pass: String) {
+    // --- Authenticated Account Actions ---
+    fun deleteAccount(onDeleted: () -> Unit = {}) {
         viewModelScope.launch {
             isAuthLoading.value = true
             authError.value = null
-            authSuccessMessage.value = null
-            val result = repository.signInWithEmail(email, pass)
-            result.onSuccess { profile ->
-                _userProfileState.value = profile
-                authSuccessMessage.value = "Successfully signed in as ${profile.displayName}!"
-            }.onFailure { e ->
-                authError.value = e.message ?: "Failed to sign in. Please check credentials."
-            }
-            isAuthLoading.value = false
-        }
-    }
-
-    fun signUpWithEmail(email: String, pass: String, displayName: String, penName: String) {
-        viewModelScope.launch {
-            isAuthLoading.value = true
-            authError.value = null
-            authSuccessMessage.value = null
-            val result = repository.signUpWithEmail(email, pass, displayName, penName)
-            result.onSuccess { profile ->
-                _userProfileState.value = profile
-                authSuccessMessage.value = "Account created! Welcome to Kavya Setu, ${profile.displayName}."
-            }.onFailure { e ->
-                authError.value = e.message ?: "Failed to create account. Please check inputs."
-            }
-            isAuthLoading.value = false
-        }
-    }
-
-    fun signInAnonymously() {
-        viewModelScope.launch {
-            isAuthLoading.value = true
-            authError.value = null
-            authSuccessMessage.value = null
-            val result = repository.signInAnonymously()
-            result.onSuccess { profile ->
-                _userProfileState.value = profile
-                authSuccessMessage.value = "Switched to Guest Shayar mode."
-            }.onFailure { e ->
-                authError.value = e.message ?: "Guest login failed."
-            }
-            isAuthLoading.value = false
-        }
-    }
-
-    fun sendPasswordReset(email: String) {
-        viewModelScope.launch {
-            if (email.isBlank()) {
-                authError.value = "Please enter an email address for password reset."
-                return@launch
-            }
-            isAuthLoading.value = true
-            authError.value = null
-            val result = repository.sendPasswordReset(email)
-            result.onSuccess {
-                authSuccessMessage.value = "Password reset instructions sent to $email."
-            }.onFailure { e ->
-                authError.value = e.message ?: "Could not send password reset email."
-            }
-            isAuthLoading.value = false
-        }
-    }
-
-    fun sendEmailVerification() {
-        viewModelScope.launch {
-            isAuthLoading.value = true
-            val result = repository.sendEmailVerification()
-            result.onSuccess {
-                authSuccessMessage.value = "Verification email sent! Please check your inbox."
-            }.onFailure { e ->
-                authError.value = e.message ?: "Could not send verification email."
-            }
-            isAuthLoading.value = false
-        }
-    }
-
-    fun updatePassword(newPass: String) {
-        viewModelScope.launch {
-            if (newPass.length < 6) {
-                authError.value = "Password must be at least 6 characters."
-                return@launch
-            }
-            isAuthLoading.value = true
-            val result = repository.updatePassword(newPass)
-            result.onSuccess {
-                authSuccessMessage.value = "Password updated securely!"
-            }.onFailure { e ->
-                authError.value = e.message ?: "Failed to update password."
-            }
-            isAuthLoading.value = false
-        }
-    }
-
-    fun deleteAccount() {
-        viewModelScope.launch {
-            isAuthLoading.value = true
             val result = repository.deleteAccount()
             result.onSuccess {
-                _userProfileState.value = UserProfile(
-                    uid = "local_poet_guest",
-                    displayName = "Guest Shayar",
-                    penName = "Parwaaz",
-                    bio = "Discovering poetry across boundaries.",
-                    isGuest = true,
-                    streakDays = 5
-                )
-                authSuccessMessage.value = "Account deleted. Switched to guest mode."
+                authSuccessMessage.value = "Account deleted."
+                onDeleted()
             }.onFailure { e ->
-                authError.value = e.message ?: "Failed to delete account."
+                authError.value = e.message ?: "Failed to delete account. Please sign in again and retry."
             }
             isAuthLoading.value = false
         }
-    }
-
-    fun signOut() {
-        repository.signOutUser()
-        _userProfileState.value = UserProfile(
-            uid = "local_poet_guest",
-            displayName = "Guest Shayar",
-            penName = "Parwaaz",
-            bio = "Discovering poetry across boundaries.",
-            isGuest = true,
-            streakDays = 5
-        )
-        authSuccessMessage.value = "Signed out successfully."
     }
 
     fun clearAuthMessages() {
@@ -1022,13 +1139,122 @@ class MainViewModel(private val repository: ShayariRepository) : ViewModel() {
             DailyNotificationManager.scheduleDailyMorningAlarm(context)
         }
     }
+
+    private val _liveMehfilError = MutableStateFlow<String?>(null)
+    val liveMehfilError: StateFlow<String?> = _liveMehfilError.asStateFlow()
+
+    val liveMehfilRooms: StateFlow<List<MehfilRoom>> = repository.observeLiveMehfilRooms()
+        .catch { error ->
+            val firestoreError = generateSequence<Throwable>(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (error is CancellationException && firestoreError == null) {
+                throw error
+            }
+            _liveMehfilError.value = firestoreError?.localizedMessage
+                ?: error.localizedMessage
+                ?: "Unable to sync live Mehfil rooms"
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    fun createLiveMehfilRoom(
+        title: String,
+        language: String,
+        initialVerse: String,
+        initialPoet: String,
+        onComplete: (Boolean, String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val hostName = _userProfileState.value.penName.ifBlank {
+                _userProfileState.value.displayName
+            }.ifBlank { "Ustaad" }
+            val roomId = "mehfil_${System.currentTimeMillis()}"
+            val result = repository.createMehfilRoom(
+                roomId = roomId,
+                hostName = hostName,
+                title = title,
+                language = language,
+                initialVerse = initialVerse,
+                initialPoet = initialPoet
+            )
+            result.onSuccess {
+                _liveMehfilError.value = null
+                recordUserActivity(ActivityType.COMPOSE, "Hosted Live Mehfil", title)
+                onComplete(true, it)
+            }.onFailure { err ->
+                onComplete(false, err.localizedMessage ?: "Could not create room")
+            }
+        }
+    }
+
+    fun sendLiveMehfilApplause(roomId: String, field: String) {
+        viewModelScope.launch {
+            repository.sendMehfilApplause(roomId, field)
+        }
+    }
+
+    fun joinLiveMehfilQueue(roomId: String, speakerName: String) {
+        viewModelScope.launch {
+            repository.joinMehfilSpeakerQueue(roomId, speakerName)
+        }
+    }
+
+    fun advanceLiveMehfilVerse(roomId: String, verse: String, poet: String, language: String) {
+        viewModelScope.launch {
+            repository.advanceMehfilVerse(roomId, verse, poet, language)
+        }
+    }
+
+    fun publishJugalbandiShayari(
+        combinedLines: String,
+        translationEn: String,
+        translationHi: String,
+        translationOr: String,
+        language: String,
+        persona: String
+    ) {
+        viewModelScope.launch {
+            val profile = _userProfileState.value
+            val shayari = Shayari(
+                id = "jugalbandi_${System.currentTimeMillis()}",
+                lines = combinedLines,
+                author = "${profile.displayName} & $persona",
+                penName = profile.penName.ifBlank { "Sukhanwar" },
+                language = language.lowercase().ifBlank { "hindi" },
+                emotion = "ishq",
+                category = "love",
+                tags = "jugalbandi,ai_cowrite,${persona.replace(" ", "_").lowercase()}",
+                likesCount = 1,
+                isLiked = true,
+                translationEnglish = translationEn,
+                translationHindi = translationHi,
+                translationOdia = translationOr,
+                poeticAnalysis = "Kavya Jugalbandi co-written with $persona via Gemini AI."
+            )
+            repository.publishShayari(shayari)
+            repository.seedMultiLanguageTranslationsTable(listOf(shayari))
+            recordUserActivity(
+                ActivityType.COMPOSE,
+                "Published Kavya Jugalbandi",
+                "Co-wrote Jawab-e-Sher with $persona"
+            )
+        }
+    }
 }
 
-class MainViewModelFactory(private val repository: ShayariRepository) : ViewModelProvider.Factory {
+class MainViewModelFactory(
+    private val repository: ShayariRepository,
+    private val currentUserId: String
+) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MainViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return MainViewModel(repository) as T
+            return MainViewModel(repository, currentUserId) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

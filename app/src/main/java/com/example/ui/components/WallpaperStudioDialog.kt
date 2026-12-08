@@ -30,13 +30,18 @@ import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +64,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.Shayari
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.DeepMidnight
+import com.example.util.KavyaWallpaperTheme
 import com.example.util.ShayariWallpaperHelper
+import com.example.util.WallpaperSchedulerManager
 import kotlinx.coroutines.launch
 
 @Composable
@@ -72,10 +79,12 @@ fun WallpaperStudioDialog(
     var wallpaperBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isGenerating by remember { mutableStateOf(true) }
     var isApplying by remember { mutableStateOf(false) }
+    var selectedTheme by remember { mutableStateOf(WallpaperSchedulerManager.getThemeMode(context)) }
+    var autoRotateEnabled by remember { mutableStateOf(WallpaperSchedulerManager.isAutoScheduleEnabled(context)) }
 
-    LaunchedEffect(shayari) {
+    LaunchedEffect(shayari, selectedTheme) {
         isGenerating = true
-        val bmp = ShayariWallpaperHelper.generateWallpaper(context, shayari)
+        val bmp = WallpaperSchedulerManager.renderThemed4KWallpaper(shayari, selectedTheme)
         wallpaperBitmap = bmp
         isGenerating = false
     }
@@ -165,7 +174,67 @@ fun WallpaperStudioDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 4K Time-of-Day Theme Chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    KavyaWallpaperTheme.entries.forEach { theme ->
+                        FilterChip(
+                            selected = selectedTheme == theme,
+                            onClick = {
+                                selectedTheme = theme
+                                WallpaperSchedulerManager.setThemeMode(context, theme)
+                            },
+                            label = { Text(theme.label, fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AntiqueGold,
+                                selectedLabelColor = DeepMidnight
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Auto-Schedule Toggle Card
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    border = BorderStroke(0.5.dp, AntiqueGold.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto-Rotate 4K Wallpaper", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AntiqueGold)
+                            Text("Updates lock screen on time-of-day shifts via Auto-Updates", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = autoRotateEnabled,
+                            onCheckedChange = { checked ->
+                                autoRotateEnabled = checked
+                                WallpaperSchedulerManager.setAutoScheduleEnabled(context, checked)
+                                Toast.makeText(
+                                    context,
+                                    if (checked) "4K Wallpaper Auto-Scheduler enabled!" else "Auto-Scheduler paused",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = DeepMidnight, checkedTrackColor = AntiqueGold),
+                            modifier = Modifier.testTag("wallpaper_auto_schedule_switch")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Action Controls
                 Text(

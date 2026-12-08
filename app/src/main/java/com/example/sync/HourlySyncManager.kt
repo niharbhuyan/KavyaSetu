@@ -88,24 +88,36 @@ object HourlySyncManager {
      */
     suspend fun performSync(context: Context) {
         val database = AppDatabase.getDatabase(context)
-        val firebaseService = FirebaseService()
+        val firebaseService = FirebaseService(context)
         val repository = ShayariRepository(database.shayariDao(), firebaseService)
+        val isAuthenticated = firebaseService.currentUser != null
 
-        // 1. Sync remote shayaris from Firestore
-        try {
-            val remoteList = firebaseService.fetchRemoteShayaris()
-            if (remoteList.isNotEmpty()) {
-                val entities = remoteList.map { com.example.data.local.ShayariEntity.fromDomain(it) }
-                database.shayariDao().insertShayaris(entities)
-                Log.d(TAG, "Synced ${remoteList.size} remote poems to local database")
+        // 1. Sync remote shayaris & language-categorized buckets from Firestore (only when signed in with Google)
+        if (isAuthenticated) {
+            try {
+                val activeLocale = com.example.util.AppLocaleManager.currentLocale.value
+                val remoteCount = repository.syncLanguageCategorizedCatalog(
+                    preferredLang = activeLocale.contentLanguage.code,
+                    category = "all"
+                )
+                val remoteList = firebaseService.fetchRemoteShayaris()
+                if (remoteList.isNotEmpty()) {
+                    val entities = remoteList.map { com.example.data.local.ShayariEntity.fromDomain(it) }
+                    database.shayariDao().insertShayaris(entities)
+                    repository.seedMultiLanguageTranslationsTable(remoteList)
+                    Log.d(TAG, "Synced ${remoteList.size} remote poems and $remoteCount language-bucket items to local database")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Remote Firestore sync skipped/offline: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Remote Firestore sync skipped/offline: ${e.message}")
         }
 
-        // 2. Refresh trending metrics
+        // 2. Refresh trending metrics & pre-warm English/Hindi/Odia translation schema rows for Daily Pick
         try {
-            repository.checkAndUpdateDailyTrending(forceRefresh = false)
+            val daily = repository.checkAndUpdateDailyTrending(forceRefresh = false)
+            if (daily != null) {
+                repository.seedMultiLanguageTranslationsTable(listOf(daily))
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Daily trending refresh error: ${e.message}")
         }
@@ -118,30 +130,39 @@ object HourlySyncManager {
             Log.w(TAG, "Widget refresh error: ${e.message}")
         }
 
-        // 4. Update Tarhi Mushaira and Raat Mehfil hourly states
+        // 4. Update Tarhi Mushaira, Raat Mehfil, Bait-Bazi daily opener, Ritu-Chakra & 4K Wallpaper Scheduler
         try {
             com.example.data.local.TarhiMushairaManager.resolveCurrentChallenge()
             com.example.data.local.RaatMehfilManager.refreshMidnightStatus()
-            Log.d(TAG, "Tarhi challenge and Raat Mehfil state refreshed")
+            com.example.ui.components.BaitBaziManager.rotateDailyOpener(context)
+            val currentRitu = com.example.ui.components.RituChakraManager.resolveCurrentSeason()
+            val wallpaperSet = com.example.util.WallpaperSchedulerManager.runScheduledWallpaperUpdate(
+                context = context,
+                database = database,
+                force = false
+            )
+            Log.d(TAG, "Feature state refreshed (ritu=${currentRitu.id}, autoWallpaperSet=$wallpaperSet)")
         } catch (e: Exception) {
             Log.w(TAG, "Feature state refresh error: ${e.message}")
         }
 
-        // 5. Synchronize Offline Vault with Cloud Database
-        try {
-            val syncResult = repository.syncOfflineVaultWithCloud()
-            syncResult.onSuccess { count ->
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        context.applicationContext,
-                        "Offline vault successfully synchronized with the cloud database! ☁️✨ ($count verses verified)",
-                        Toast.LENGTH_LONG
-                    ).show()
+        // 5. Synchronize Offline Vault with Cloud Database (only when signed in with Google)
+        if (isAuthenticated) {
+            try {
+                val syncResult = repository.syncOfflineVaultWithCloud()
+                syncResult.onSuccess { count ->
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            context.applicationContext,
+                            "Offline vault successfully synchronized with the cloud database! ☁️✨ ($count verses verified)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    Log.d(TAG, "Offline vault successfully synchronized with cloud database ($count verses)")
                 }
-                Log.d(TAG, "Offline vault successfully synchronized with cloud database ($count verses)")
+            } catch (e: Exception) {
+                Log.w(TAG, "Vault cloud sync note: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Vault cloud sync note: ${e.message}")
         }
 
         // 6. Automated Background In-App Updates Check

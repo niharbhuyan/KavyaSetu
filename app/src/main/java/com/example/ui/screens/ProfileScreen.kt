@@ -84,6 +84,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,16 +105,15 @@ import com.example.data.model.Emotion
 import com.example.data.model.Language
 import com.example.data.model.Shayari
 import com.example.data.model.UserActivityItem
+import androidx.credentials.CredentialManager
+import com.example.firebase.onGoogleSignInClicked
+import com.example.firebase.signOutWithCredentialClear
 import com.example.ui.MainViewModel
 import com.example.ui.components.AudioReciter
 import com.example.ui.components.CardStudioDialog
-import com.example.ui.components.ChangePasswordDialog
 import com.example.ui.components.DeleteAccountDialog
 import com.example.ui.components.EditProfileDialog
-import com.example.ui.components.ForgotPasswordDialog
 import com.example.ui.components.ShayariCard
-import com.example.ui.components.SignInDialog
-import com.example.ui.components.SignUpDialog
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.DeepMidnight
 import com.example.ui.theme.MysticTeal
@@ -130,6 +130,7 @@ fun ProfileScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val profile by viewModel.userProfile.collectAsStateWithLifecycle()
     val savedShayaris by viewModel.savedShayaris.collectAsStateWithLifecycle()
     val activities by viewModel.userActivities.collectAsStateWithLifecycle()
@@ -140,6 +141,8 @@ fun ProfileScreen(
     val allShayaris by viewModel.allShayaris.collectAsStateWithLifecycle()
     val readingProgress by viewModel.readingProgress.collectAsStateWithLifecycle()
     val generatedHistory by viewModel.generatedPoemHistory.collectAsStateWithLifecycle()
+    val recentEvaluations by viewModel.recentEvaluations.collectAsStateWithLifecycle()
+    val recentSemanticSearches by viewModel.recentSemanticSearches.collectAsStateWithLifecycle()
     val dailyPickNotificationEnabled by viewModel.dailyPickNotificationEnabled.collectAsStateWithLifecycle()
     val poetryFontSizeSp by viewModel.poetryFontSizeSp.collectAsStateWithLifecycle()
     val poetryLineHeightMult by viewModel.poetryLineHeightMult.collectAsStateWithLifecycle()
@@ -156,14 +159,12 @@ fun ProfileScreen(
     var shayariForAnthologyPicker by remember { mutableStateOf<Shayari?>(null) }
 
     // Dialog state controllers
-    var showSignInDialog by remember { mutableStateOf(false) }
-    var showSignUpDialog by remember { mutableStateOf(false) }
-    var showForgotPasswordDialog by remember { mutableStateOf(false) }
-    var showChangePasswordDialog by remember { mutableStateOf(false) }
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
     var showPlayStoreMediaKitDialog by remember { mutableStateOf(false) }
     var showBetaTestingDialog by remember { mutableStateOf(false) }
+    var isGoogleSignInBusy by remember { mutableStateOf(false) }
+    var googleSignInError by remember { mutableStateOf<String?>(null) }
 
     if (showCreateAnthologyDialog) {
         CreateAnthologyDialog(
@@ -205,63 +206,6 @@ fun ProfileScreen(
         )
     }
 
-    if (showSignInDialog) {
-        SignInDialog(
-            isLoading = isAuthLoading,
-            onDismiss = { showSignInDialog = false },
-            onSignIn = { email, pass ->
-                viewModel.signInWithEmail(email, pass)
-                showSignInDialog = false
-            },
-            onNavigateToSignUp = {
-                showSignInDialog = false
-                showSignUpDialog = true
-            },
-            onForgotPassword = {
-                showSignInDialog = false
-                showForgotPasswordDialog = true
-            }
-        )
-    }
-
-    if (showSignUpDialog) {
-        SignUpDialog(
-            isLoading = isAuthLoading,
-            onDismiss = { showSignUpDialog = false },
-            onSignUp = { email, pass, name, penName ->
-                viewModel.signUpWithEmail(email, pass, name, penName)
-                showSignUpDialog = false
-            },
-            onNavigateToSignIn = {
-                showSignUpDialog = false
-                showSignInDialog = true
-            }
-        )
-    }
-
-    if (showForgotPasswordDialog) {
-        ForgotPasswordDialog(
-            isLoading = isAuthLoading,
-            initialEmail = profile.email ?: "",
-            onDismiss = { showForgotPasswordDialog = false },
-            onSendReset = { email ->
-                viewModel.sendPasswordReset(email)
-                showForgotPasswordDialog = false
-            }
-        )
-    }
-
-    if (showChangePasswordDialog) {
-        ChangePasswordDialog(
-            isLoading = isAuthLoading,
-            onDismiss = { showChangePasswordDialog = false },
-            onUpdatePassword = { newPass ->
-                viewModel.updatePassword(newPass)
-                showChangePasswordDialog = false
-            }
-        )
-    }
-
     if (showEditProfileDialog) {
         EditProfileDialog(
             currentProfile = profile,
@@ -269,7 +213,11 @@ fun ProfileScreen(
             onSave = { updated ->
                 viewModel.updateUserProfile(updated)
                 showEditProfileDialog = false
-                Toast.makeText(context, "Profile updated successfully!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    if (profile.isGuest) "Profile saved locally!" else "Profile updated and synced to Firestore!",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         )
     }
@@ -279,7 +227,9 @@ fun ProfileScreen(
             isLoading = isAuthLoading,
             onDismiss = { showDeleteAccountDialog = false },
             onConfirmDelete = {
-                viewModel.deleteAccount()
+                viewModel.deleteAccount {
+                    signOutWithCredentialClear(context, scope)
+                }
                 showDeleteAccountDialog = false
             }
         )
@@ -545,6 +495,97 @@ fun ProfileScreen(
                             label = "Saved",
                             testTag = "metric_saved_count"
                         )
+                    }
+                }
+            }
+        }
+
+        // Optional Google Sign-In Card (shown when browsing in Local Guest Mode)
+        if (profile.isGuest) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth().testTag("optional_google_signin_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Optional Google Cloud Sync",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = AntiqueGold
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = AntiqueGold.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    text = "OPTIONAL",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AntiqueGold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Sign-in is completely optional. All local reading, 4K Studio, 3D Mehfil, and Gemini AI Auto-Publishing work without an account. Sign in with Google anytime to enable encrypted Firestore backup across devices.",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (googleSignInError != null) {
+                            Text(
+                                text = googleSignInError!!,
+                                fontSize = 12.sp,
+                                color = VelvetRose
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                isGoogleSignInBusy = true
+                                googleSignInError = null
+                                onGoogleSignInClicked(
+                                    context = context,
+                                    credentialManager = CredentialManager.create(context),
+                                    onAuthSuccess = {
+                                        isGoogleSignInBusy = false
+                                        Toast.makeText(context, "Signed in with Google! Cloud sync active.", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onAuthError = { err ->
+                                        isGoogleSignInBusy = false
+                                        googleSignInError = err
+                                    },
+                                    scope = scope,
+                                    onAuthCancelled = {
+                                        isGoogleSignInBusy = false
+                                    }
+                                )
+                            },
+                            enabled = !isGoogleSignInBusy,
+                            colors = ButtonDefaults.buttonColors(containerColor = AntiqueGold, contentColor = DeepMidnight),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("profile_google_sign_in_button")
+                        ) {
+                            if (isGoogleSignInBusy) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = DeepMidnight)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Connecting Google Account...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Sign in with Google (Optional)", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
@@ -1199,7 +1240,7 @@ fun ProfileScreen(
                 )
             }
 
-            // Firebase Auth Status Overview
+            // Firebase Auth + SQLite & Firestore Status Overview
             item {
                 Card(
                     shape = RoundedCornerShape(22.dp),
@@ -1214,23 +1255,23 @@ fun ProfileScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "Firebase Auth Status",
+                                    text = "Google Identity & Cloud Sync",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = AntiqueGold
                                 )
                                 Text(
-                                    text = if (profile.isGuest) "Unauthenticated Guest Session" else "Authenticated Cloud Account",
+                                    text = "Verified Firebase Auth + Room SQLite v5 & Firestore",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (profile.isGuest) Color(0xFF4A3E1E) else Color(0xFF1E3A2A)
+                                color = if (profile.isGuest) AntiqueGold.copy(alpha = 0.2f) else Color(0xFF1E3A2A)
                             ) {
                                 Text(
-                                    text = if (profile.isGuest) "GUEST" else "FIREBASE AUTH",
+                                    text = if (profile.isGuest) "LOCAL MODE" else "GOOGLE AUTH",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (profile.isGuest) AntiqueGold else Color(0xFF81C784),
@@ -1242,122 +1283,86 @@ fun ProfileScreen(
                         HorizontalDivider(color = AntiqueGold.copy(alpha = 0.2f))
 
                         AccountDetailRow(
-                            label = "Poet UID",
-                            value = profile.uid.take(16) + if (profile.uid.length > 16) "..." else ""
+                            label = "Poet Mode",
+                            value = if (profile.isGuest) "Guest (Sign-In Optional)" else profile.uid.take(16) + if (profile.uid.length > 16) "..." else ""
                         )
 
                         AccountDetailRow(
-                            label = "Registered Email",
-                            value = profile.email ?: "None (Guest mode)"
+                            label = "Google Account",
+                            value = if (profile.isGuest) "Not linked (Local SQLite)" else (profile.email ?: "Verified Google Identity")
                         )
 
                         AccountDetailRow(
                             label = "Auth Provider",
-                            value = when (profile.authProvider) {
-                                "password" -> "Firebase Email & Password"
-                                "google" -> "Google Identity Services"
-                                else -> "Anonymous / Local Guest"
-                            }
+                            value = if (profile.isGuest) "Optional Google Sign-In" else "Google Sign-In (Credential Manager)"
                         )
 
                         AccountDetailRow(
-                            label = "Email Verified",
-                            value = if (profile.isGuest) "N/A" else if (profile.isEmailVerified) "Verified ✓" else "Unverified ⚠️"
+                            label = "Local SQL Database",
+                            value = "${allShayaris.size} poems • ${recentEvaluations.size} AI rubrics • ${recentSemanticSearches.size} searches"
                         )
-
-                        if (!profile.isGuest && !profile.isEmailVerified) {
-                            OutlinedButton(
-                                onClick = { viewModel.sendEmailVerification() },
-                                modifier = Modifier.fillMaxWidth().testTag("send_email_verification_button")
-                            ) {
-                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Resend Email Verification Link")
-                            }
-                        }
                     }
                 }
             }
 
-            // Authentication Actions: Sign In / Register OR Manage Account
-            if (profile.isGuest) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.4f))
-                    ) {
-                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                text = "Sign In to Sync Your Poetry",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = VelvetRose
-                            )
-                            Text(
-                                text = "Connect your account using Firebase Authentication to securely back up your saved verses, synchronized across devices, and share under your recognized pen name.",
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+            // Session Controls (Optional Sign-In or Signed-In Actions)
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = if (profile.isGuest) "Optional Cloud Backup" else "Account & Cloud Session",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = AntiqueGold
+                        )
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        if (profile.isGuest) {
+                            Button(
+                                onClick = {
+                                    isGoogleSignInBusy = true
+                                    googleSignInError = null
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = CredentialManager.create(context),
+                                        onAuthSuccess = {
+                                            isGoogleSignInBusy = false
+                                            Toast.makeText(context, "Signed in with Google!", Toast.LENGTH_SHORT).show()
+                                        },
+                                        onAuthError = { err ->
+                                            isGoogleSignInBusy = false
+                                            googleSignInError = err
+                                        },
+                                        scope = scope,
+                                        onAuthCancelled = { isGoogleSignInBusy = false }
+                                    )
+                                },
+                                enabled = !isGoogleSignInBusy,
+                                colors = ButtonDefaults.buttonColors(containerColor = AntiqueGold, contentColor = DeepMidnight),
+                                modifier = Modifier.fillMaxWidth().testTag("tab_google_sign_in_button")
                             ) {
-                                Button(
-                                    onClick = { showSignInDialog = true },
-                                    colors = ButtonDefaults.buttonColors(containerColor = AntiqueGold, contentColor = DeepMidnight),
-                                    modifier = Modifier.weight(1f).testTag("profile_signin_button")
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Sign In")
-                                }
-
-                                OutlinedButton(
-                                    onClick = { showSignUpDialog = true },
-                                    modifier = Modifier.weight(1f).testTag("profile_signup_button")
-                                ) {
-                                    Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Register")
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Logged-in Account Management actions
-                item {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "Account Security & Credentials",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = AntiqueGold
-                            )
-
-                            OutlinedButton(
-                                onClick = { showChangePasswordDialog = true },
-                                modifier = Modifier.fillMaxWidth().testTag("change_password_button")
-                            ) {
-                                Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Change Firebase Password")
+                                Text(if (isGoogleSignInBusy) "Signing in..." else "Sign in with Google", fontWeight = FontWeight.Bold)
                             }
-
+                        } else {
                             OutlinedButton(
-                                onClick = { viewModel.signOut() },
+                                onClick = {
+                                    signOutWithCredentialClear(
+                                        context = context,
+                                        scope = scope,
+                                        onSignOutComplete = {
+                                            Toast.makeText(context, "Switched to Local Guest Mode", Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                },
                                 modifier = Modifier.fillMaxWidth().testTag("sign_out_button")
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Sign Out of Firebase")
+                                Text("Sign Out of Google Account")
                             }
 
                             Button(
@@ -1367,7 +1372,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(16.dp), tint = VelvetRose)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Delete Firebase Account")
+                                Text("Delete Cloud Account")
                             }
                         }
                     }

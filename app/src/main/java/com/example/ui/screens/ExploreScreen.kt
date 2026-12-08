@@ -72,6 +72,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.AudioReciter
 import com.example.ui.components.CardStudioDialog
 import com.example.ui.components.CategorizePoemDialog
+import com.example.ui.components.SemanticSearchSection
 import com.example.ui.components.ShayariCard
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.DeepMidnight
@@ -107,10 +108,56 @@ fun ExploreScreen(
     val poetryFontSizeSp by viewModel.poetryFontSizeSp.collectAsStateWithLifecycle()
     val poetryLineHeightMult by viewModel.poetryLineHeightMult.collectAsStateWithLifecycle()
     val poetryFontFamilyType by viewModel.poetryFontFamilyType.collectAsStateWithLifecycle()
+    val isSemanticSearching by viewModel.isSemanticSearching.collectAsStateWithLifecycle()
+    val semanticSearchResponse by viewModel.semanticSearchResponse.collectAsStateWithLifecycle()
+    val semanticSearchError by viewModel.semanticSearchError.collectAsStateWithLifecycle()
+    val recentSemanticSearches by viewModel.recentSemanticSearches.collectAsStateWithLifecycle()
 
     var cardStudioShayari by remember { mutableStateOf<Shayari?>(null) }
     var categorizeShayari by remember { mutableStateOf<Shayari?>(null) }
+    var showKaviDarbar by remember { mutableStateOf(false) }
+    var showKavyaJugalbandi by remember { mutableStateOf(false) }
+    var jugalbandiPersona by remember { mutableStateOf("Mirza Ghalib") }
+    var jugalbandiLang by remember { mutableStateOf("hindi") }
     val focusManager = LocalFocusManager.current
+
+    if (showKaviDarbar) {
+        com.example.ui.components.KaviDarbarDialog(
+            allShayaris = shayaris,
+            audioReciter = audioReciter,
+            onSelectPoetFilter = { poetTakhallus ->
+                viewModel.onSearchPoetSelected(poetTakhallus)
+            },
+            onOpenJugalbandiWithPoet = { poetProfile ->
+                showKaviDarbar = false
+                jugalbandiPersona = poetProfile.fullName
+                jugalbandiLang = poetProfile.languageCode
+                showKavyaJugalbandi = true
+            },
+            onDismiss = { showKaviDarbar = false }
+        )
+    }
+
+    if (showKavyaJugalbandi) {
+        val initialSeed = shayaris.firstOrNull()?.lines ?: ""
+        com.example.ui.components.KavyaJugalbandiDialog(
+            initialSeedLines = initialSeed,
+            initialLanguage = jugalbandiLang,
+            initialPersona = jugalbandiPersona,
+            audioReciter = audioReciter,
+            onPublishJugalbandi = { combinedLines, en, hi, or, lang, persona ->
+                viewModel.publishJugalbandiShayari(
+                    combinedLines = combinedLines,
+                    translationEn = en,
+                    translationHi = hi,
+                    translationOr = or,
+                    language = lang,
+                    persona = persona
+                )
+            },
+            onDismiss = { showKavyaJugalbandi = false }
+        )
+    }
 
     if (categorizeShayari != null) {
         CategorizePoemDialog(
@@ -228,6 +275,25 @@ fun ExploreScreen(
             }
         }
 
+        // 1.5 Smart Semantic Search & Match (Gemini AI)
+        item {
+            SemanticSearchSection(
+                currentQuery = searchQuery,
+                isSearching = isSemanticSearching,
+                response = semanticSearchResponse,
+                errorMessage = semanticSearchError,
+                recentSemanticSearches = recentSemanticSearches,
+                onTriggerSemanticSearch = { q ->
+                    viewModel.onSearchQueryChanged(q)
+                    viewModel.runSmartSemanticSearch(q)
+                    focusManager.clearFocus()
+                },
+                onClearSemanticSearch = { viewModel.clearSemanticSearch() },
+                onOpenShayari = { poem -> viewModel.openShayariDetail(poem) },
+                onReciteShayari = { lines, lang -> audioReciter.speak(lines, lang) }
+            )
+        }
+
         // 2. Language Quick Filter Chips (Urdu, Hindi, Odia, English)
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -285,7 +351,7 @@ fun ExploreScreen(
             }
         }
 
-        // 3. Popular Poet Filter Chips (Mirza Ghalib, Faiz, Meer, Iqbal, etc.)
+        // 3. Popular Poet Filter Chips (Mirza Ghalib, Faiz, Meer, Iqbal, Kabisurya, Meher, etc.)
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -294,17 +360,25 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "✍️ Filter by Poet (शायर / شعراء)",
+                        text = "✍️ Filter by Poet (शायर / କବି)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = AntiqueGold
                     )
-                    if (selectedSearchPoet != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
-                            onClick = { viewModel.onSearchPoetSelected(null) },
-                            modifier = Modifier.testTag("reset_poet_filter_btn")
+                            onClick = { showKaviDarbar = true },
+                            modifier = Modifier.testTag("explore_open_kavi_darbar_btn")
                         ) {
-                            Text("All Poets", color = VelvetRose, fontSize = 11.sp)
+                            Text("🏛️ Kavi Darbar", color = AntiqueGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (selectedSearchPoet != null) {
+                            TextButton(
+                                onClick = { viewModel.onSearchPoetSelected(null) },
+                                modifier = Modifier.testTag("reset_poet_filter_btn")
+                            ) {
+                                Text("All Poets", color = VelvetRose, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
@@ -314,9 +388,9 @@ fun ExploreScreen(
                     modifier = Modifier.fillMaxWidth().testTag("poet_filter_chips_row")
                 ) {
                     val popularPoets = listOf(
-                        "Mirza Ghalib", "Faiz Ahmad Faiz", "Meer Taqi Meer", "Allama Iqbal",
-                        "Rahat Indori", "Jaun Elia", "Kabisurya Baladev Kartha", "Dushyant Kumar",
-                        "Parveen Shakir", "Sahir Ludhianvi", "Ahmad Faraz"
+                        "Mirza Ghalib", "Kabisurya Baladev Rath", "Faiz Ahmad Faiz", "Gangadhar Meher",
+                        "Meer Taqi Meer", "Allama Iqbal", "Gopabandhu Das", "Rabindranath Tagore",
+                        "Rahat Indori", "Jaun Elia", "Dushyant Kumar", "Parveen Shakir", "Sahir Ludhianvi"
                     )
                     items(popularPoets) { poetName ->
                         val isSelected = selectedSearchPoet == poetName
@@ -544,18 +618,34 @@ fun ExploreScreen(
             items = shayaris,
             key = { _, it -> it.id }
         ) { index, shayari ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val cachedMap by viewModel.cachedTranslationsMap.collectAsStateWithLifecycle()
+            val activeOverrides by viewModel.activeCardLanguageOverride.collectAsStateWithLifecycle()
+            val translatingKeys by viewModel.translatingCardKeys.collectAsStateWithLifecycle()
+            val cardTranslations = cachedMap[shayari.id].orEmpty()
+            val cardLangOverride = activeOverrides[shayari.id]
+            val busyLang = listOf("en", "hi", "or").firstOrNull { code ->
+                translatingKeys.contains("${shayari.id}_$code")
+            }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ShayariCard(
                     shayari = shayari,
                     onLikeClick = { viewModel.toggleLike(shayari) },
                     onSaveClick = { viewModel.toggleSave(shayari) },
                     onDownloadClick = { viewModel.toggleDownload(shayari) },
+                    onCardClick = { viewModel.openShayariDetail(shayari) },
                     onReciteClick = { lines, lang -> audioReciter.speak(lines, lang) },
                     onOpenCardStudio = { cardStudioShayari = it },
                     poetryFontSizeSp = poetryFontSizeSp,
                     poetryLineHeightMult = poetryLineHeightMult,
                     poetryFontFamilyType = poetryFontFamilyType,
                     onEditCategoryClick = { categorizeShayari = it },
+                    cachedTranslations = cardTranslations,
+                    activeLangOverride = cardLangOverride,
+                    isTranslatingLangCode = busyLang,
+                    onRequestTranslation = { targetCode ->
+                        viewModel.requestOnDemandTranslation(shayari, targetCode, context)
+                    },
                     onAnalyzeWithGemini = {
                         viewModel.analyzeWithHighThinking(it.lines, it.language)
                         onNavigateToAiStudio()

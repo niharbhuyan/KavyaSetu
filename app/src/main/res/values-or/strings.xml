@@ -1,0 +1,45 @@
+<resources>
+    <string name="app_name">କାବ୍ୟ ସେତୁ</string>
+    <string name="app_subtitle_4k">4K ଅଲ୍ଟ୍ରା HD • AI ଅଟୋ-ସିଙ୍କ୍ • ବହୁଭାଷୀ</string>
+    <string name="widget_name">କାବ୍ୟ ସେତୁ ଦୈନିକ କବିତା</string>
+    <string name="widget_header_title">କାବ୍ୟ ସେତୁ • ଆଜିର କବିତା</string>
+    <string name="widget_description">ଆପଣଙ୍କ ହୋମ୍ ସ୍କ୍ରିନରେ ଆଜିର ଶ୍ରେଷ୍ଠ କବିତା ଏବଂ ଶାୟରୀ ପ୍ରଦର୍ଶନ କରେ।</string>
+    <string name="widget_title">କାବ୍ୟ ସେତୁ • ଆଜିର କବିତା</string>
+    <string name="widget_refresh">ରିଫ୍ରେଶ୍</string>
+    <string name="widget_open_app">ଆପ୍‌ରେ ପଢ଼ନ୍ତୁ</string>
+    <string name="daily_notification_channel_name">ଦୈନିକ କବିତା ଓ ଶାୟରୀ</string>
+    <string name="daily_notification_channel_desc">ଘଣ୍ଟା ପ୍ରତି କ୍ଲାଉଡ୍ ସିଙ୍କ୍ ଏବଂ ଦୈନିକ କବିତା ବିଜ୍ଞପ୍ତି</string>
+    <string name="music_notification_channel_name">କବିତା ପୃଷ୍ଠଭୂମି ସଙ୍ଗୀତ</string>
+    <string name="music_notification_channel_desc">କବିତା ପଠନ ପାଇଁ ତାନପୁରା ଏବଂ ବଂଶୀ ଧ୍ୱନି</string>
+    <!-- Navigation Tabs -->
+    <string name="nav_feed">ଫିଡ୍</string>
+    <string name="nav_explore">ଅନ୍ୱେଷଣ</string>
+    <string name="nav_ai_studio">AI ଷ୍ଟୁଡିଓ</string>
+    <string name="nav_vault">ଭଲ୍ଟ</string>
+    <string name="nav_profile">ପ୍ରୋଫାଇଲ୍</string>
+    <!-- Multi-Language UI & Search -->
+    <string name="ui_language_label">ଆପ୍ ଭାଷା</string>
+    <string name="ui_language_sub">ତୁରନ୍ତ UI ଭାଷା ବଦଳାନ୍ତୁ (EN • हिन्दी • ଓଡ଼ିଆ)</string>
+    <string name="search_placeholder_multilang">କବିତା, କବି, ଭାବନା କିମ୍ବା ଲିପି ଖୋଜନ୍ତୁ…</string>
+    <string name="lang_filter_all">ସମସ୍ତ ଭାଷା</string>
+    <string name="lang_filter_en">English (ଇଂରାଜୀ)</string>
+    <string name="lang_filter_hi">हिन्दी (ହିନ୍ଦୀ)</string>
+    <string name="lang_filter_or">ଓଡ଼ିଆ</string>
+    <string name="lang_filter_ur">اردو (ଉର୍ଦ୍ଦୁ)</string>
+    <!-- Canonical Categories -->
+    <string name="category_all">ସମସ୍ତ ବିഭാഗ</string>
+    <string name="category_love">ପ୍ରେମ ଓ ରୋମାନ୍ସ</string>
+    <string name="category_nature">ପ୍ରକୃତି</string>
+    <string name="category_sorrow">ବିରହ ଓ ବେଦନା</string>
+    <string name="category_inspiration">ପ୍ରେରଣା</string>
+    <string name="category_mystic">ସୁଫି ଓ ଆଧ୍ୟାତ୍ମିକ</string>
+    <string name="category_friendship">ବନ୍ଧୁତା</string>
+    <string name="category_life">ଜୀବନ</string>
+    <string name="category_philosophy">ଦର୍ଶନ</string>
+    <!-- Multi-Language Schema Actions -->
+    <string name="schema_translations_header">ବହୁଭାଷୀ ଅନୁବାଦ କ୍ୟାସ୍ (EN • HI • OR)</string>
+    <string name="on_demand_translate_btn">AI ଅନୁବାଦ ଓ ସେଭ୍</string>
+    <string name="translated_cached_badge">ରୁମ୍ କ୍ୟାସ୍</string>
+    <string name="translated_ai_badge">Gemini AI କ୍ୟାସ୍</string>
+    <string name="auto_sync_language_buckets">ଭାଷା କ୍ୟାଟାଲଗ୍ ଅଟୋ-ସିଙ୍କ୍</string>
+</resources>

@@ -87,6 +87,7 @@ import com.example.ui.theme.MysticTealSoft
 import com.example.ui.theme.SoftGold
 import com.example.ui.theme.VelvetRose
 import com.example.util.SocialShareHelper
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -974,6 +975,99 @@ fun AccountPreferencesSection(
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Sync & Refresh Now (Manual Trigger)", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Automated 4K Kavya Lock-Screen Wallpaper Scheduler Card
+        var isWallpaperScheduleEnabled by remember {
+            mutableStateOf(com.example.util.WallpaperSchedulerManager.isAutoScheduleEnabled(context))
+        }
+        var selectedWallpaperTheme by remember {
+            mutableStateOf(com.example.util.WallpaperSchedulerManager.getThemeMode(context))
+        }
+        var lastWallpaperSummary by remember {
+            mutableStateOf(com.example.util.WallpaperSchedulerManager.getLastAppliedSummary(context))
+        }
+        val wallpaperScope = androidx.compose.runtime.rememberCoroutineScope()
+
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.35f)),
+            modifier = Modifier.testTag("card_wallpaper_scheduler")
+        ) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "4K Kavya Wallpaper Scheduler",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = AntiqueGold
+                        )
+                        Text(
+                            text = lastWallpaperSummary,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = isWallpaperScheduleEnabled,
+                        onCheckedChange = { checked ->
+                            isWallpaperScheduleEnabled = checked
+                            com.example.util.WallpaperSchedulerManager.setAutoScheduleEnabled(context, checked)
+                        },
+                        colors = SwitchDefaults.colors(checkedThumbColor = DeepMidnight, checkedTrackColor = AntiqueGold),
+                        modifier = Modifier.testTag("profile_wallpaper_scheduler_switch")
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    com.example.util.KavyaWallpaperTheme.entries.forEach { theme ->
+                        FilterChip(
+                            selected = selectedWallpaperTheme == theme,
+                            onClick = {
+                                selectedWallpaperTheme = theme
+                                com.example.util.WallpaperSchedulerManager.setThemeMode(context, theme)
+                            },
+                            label = { Text(theme.label.substringBefore(" "), fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AntiqueGold,
+                                selectedLabelColor = DeepMidnight
+                            )
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        wallpaperScope.launch {
+                            val ok = com.example.util.WallpaperSchedulerManager.runScheduledWallpaperUpdate(
+                                context = context,
+                                database = com.example.data.local.AppDatabase.getDatabase(context),
+                                force = true
+                            )
+                            lastWallpaperSummary = com.example.util.WallpaperSchedulerManager.getLastAppliedSummary(context)
+                            Toast.makeText(
+                                context,
+                                if (ok) "4K ${selectedWallpaperTheme.label} wallpaper applied to Lock Screen!" else "Unable to apply wallpaper right now",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    border = BorderStroke(1.dp, AntiqueGold),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("profile_apply_scheduled_wallpaper_btn")
+                ) {
+                    Text("Apply 4K Scheduled Wallpaper Now", color = AntiqueGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }

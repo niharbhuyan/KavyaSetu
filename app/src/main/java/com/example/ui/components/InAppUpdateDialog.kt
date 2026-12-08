@@ -125,13 +125,13 @@ fun InAppUpdateDialog(
                         }
                         Column {
                             Text(
-                                text = "New Version Available",
+                                text = if (updateInfo.isUpdateAvailable) "New Version Available" else "Up to Date • Auto-Updates On",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = AntiqueGold
                             )
                             Text(
-                                text = "काव्यसेतु नया संस्करण • ${updateInfo.latestVersionName}",
+                                text = "काव्यसेतु • ${updateInfo.latestVersionName}",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

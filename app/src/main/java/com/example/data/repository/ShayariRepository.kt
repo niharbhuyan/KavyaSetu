@@ -3,12 +3,19 @@ package com.example.data.repository
 import android.content.Context
 import android.util.Log
 import com.example.data.local.AppDatabase
+import com.example.data.local.ContentTranslationEntity
+import com.example.data.local.LanguageBucketCount
+import com.example.data.local.PoeticEvaluationEntity
+import com.example.data.local.SemanticSearchLogEntity
 import com.example.data.local.ShayariDao
 import com.example.data.local.ShayariEntity
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.ActivityType
 import com.example.data.model.Emotion
 import com.example.data.model.Language
+import com.example.data.model.PoeticRubricResult
+import com.example.data.model.SemanticSearchHistoryEntry
+import com.example.data.model.SemanticSearchResponse
 import com.example.data.model.Shayari
 import com.example.data.model.UserActivityItem
 import com.example.data.model.UserProfile
@@ -16,6 +23,7 @@ import com.example.data.model.VaultItemUploadStatus
 import com.example.data.model.VaultSyncProgressState
 import com.example.data.remote.FirebaseService
 import com.example.data.remote.GeminiClient
+import com.example.firebase.MehfilRoom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +132,33 @@ class ShayariRepository(
     val distinctPoets: Flow<List<String>> = dao.getDistinctPoets()
     val distinctLanguages: Flow<List<String>> = dao.getDistinctLanguages()
 
+    val recentEvaluations: Flow<List<PoeticRubricResult>> = dao.getRecentEvaluations().map { list ->
+        list.map { it.toDomain() }
+    }
+    val averageEvaluationScore: Flow<Float?> = dao.getAverageEvaluationScore()
+
+    val recentSemanticSearches: Flow<List<SemanticSearchHistoryEntry>> = dao.getRecentSemanticSearches().map { list ->
+        list.map { it.toDomain() }
+    }
+
+    // --- Multi-Language Schema (en / hi / or) & Categorized Language Buckets ---
+    val languageCatalogCounts: Flow<Map<String, Int>> = dao.getLanguageCatalogCounts().map { rows ->
+        rows.associate { it.language.lowercase() to it.count }
+    }
+
+    val allCachedTranslations: Flow<Map<String, List<ContentTranslationEntity>>> =
+        dao.getAllTranslations().map { rows ->
+            rows.groupBy { it.shayariId }
+        }
+
+    fun getShayarisByLanguageAndCategory(languageCode: String, categoryId: String): Flow<List<Shayari>> =
+        dao.getShayarisByLanguageAndCategory(languageCode, categoryId).map { list ->
+            list.map { it.toDomain() }
+        }
+
+    fun observeTranslationsForShayari(shayariId: String): Flow<List<ContentTranslationEntity>> =
+        dao.getTranslationsForShayari(shayariId)
+
     fun getUserProfile(uid: String): Flow<UserProfile?> =
         dao.getUserProfile(uid).map { it?.toDomain() }
 
@@ -141,6 +176,197 @@ class ShayariRepository(
             seeds.filter { it.isSaved }.forEach { seed ->
                 dao.insertShayari(ShayariEntity.fromDomain(seed))
             }
+        }
+        // Populate Room content_translations table (en, hi, or) from embedded translations
+        seedMultiLanguageTranslationsTable(seeds)
+    }
+
+    /**
+     * Populates the `content_translations` table from any embedded English (`en`), Hindi (`hi`),
+     * and Odia (`or`) text on [shayaris] so every curated poem has structured multi-language rows.
+     */
+    suspend fun seedMultiLanguageTranslationsTable(shayaris: List<Shayari>) = withContext(Dispatchers.IO) {
+        val rows = mutableListOf<ContentTranslationEntity>()
+        val now = System.currentTimeMillis()
+        for (poem in shayaris) {
+            val primaryLang = poem.language.lowercase()
+            val defaultTitle = poem.lines.lines().firstOrNull()?.take(44)?.trim().orEmpty().ifBlank { poem.author }
+
+            // 1. Primary language row
+            val primaryCode = when (primaryLang) {
+                "hindi", "hi" -> "hi"
+                "odia", "or" -> "or"
+                "english", "en" -> "en"
+                else -> null
+            }
+            if (primaryCode != null && poem.lines.isNotBlank()) {
+                rows.add(
+                    ContentTranslationEntity(
+                        shayariId = poem.id,
+                        languageCode = primaryCode,
+                        primaryLanguage = primaryLang,
+                        category = poem.category.lowercase(),
+                        title = defaultTitle,
+                        body = poem.lines,
+                        script = when (primaryCode) {
+                            "hi" -> "Deva"
+                            "or" -> "Orya"
+                            else -> "Latn"
+                        },
+                        isMachineTranslated = false,
+                        updatedAt = now
+                    )
+                )
+            }
+
+            // 2. Embedded English translation row ("en")
+            if (poem.translationEnglish.isNotBlank()) {
+                rows.add(
+                    ContentTranslationEntity(
+                        shayariId = poem.id,
+                        languageCode = "en",
+                        primaryLanguage = primaryLang,
+                        category = poem.category.lowercase(),
+                        title = poem.translationEnglish.lines().firstOrNull()?.take(44)?.trim().orEmpty().ifBlank { defaultTitle },
+                        body = poem.translationEnglish,
+                        script = "Latn",
+                        isMachineTranslated = false,
+                        updatedAt = now
+                    )
+                )
+            }
+
+            // 3. Embedded Hindi translation row ("hi")
+            if (poem.translationHindi.isNotBlank()) {
+                rows.add(
+                    ContentTranslationEntity(
+                        shayariId = poem.id,
+                        languageCode = "hi",
+                        primaryLanguage = primaryLang,
+                        category = poem.category.lowercase(),
+                        title = poem.translationHindi.lines().firstOrNull()?.take(44)?.trim().orEmpty().ifBlank { defaultTitle },
+                        body = poem.translationHindi,
+                        script = "Deva",
+                        isMachineTranslated = false,
+                        updatedAt = now
+                    )
+                )
+            }
+
+            // 4. Embedded Odia translation row ("or")
+            if (poem.translationOdia.isNotBlank()) {
+                rows.add(
+                    ContentTranslationEntity(
+                        shayariId = poem.id,
+                        languageCode = "or",
+                        primaryLanguage = primaryLang,
+                        category = poem.category.lowercase(),
+                        title = poem.translationOdia.lines().firstOrNull()?.take(44)?.trim().orEmpty().ifBlank { defaultTitle },
+                        body = poem.translationOdia,
+                        script = "Orya",
+                        isMachineTranslated = false,
+                        updatedAt = now
+                    )
+                )
+            }
+        }
+        if (rows.isNotEmpty()) {
+            dao.upsertTranslations(rows)
+        }
+    }
+
+    /**
+     * Resolves a localized translation for [shayari] in [targetLangCode] (`"en"`, `"hi"`, `"or"`):
+     * 1. Checks Room `content_translations` first (O(1) local cache hit).
+     * 2. Checks embedded `translationEnglish` / `translationHindi` / `translationOdia` fields.
+     * 3. Invokes Gemini AI (`GeminiClient.translateShayariToTargetLanguage`) on-demand and persists
+     *    the translated row into Room `content_translations` (`isMachineTranslated = true`).
+     */
+    suspend fun resolveOrFetchTranslation(
+        shayari: Shayari,
+        targetLangCode: String
+    ): Result<ContentTranslationEntity> = withContext(Dispatchers.IO) {
+        val code = when (targetLangCode.trim().lowercase()) {
+            "hi", "hindi" -> "hi"
+            "or", "odia" -> "or"
+            else -> "en"
+        }
+        // 1. Check Room cache
+        val cached = dao.getTranslationOnce(shayari.id, code)
+        if (cached != null && cached.body.isNotBlank()) {
+            return@withContext Result.success(cached)
+        }
+
+        // 2. Check embedded fields
+        val embeddedText = when (code) {
+            "en" -> if (shayari.language.equals("english", true)) shayari.lines else shayari.translationEnglish
+            "hi" -> if (shayari.language.equals("hindi", true)) shayari.lines else shayari.translationHindi
+            "or" -> if (shayari.language.equals("odia", true)) shayari.lines else shayari.translationOdia
+            else -> ""
+        }.trim()
+
+        if (embeddedText.isNotBlank()) {
+            val entity = ContentTranslationEntity(
+                shayariId = shayari.id,
+                languageCode = code,
+                primaryLanguage = shayari.language.lowercase(),
+                category = shayari.category.lowercase(),
+                title = embeddedText.lines().firstOrNull()?.take(44)?.trim().orEmpty().ifBlank { shayari.author },
+                body = embeddedText,
+                script = when (code) {
+                    "hi" -> "Deva"
+                    "or" -> "Orya"
+                    else -> "Latn"
+                },
+                isMachineTranslated = false,
+                updatedAt = System.currentTimeMillis()
+            )
+            dao.upsertTranslation(entity)
+            return@withContext Result.success(entity)
+        }
+
+        // 3. On-demand Gemini AI translation + Room cache persistence
+        val aiResult = GeminiClient.translateShayariToTargetLanguage(shayari, code)
+        aiResult.map { payload ->
+            val entity = ContentTranslationEntity(
+                shayariId = shayari.id,
+                languageCode = payload.languageCode,
+                primaryLanguage = shayari.language.lowercase(),
+                category = shayari.category.lowercase(),
+                title = payload.title,
+                body = payload.body,
+                script = payload.script,
+                isMachineTranslated = true,
+                updatedAt = System.currentTimeMillis()
+            )
+            dao.upsertTranslation(entity)
+            recordActivity(
+                ActivityType.COMPOSE,
+                "Cached ${code.uppercase()} Schema Translation",
+                "Gemini AI translated & cached ${shayari.author}'s verse into ${code.uppercase()} (${payload.script})"
+            )
+            entity
+        }
+    }
+
+    /**
+     * Fetches categorized language buckets (`english`, `hindi`, `odia`) from Firestore
+     * and upserts both `shayari_posts` and `content_translations` in Room.
+     */
+    suspend fun syncLanguageCategorizedCatalog(
+        preferredLang: String = "all",
+        category: String = "all"
+    ): Int = withContext(Dispatchers.IO) {
+        try {
+            val remoteList = firebaseService.fetchRemoteShayarisByLanguage(preferredLang, category)
+            if (remoteList.isNotEmpty()) {
+                dao.insertShayaris(remoteList.map { ShayariEntity.fromDomain(it) })
+                seedMultiLanguageTranslationsTable(remoteList)
+            }
+            remoteList.size
+        } catch (e: Exception) {
+            Log.w("ShayariRepository", "Language catalog sync note: ${e.message}")
+            0
         }
     }
 
@@ -186,6 +412,7 @@ class ShayariRepository(
             if (remoteList.isNotEmpty()) {
                 val entities = remoteList.map { ShayariEntity.fromDomain(it) }
                 dao.insertShayaris(entities)
+                seedMultiLanguageTranslationsTable(remoteList)
             }
             recordActivity(
                 ActivityType.CLOUD_SYNC,
@@ -314,6 +541,7 @@ class ShayariRepository(
                 val remoteList = firebaseService.fetchRemoteShayaris()
                 if (remoteList.isNotEmpty()) {
                     dao.insertShayaris(remoteList.map { ShayariEntity.fromDomain(it) })
+                    seedMultiLanguageTranslationsTable(remoteList)
                 }
             } catch (e: Exception) {
                 Log.w("ShayariRepository", "Remote catalog sync note: ${e.message}")
@@ -332,12 +560,10 @@ class ShayariRepository(
     }
 
     suspend fun downloadAllFavorites() = withContext(Dispatchers.IO) {
-        val saved = dao.getSavedShayaris()
-        // get first item snapshot
-        val ids = mutableListOf<String>()
-        val list = dao.getAllApprovedShayaris()
-        // Mark all saved shayaris as downloaded
-        dao.batchDownload(ids, System.currentTimeMillis())
+        val savedIds = (dao.getSavedShayaris().firstOrNull() ?: emptyList()).map { it.id }
+        if (savedIds.isNotEmpty()) {
+            dao.batchDownload(savedIds, System.currentTimeMillis())
+        }
     }
 
     suspend fun downloadAllFavorites(favIds: List<String>) = withContext(Dispatchers.IO) {
@@ -347,16 +573,15 @@ class ShayariRepository(
     }
 
     suspend fun downloadCuratedPack(packType: String) = withContext(Dispatchers.IO) {
-        val allApproved = dao.getAllApprovedShayaris()
-        // Batch download all or specific language
         val now = System.currentTimeMillis()
-        val allSeeds = getCuratedSeedShayaris().filter { it.moderationStatus == "APPROVED" }
+        val allApproved = (dao.getAllApprovedShayaris().firstOrNull() ?: emptyList()).map { it.toDomain() }
+        val pool = if (allApproved.isNotEmpty()) allApproved else getCuratedSeedShayaris().filter { it.moderationStatus == "APPROVED" }
         val targetIds = when (packType) {
-            "hindi" -> allSeeds.filter { it.language == "hindi" }.map { it.id }
-            "odia" -> allSeeds.filter { it.language == "odia" }.map { it.id }
-            "english" -> allSeeds.filter { it.language == "english" }.map { it.id }
-            "romance" -> allSeeds.filter { it.emotion == "ishq" }.map { it.id }
-            else -> allSeeds.map { it.id }
+            "hindi" -> pool.filter { it.language.equals("hindi", ignoreCase = true) }.map { it.id }
+            "odia" -> pool.filter { it.language.equals("odia", ignoreCase = true) }.map { it.id }
+            "english" -> pool.filter { it.language.equals("english", ignoreCase = true) }.map { it.id }
+            "romance" -> pool.filter { it.emotion.equals("ishq", ignoreCase = true) || it.category.equals("love", ignoreCase = true) }.map { it.id }
+            else -> pool.map { it.id }
         }
         if (targetIds.isNotEmpty()) {
             dao.batchDownload(targetIds, now)
@@ -396,27 +621,67 @@ class ShayariRepository(
     }
 
     suspend fun publishShayari(shayari: Shayari): Shayari = withContext(Dispatchers.IO) {
-        // Run automated content moderation scanner
-        val moderationResult = com.example.moderation.ContentModerator.analyze(
+        // 1. Fast local safety pre-screen
+        val localScan = com.example.moderation.ContentModerator.analyze(
             text = shayari.lines,
             author = shayari.author,
             penName = shayari.penName
         )
 
+        // 2. Automated Gemini AI Rubric & Moderation decision (zero manual moderation needed)
+        val aiRubric = GeminiClient.scoreAndDecidePoetry(
+            shayariText = shayari.lines,
+            language = shayari.language,
+            shayariId = shayari.id
+        ).getOrNull()
+
+        if (aiRubric != null) {
+            // Persist rubric log to Room SQLite + Firestore (if signed in)
+            savePoeticEvaluation(aiRubric)
+        }
+
+        val isSevereLocalRisk = localScan.severity == com.example.data.model.ModerationSeverity.HIGH_RISK
+        val isAiFlagged = aiRubric?.verdict.equals("FLAG", ignoreCase = true)
+
+        val autoApproved = !isSevereLocalRisk && !isAiFlagged
+        val finalStatus = if (autoApproved) "APPROVED" else "REJECTED"
+        val finalReason = when {
+            aiRubric != null && autoApproved ->
+                "Auto-Published by Gemini AI (${aiRubric.overallScore}/100 • ${aiRubric.verdict})"
+            aiRubric != null && !autoApproved ->
+                "Declined by AI Safety (${aiRubric.overallScore}/100): ${aiRubric.rationale}"
+            autoApproved ->
+                "Auto-Published (Automated Safety Verified)"
+            else ->
+                "Declined by Safety Filter: ${localScan.detectedIssues.joinToString("; ")}"
+        }
+
         val evaluatedShayari = shayari.copy(
-            moderationStatus = moderationResult.suggestedStatus,
-            moderationSeverity = moderationResult.severity.name,
-            moderationReason = if (moderationResult.detectedIssues.isNotEmpty()) {
-                moderationResult.detectedIssues.joinToString("; ")
+            category = aiRubric?.category?.ifBlank { shayari.category } ?: shayari.category,
+            emotion = aiRubric?.mood?.ifBlank { shayari.emotion } ?: shayari.emotion,
+            isTrending = aiRubric?.verdict.equals("FEATURE", ignoreCase = true) || shayari.isTrending,
+            poeticAnalysis = if (aiRubric != null) {
+                "AI Verified (${aiRubric.overallScore}/100 • ${aiRubric.verdict}): ${aiRubric.rationale}"
             } else {
-                "Automated check: Verified Clean"
+                shayari.poeticAnalysis
             },
+            moderationStatus = finalStatus,
+            moderationSeverity = if (autoApproved) "CLEAN" else localScan.severity.name,
+            moderationReason = finalReason,
             moderatedAt = System.currentTimeMillis()
         )
 
-        dao.insertShayari(ShayariEntity.fromDomain(evaluatedShayari))
-        if (evaluatedShayari.moderationStatus == "APPROVED") {
-            firebaseService.syncShayariToFirestore(evaluatedShayari)
+        if (autoApproved) {
+            dao.insertShayari(ShayariEntity.fromDomain(evaluatedShayari))
+            seedMultiLanguageTranslationsTable(listOf(evaluatedShayari))
+            if (firebaseService.currentUser != null) {
+                firebaseService.syncShayariToFirestore(evaluatedShayari)
+            }
+            recordActivity(
+                ActivityType.COMPOSE,
+                "Auto-Published via AI",
+                finalReason
+            )
         }
         evaluatedShayari
     }
@@ -426,50 +691,72 @@ class ShayariRepository(
         firebaseService.saveUserProfile(profile)
     }
 
-    // --- Firebase Auth Operations ---
-    suspend fun signInWithEmail(email: String, pass: String): Result<UserProfile> = withContext(Dispatchers.IO) {
-        val result = firebaseService.signInWithEmail(email, pass)
+    // --- Authenticated Google Identity & Firestore Sync Operations ---
+    suspend fun loadAuthenticatedUserProfile(): Result<UserProfile> = withContext(Dispatchers.IO) {
+        val result = firebaseService.fetchOrInitializeUserProfile()
         result.onSuccess { profile ->
             dao.insertUserProfile(UserProfileEntity.fromDomain(profile))
-            recordActivity(ActivityType.LOGIN, "Signed In (Email)", "Logged in as ${profile.displayName} (${profile.email})")
+            recordActivity(ActivityType.LOGIN, "Google Account Synced", "Active session for ${profile.displayName}")
         }
     }
 
-    suspend fun signUpWithEmail(email: String, pass: String, displayName: String, penName: String): Result<UserProfile> = withContext(Dispatchers.IO) {
-        val result = firebaseService.signUpWithEmail(email, pass, displayName, penName)
-        result.onSuccess { profile ->
-            dao.insertUserProfile(UserProfileEntity.fromDomain(profile))
-            recordActivity(ActivityType.LOGIN, "Account Created", "Welcome to Kavya Setu, ${profile.displayName}!")
+    suspend fun savePoeticEvaluation(result: PoeticRubricResult): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            dao.insertPoeticEvaluation(PoeticEvaluationEntity.fromDomain(result))
+            firebaseService.savePoeticEvaluation(
+                evalId = result.id,
+                shayariId = result.shayariId,
+                excerpt = result.excerpt,
+                language = result.language,
+                result = result
+            )
+            recordActivity(
+                ActivityType.COMPOSE,
+                "AI Rubric Decision: ${result.verdict}",
+                "Scored ${result.overallScore}/100 (${result.category}/${result.mood})"
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("ShayariRepository", "Failed to save poetic evaluation", e)
+            Result.failure(e)
         }
     }
 
-    suspend fun signInAnonymously(): Result<UserProfile> = withContext(Dispatchers.IO) {
-        val result = firebaseService.signInAnonymously()
-        result.onSuccess { profile ->
-            dao.insertUserProfile(UserProfileEntity.fromDomain(profile))
-            recordActivity(ActivityType.LOGIN, "Guest Session", "Active as Guest Shayar")
+    suspend fun deletePoeticEvaluation(id: String) = withContext(Dispatchers.IO) {
+        dao.deleteEvaluation(id)
+    }
+
+    suspend fun saveSemanticSearchLog(response: SemanticSearchResponse): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val searchId = "sem_${UUID.randomUUID().toString().take(8)}"
+            val top = response.matches.firstOrNull()
+            val entity = SemanticSearchLogEntity(
+                id = searchId,
+                query = response.query.take(300),
+                matchCount = response.matches.size,
+                topMatchId = top?.shayari?.id ?: "",
+                topMatchScore = top?.similarityScore ?: 0,
+                summary = response.intentSummary.take(500),
+                timestamp = System.currentTimeMillis()
+            )
+            dao.insertSemanticSearchLog(entity)
+            firebaseService.saveSemanticSearchLog(
+                searchId = searchId,
+                query = entity.query,
+                matchCount = entity.matchCount,
+                topMatchId = entity.topMatchId,
+                topMatchScore = entity.topMatchScore,
+                summary = entity.summary
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("ShayariRepository", "Failed to save semantic search log", e)
+            Result.failure(e)
         }
-    }
-
-    suspend fun sendPasswordReset(email: String): Result<Unit> = withContext(Dispatchers.IO) {
-        firebaseService.sendPasswordReset(email)
-    }
-
-    suspend fun sendEmailVerification(): Result<Unit> = withContext(Dispatchers.IO) {
-        firebaseService.sendEmailVerification()
-    }
-
-    suspend fun updatePassword(newPass: String): Result<Unit> = withContext(Dispatchers.IO) {
-        firebaseService.updatePassword(newPass)
     }
 
     suspend fun deleteAccount(): Result<Unit> = withContext(Dispatchers.IO) {
         firebaseService.deleteAccount()
-    }
-
-    fun signOutUser() {
-        firebaseService.signOut()
-        recordActivity(ActivityType.LOGIN, "Signed Out", "Switched to local offline guest mode")
     }
 
     suspend fun updatePoemCategoryAndTags(id: String, category: String, tags: String) = withContext(Dispatchers.IO) {
@@ -934,4 +1221,36 @@ class ShayariRepository(
             )
         )
     }
+
+    fun observeLiveMehfilRooms(): Flow<List<MehfilRoom>> =
+        firebaseService.observeLiveMehfilRooms()
+
+    suspend fun createMehfilRoom(
+        roomId: String,
+        hostName: String,
+        title: String,
+        language: String,
+        initialVerse: String,
+        initialPoet: String
+    ): Result<String> = firebaseService.createMehfilRoom(
+        roomId = roomId,
+        hostName = hostName,
+        title = title,
+        language = language,
+        initialVerse = initialVerse,
+        initialPoet = initialPoet
+    )
+
+    suspend fun sendMehfilApplause(roomId: String, field: String): Result<Unit> =
+        firebaseService.sendMehfilApplause(roomId, field)
+
+    suspend fun joinMehfilSpeakerQueue(roomId: String, speakerName: String): Result<Unit> =
+        firebaseService.joinMehfilSpeakerQueue(roomId, speakerName)
+
+    suspend fun advanceMehfilVerse(
+        roomId: String,
+        verse: String,
+        poet: String,
+        language: String
+    ): Result<Unit> = firebaseService.advanceMehfilVerse(roomId, verse, poet, language)
 }

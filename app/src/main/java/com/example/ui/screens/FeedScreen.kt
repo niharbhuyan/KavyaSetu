@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -26,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SignalWifiOff
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Widgets
@@ -67,25 +70,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.model.Emotion
 import com.example.data.model.Language
+import com.example.data.model.PoemCategory
 import com.example.data.model.Shayari
 import com.example.ui.MainViewModel
 import com.example.ui.components.AudioReciter
 import com.example.ui.components.AmbientSoundscapePlayer
+import com.example.ui.components.BaitBaziDialog
 import com.example.ui.components.CalligraphyStudioDialog
 import com.example.ui.components.CardStudioDialog
 import com.example.ui.components.CategorizePoemDialog
 import com.example.ui.components.DiwanPublisherDialog
 import com.example.ui.components.KalamEUstaadDialog
 import com.example.ui.components.LafzOMaaniDialog
+import com.example.ui.components.LiveMehfilRoomsDialog
 import com.example.ui.components.MushairaStudioDialog
 import com.example.ui.components.ShayariCard
 import com.example.ui.components.TarannumModeDialog
@@ -95,6 +105,8 @@ import com.example.ui.theme.DeepMidnight
 import com.example.ui.theme.RoyalPlum
 import com.example.ui.theme.VelvetRose
 import com.example.ui.theme.MysticTeal
+import com.example.util.AppLocaleManager
+import com.example.util.UiLocale
 
 @Composable
 fun FeedScreen(
@@ -102,6 +114,7 @@ fun FeedScreen(
     audioReciter: AudioReciter,
     onNavigateToAiStudio: () -> Unit,
     onNavigateToSearch: () -> Unit = {},
+    onOpen3DSanctuary: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -109,6 +122,12 @@ fun FeedScreen(
     val dailyPick by viewModel.dailyPick.collectAsStateWithLifecycle()
     val selectedLanguage by viewModel.selectedLanguage.collectAsStateWithLifecycle()
     val selectedEmotion by viewModel.selectedEmotion.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val languageBucketCounts by viewModel.languageBucketCounts.collectAsStateWithLifecycle()
+    val cachedTranslationsMap by viewModel.cachedTranslationsMap.collectAsStateWithLifecycle()
+    val activeCardLangOverrides by viewModel.activeCardLanguageOverride.collectAsStateWithLifecycle()
+    val translatingCardKeys by viewModel.translatingCardKeys.collectAsStateWithLifecycle()
+    val activeUiLocale by AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
     val poetryFontSizeSp by viewModel.poetryFontSizeSp.collectAsStateWithLifecycle()
     val poetryLineHeightMult by viewModel.poetryLineHeightMult.collectAsStateWithLifecycle()
     val poetryFontFamilyType by viewModel.poetryFontFamilyType.collectAsStateWithLifecycle()
@@ -131,29 +150,151 @@ fun FeedScreen(
     var showDastaangoi by remember { mutableStateOf(false) }
     var showStoryReelStudio by remember { mutableStateOf(false) }
     var showRiazMetronome by remember { mutableStateOf(false) }
+    var showBaitBazi by remember { mutableStateOf(false) }
+    var showLiveMehfilRooms by remember { mutableStateOf(false) }
     var showDailyStreakDialog by remember { mutableStateOf(false) }
-    val vmShowDailyStreak by viewModel.showDailyStreakDialog.collectAsStateWithLifecycle()
+    var showKaviDarbar by remember { mutableStateOf(false) }
+    var showKavyaJugalbandi by remember { mutableStateOf(false) }
+    var jugalbandiPersona by remember { mutableStateOf("Mirza Ghalib") }
+    var jugalbandiLang by remember { mutableStateOf("hindi") }
+    var showKavyaLens by remember { mutableStateOf(false) }
+    var showChhandaAcademy by remember { mutableStateOf(false) }
+    var showKavyaYatra by remember { mutableStateOf(false) }
+    var showMushairaPodcast by remember { mutableStateOf(false) }
+    var showQrDiwanBuilder by remember { mutableStateOf(false) }
+    var showRituChakra by remember { mutableStateOf(false) }
+    var activeRituSeason by remember {
+        mutableStateOf(com.example.ui.components.RituChakraManager.resolveCurrentSeason())
+    }
     val updateInfo by viewModel.appUpdateInfo.collectAsStateWithLifecycle()
 
-    if (showDailyStreakDialog || vmShowDailyStreak) {
-        com.example.ui.components.DailyPoeticStreakDialog(
+    if (showDailyStreakDialog) {
+        showDailyStreakDialog = false
+        viewModel.openDailyStreakDialog()
+    }
+
+    val isOfflineSimulated by viewModel.isOfflineSimulated.collectAsStateWithLifecycle()
+
+    if (showKavyaLens) {
+        com.example.ui.components.KavyaLensDialog(
+            initialLanguage = activeUiLocale.contentLanguage.code,
+            audioReciter = audioReciter,
+            onPublishLensPoem = { lines, en, hi, or, lang, craftNote ->
+                viewModel.publishJugalbandiShayari(
+                    combinedLines = lines,
+                    translationEn = en,
+                    translationHi = hi,
+                    translationOr = or,
+                    language = lang,
+                    persona = "Kavya Lens AI ($craftNote)"
+                )
+                Toast.makeText(
+                    context,
+                    "📸 Kavya Lens visual poem published to the feed!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onDismiss = { showKavyaLens = false }
+        )
+    }
+
+    if (showChhandaAcademy) {
+        com.example.ui.components.ChhandaBahrAcademyDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showChhandaAcademy = false }
+        )
+    }
+
+    if (showKavyaYatra) {
+        com.example.ui.components.KavyaYatraDialog(
+            audioReciter = audioReciter,
+            ambientPlayer = ambientPlayer,
+            onExplorePoetFromRegion = { poetKeyword ->
+                viewModel.onSearchPoetSelected(poetKeyword)
+                onNavigateToSearch()
+            },
+            onDismiss = { showKavyaYatra = false }
+        )
+    }
+
+    if (showMushairaPodcast) {
+        com.example.ui.components.MushairaPodcastDialog(
+            allShayaris = shayaris,
+            initialShayari = dailyPick ?: shayaris.firstOrNull(),
+            audioReciter = audioReciter,
+            onDismiss = { showMushairaPodcast = false }
+        )
+    }
+
+    if (showQrDiwanBuilder) {
+        com.example.ui.components.QrDiwanBuilderDialog(
+            allShayaris = shayaris,
+            onDismiss = { showQrDiwanBuilder = false }
+        )
+    }
+
+    if (showRituChakra) {
+        com.example.ui.components.RituChakraDialog(
+            audioReciter = audioReciter,
+            onApplySeasonalFilter = { category ->
+                activeRituSeason = com.example.ui.components.RituChakraManager.resolveCurrentSeason()
+                viewModel.selectCategory(category)
+                Toast.makeText(
+                    context,
+                    "🕯️ Feed curated for ${activeRituSeason.badgeTitle} (${category.displayName})",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
             onDismiss = {
-                showDailyStreakDialog = false
-                viewModel.closeDailyStreakDialog()
-            },
-            onOpenDailyPick = {
-                val pick = dailyPick ?: shayaris.firstOrNull()
-                if (pick != null) {
-                    viewModel.openShayariDetail(pick)
-                }
-            },
-            onNavigateToComposer = {
-                onNavigateToAiStudio()
+                activeRituSeason = com.example.ui.components.RituChakraManager.resolveCurrentSeason()
+                showRituChakra = false
             }
         )
     }
 
-    val isOfflineSimulated by viewModel.isOfflineSimulated.collectAsStateWithLifecycle()
+    if (showKaviDarbar) {
+        com.example.ui.components.KaviDarbarDialog(
+            allShayaris = shayaris,
+            audioReciter = audioReciter,
+            onSelectPoetFilter = { poetTakhallus ->
+                viewModel.onSearchPoetSelected(poetTakhallus)
+                onNavigateToSearch()
+            },
+            onOpenJugalbandiWithPoet = { poetProfile ->
+                showKaviDarbar = false
+                jugalbandiPersona = poetProfile.fullName
+                jugalbandiLang = poetProfile.languageCode
+                showKavyaJugalbandi = true
+            },
+            onDismiss = { showKaviDarbar = false }
+        )
+    }
+
+    if (showKavyaJugalbandi) {
+        val initialSeed = dailyPick?.lines ?: shayaris.firstOrNull()?.lines ?: ""
+        com.example.ui.components.KavyaJugalbandiDialog(
+            initialSeedLines = initialSeed,
+            initialLanguage = jugalbandiLang,
+            initialPersona = jugalbandiPersona,
+            audioReciter = audioReciter,
+            onPublishJugalbandi = { combinedLines, en, hi, or, lang, persona ->
+                viewModel.publishJugalbandiShayari(
+                    combinedLines = combinedLines,
+                    translationEn = en,
+                    translationHi = hi,
+                    translationOr = or,
+                    language = lang,
+                    persona = persona
+                )
+                Toast.makeText(
+                    context,
+                    "✨ Kavya Jugalbandi with $persona published to the feed!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onDismiss = { showKavyaJugalbandi = false }
+        )
+    }
 
     if (categorizeShayari != null) {
         CategorizePoemDialog(
@@ -283,6 +424,23 @@ fun FeedScreen(
         )
     }
 
+    if (showBaitBazi) {
+        BaitBaziDialog(
+            allShayaris = shayaris,
+            audioReciter = audioReciter,
+            onDismiss = { showBaitBazi = false }
+        )
+    }
+
+    if (showLiveMehfilRooms) {
+        LiveMehfilRoomsDialog(
+            viewModel = viewModel,
+            allShayaris = shayaris,
+            audioReciter = audioReciter,
+            onDismiss = { showLiveMehfilRooms = false }
+        )
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -290,6 +448,281 @@ fun FeedScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // 4K UHD Sanctuary Editorial Hero Banner
+        item(key = "feed_4k_hero_banner") {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.55f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(188.dp)
+                    .testTag("feed_4k_hero_banner")
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_play_store_feature_graphic),
+                        contentDescription = "Kavya Setu 4K Sanctuary Courtyard",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0x33070A14),
+                                        Color(0x99090D1C),
+                                        Color(0xEE070A14)
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = AntiqueGold.copy(alpha = 0.92f)
+                            ) {
+                                Text(
+                                    text = "4K UHD",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = DeepMidnight,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xCC161B2E),
+                                border = BorderStroke(0.5.dp, AntiqueGold.copy(alpha = 0.5f))
+                            ) {
+                                Text(
+                                    text = "AI Auto-Post • Auto-Updates",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AntiqueGold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Mehfil-e-Sukhan • काव्यसेतु",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp
+                                ),
+                                color = Color(0xFFFFF8E7)
+                            )
+                            Text(
+                                text = "Curated Hindi, Urdu, Odia & English poetry with instant Gemini AI publishing",
+                                fontSize = 12.sp,
+                                fontStyle = FontStyle.Italic,
+                                color = Color(0xFFE5D7B8)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Button(
+                                    onClick = onNavigateToAiStudio,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AntiqueGold,
+                                        contentColor = DeepMidnight
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f).testTag("hero_compose_ai_button")
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text("AI Compose & Post", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = onOpen3DSanctuary,
+                                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.85f)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(0.95f).testTag("hero_3d_sanctuary_button")
+                                ) {
+                                    Icon(Icons.Default.ViewInAr, contentDescription = null, tint = AntiqueGold, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text("4K 3D Mehfil", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AntiqueGold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Kavi Darbar Poet Anthology & AI Kavya Jugalbandi Quick-Launch Row
+        item(key = "feed_kavi_darbar_jugalbandi_row") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("feed_kavi_darbar_jugalbandi_row"),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    onClick = { showKaviDarbar = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_kavi_darbar_card"),
+                    shape = RoundedCornerShape(16.dp),
+                    color = RoyalPlum,
+                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.65f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "🏛️ Kavi Darbar",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Serif,
+                            color = AntiqueGold
+                        )
+                        Text(
+                            text = "Ghalib • Kabisurya • Faiz • Meher • Tagore Anthology",
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = Color.White.copy(alpha = 0.82f)
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = {
+                        jugalbandiPersona = "Mirza Ghalib"
+                        jugalbandiLang = activeUiLocale.contentLanguage.code
+                        showKavyaJugalbandi = true
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_kavya_jugalbandi_card"),
+                    shape = RoundedCornerShape(16.dp),
+                    color = RoyalPlum,
+                    border = BorderStroke(1.dp, MysticTeal.copy(alpha = 0.85f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "🎶 AI Jugalbandi",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Serif,
+                            color = MysticTeal
+                        )
+                        Text(
+                            text = "Co-write Jawab-e-Sher in EN • HI • OR with Ustaad AI",
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = Color.White.copy(alpha = 0.82f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 6 New Literary Studios Hub: Kavya Lens, Chhanda Academy, Kavya Yatra, Mushaira Podcast, QR Diwan & Ritu-Chakra
+        item(key = "feed_new_literary_studios_hub") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("feed_new_literary_studios_hub"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "✨ Interactive Kavya Studios & Cultural Atlas",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AntiqueGold
+                    )
+                    Surface(
+                        onClick = { showRituChakra = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(activeRituSeason.accentHex).copy(alpha = 0.2f),
+                        border = BorderStroke(0.8.dp, Color(activeRituSeason.accentHex))
+                    ) {
+                        Text(
+                            text = activeRituSeason.badgeTitle,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(activeRituSeason.accentHex),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    listOf(
+                        Triple("📸 Kavya Lens", "Photo-to-Poetry & OCR", "kavya_lens") to { showKavyaLens = true },
+                        Triple("🎼 Chhanda Academy", "Bahr & Odia Chhanda Pad", "chhanda_academy") to { showChhandaAcademy = true },
+                        Triple("🗺️ Kavya Yatra", "India & Odisha Map", "kavya_yatra") to { showKavyaYatra = true },
+                        Triple("🎙️ Mushaira Podcast", "Story Behind the Sher", "mushaira_podcast") to { showMushairaPodcast = true },
+                        Triple("📜 QR Diwan Builder", "Anthology Chapbook", "qr_diwan") to { showQrDiwanBuilder = true },
+                        Triple("🕯️ Ritu-Chakra", "Seasonal & Festival Curator", "ritu_chakra") to { showRituChakra = true }
+                    ).forEach { (info, action) ->
+                        Surface(
+                            onClick = action,
+                            modifier = Modifier
+                                .width(172.dp)
+                                .testTag("studio_card_${info.third}"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = RoyalPlum,
+                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.5f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = info.first,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Serif,
+                                    color = AntiqueGold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = info.second,
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.82f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Universal Local Database Search Bar Trigger
         item(key = "feed_search_trigger_bar") {
             Surface(
@@ -842,6 +1275,70 @@ fun FeedScreen(
                         }
                     }
 
+                    // 1A. Live Cloud Mehfil Rooms (Firestore Real-Time + Wah-Wah Applause)
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .width(160.dp)
+                                .clickable { showLiveMehfilRooms = true }
+                                .testTag("hub_live_mehfil_rooms_card"),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF152524)),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.65f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("🕯️", fontSize = 22.sp)
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color(0xFF4ADE80).copy(alpha = 0.18f)
+                                    ) {
+                                        Text("LIVE DB", fontSize = 9.sp, color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text("Live Mehfil Rooms", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80))
+                                Text("Real-time Wah-Wah applause & mic queue", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
+                            }
+                        }
+                    }
+
+                    // 1B. Bait-Bazi Timed Championship
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .width(155.dp)
+                                .clickable { showBaitBazi = true }
+                                .testTag("hub_bait_bazi_card"),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF281A0E)),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.6f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("🏆", fontSize = 22.sp)
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = AntiqueGold.copy(alpha = 0.2f)
+                                    ) {
+                                        Text("45s", fontSize = 9.sp, color = AntiqueGold, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text("Bait-Bazi Arena", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AntiqueGold)
+                                Text("Timed shayari chain duel vs Gemini AI", fontSize = 10.sp, color = Color.LightGray, lineHeight = 13.sp)
+                            }
+                        }
+                    }
+
                     // 2. Kalam-e-Ustaad (Master AI Persona)
                     item {
                         Card(
@@ -1087,16 +1584,58 @@ fun FeedScreen(
             }
         }
 
-        // Language Filter Tabs (All • हिंदी • ଓଡ଼ିଆ • English)
+        // Language Filter Tabs (All • हिंदी • ଓଡ଼ିଆ • English) with live Room language bucket counts & UI locale switcher
         item(key = "language_filter_row") {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Explore Languages",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when (activeUiLocale) {
+                            UiLocale.HINDI -> "भाषा और लिपि के अनुसार चुनें"
+                            UiLocale.ODIA -> "ଭାଷା ଓ ଲିପି ଅନୁଯାୟୀ ବାଛନ୍ତୁ"
+                            UiLocale.ENGLISH -> "Explore Content by Language"
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // 1-Tap UI Locale Pill (EN • हिन्दी • ଓଡ଼ିଆ)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        UiLocale.entries.forEach { localeOption ->
+                            val isLocaleActive = activeUiLocale == localeOption
+                            Surface(
+                                onClick = {
+                                    AppLocaleManager.setUiLocale(context, localeOption)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isLocaleActive) AntiqueGold else MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isLocaleActive) AntiqueGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                ),
+                                modifier = Modifier.testTag("feed_ui_locale_${localeOption.code}")
+                            ) {
+                                Text(
+                                    text = localeOption.nativeLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isLocaleActive) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isLocaleActive) DeepMidnight else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
+                val totalCatalogCount = remember(languageBucketCounts) {
+                    languageBucketCounts.values.sum()
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1105,6 +1644,10 @@ fun FeedScreen(
                 ) {
                     Language.entries.forEach { lang ->
                         val isSelected = selectedLanguage == lang
+                        val countForBucket = when (lang) {
+                            Language.ALL -> totalCatalogCount
+                            else -> languageBucketCounts[lang.code.lowercase()] ?: 0
+                        }
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
@@ -1127,7 +1670,7 @@ fun FeedScreen(
                                     fontSize = 13.sp
                                 )
                                 Text(
-                                    text = lang.displayName,
+                                    text = if (countForBucket > 0) "${lang.displayName} ($countForBucket)" else lang.displayName,
                                     fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) DeepMidnight else MaterialTheme.colorScheme.onSurface
@@ -1139,8 +1682,46 @@ fun FeedScreen(
             }
         }
 
+        // Canonical Category Filter Row (Localized in English / Hindi / Odia)
+        item(key = "canonical_category_filter_row") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PoemCategory.entries.forEach { category ->
+                    val isSelected = selectedCategory == category
+                    val localizedCategoryLabel = when (activeUiLocale) {
+                        UiLocale.HINDI -> "${category.emoji} ${category.hindiName}"
+                        UiLocale.ODIA -> "${category.emoji} ${category.odiaName}"
+                        UiLocale.ENGLISH -> "${category.emoji} ${category.displayName}"
+                    }
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            viewModel.selectCategory(
+                                if (isSelected && category != PoemCategory.ALL) PoemCategory.ALL else category
+                            )
+                        },
+                        label = { Text(localizedCategoryLabel) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AntiqueGold.copy(alpha = 0.22f),
+                            selectedLabelColor = AntiqueGold
+                        ),
+                        modifier = Modifier.testTag("category_chip_${category.id}")
+                    )
+                }
+            }
+        }
+
         // Emotion Filter Chips
         item(key = "emotion_filter_row") {
+            val effectiveDisplayLanguage = if (selectedLanguage != Language.ALL) {
+                selectedLanguage
+            } else {
+                activeUiLocale.contentLanguage
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1151,7 +1732,15 @@ fun FeedScreen(
                 FilterChip(
                     selected = selectedEmotion == null,
                     onClick = { viewModel.onEmotionSelected(null) },
-                    label = { Text("✨ All Emotions") },
+                    label = {
+                        Text(
+                            when (activeUiLocale) {
+                                UiLocale.HINDI -> "✨ सभी भावनाएँ"
+                                UiLocale.ODIA -> "✨ ସମସ୍ତ ଭାବନା"
+                                UiLocale.ENGLISH -> "✨ All Emotions"
+                            }
+                        )
+                    },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = VelvetRose.copy(alpha = 0.2f),
                         selectedLabelColor = VelvetRose
@@ -1163,7 +1752,7 @@ fun FeedScreen(
                     FilterChip(
                         selected = isSelected,
                         onClick = { viewModel.onEmotionSelected(if (isSelected) null else emotion) },
-                        label = { Text(emotion.getDisplayName(selectedLanguage)) },
+                        label = { Text(emotion.getDisplayName(effectiveDisplayLanguage)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = VelvetRose.copy(alpha = 0.2f),
                             selectedLabelColor = VelvetRose
@@ -1178,6 +1767,11 @@ fun FeedScreen(
             items = shayaris,
             key = { _, item -> item.id }
         ) { index, shayari ->
+            val cardTranslations = cachedTranslationsMap[shayari.id].orEmpty()
+            val cardLangOverride = activeCardLangOverrides[shayari.id]
+            val busyLang = listOf("en", "hi", "or").firstOrNull { code ->
+                translatingCardKeys.contains("${shayari.id}_$code")
+            }
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 ShayariCard(
                     shayari = shayari,
@@ -1194,6 +1788,12 @@ fun FeedScreen(
                     poetryLineHeightMult = poetryLineHeightMult,
                     poetryFontFamilyType = poetryFontFamilyType,
                     onEditCategoryClick = { categorizeShayari = it },
+                    cachedTranslations = cardTranslations,
+                    activeLangOverride = cardLangOverride,
+                    isTranslatingLangCode = busyLang,
+                    onRequestTranslation = { targetCode ->
+                        viewModel.requestOnDemandTranslation(shayari, targetCode, context)
+                    },
                     onAnalyzeWithGemini = {
                         viewModel.analyzeWithHighThinking(it.lines, it.language)
                         onNavigateToAiStudio()

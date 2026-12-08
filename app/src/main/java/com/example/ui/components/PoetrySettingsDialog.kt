@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -279,6 +280,65 @@ fun PoetrySettingsDialog(
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // APP UI LANGUAGE SELECTION (English • हिन्दी • ଓଡ଼ିଆ)
+                val settingsContext = androidx.compose.ui.platform.LocalContext.current
+                val activeUiLocale by com.example.util.AppLocaleManager.currentLocale.collectAsState()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("🌐", fontSize = 16.sp)
+                        Text(
+                            text = "App UI Language (EN • हिन्दी • ଓଡ଼ିଆ)",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    com.example.util.UiLocale.entries.forEach { localeOption ->
+                        val isLocaleSelected = activeUiLocale == localeOption
+                        FilterChip(
+                            selected = isLocaleSelected,
+                            onClick = {
+                                com.example.util.AppLocaleManager.setUiLocale(settingsContext, localeOption)
+                            },
+                            label = {
+                                Text(
+                                    text = "${localeOption.nativeLabel} (${localeOption.code.uppercase()})",
+                                    fontSize = 12.sp
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
+                                selectedLabelColor = AntiqueGold
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isLocaleSelected,
+                                borderColor = if (isLocaleSelected) AntiqueGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_locale_${localeOption.code}")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(14.dp))
 

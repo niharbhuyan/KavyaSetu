@@ -3764,21 +3764,43 @@
   </script>
 
     <div style="background: #1e1e2f; border: 2px solid #4CAF50; border-radius: 12px; padding: 20px; margin: 20px auto; max-width: 700px; color: #fff; font-family: sans-serif;">
-      <h2 style="color: #4CAF50; margin-top: 0;">Verified Google Play Upload Key Certificate</h2>
-      <p style="color: #ddd;">Registered & active upload key for Google Play Console releases:</p>
-      <a href="/release_upload_certificate.pem"
-        download="release_upload_certificate.pem"
-        data-ga-download="true"
-        data-version="b0be_upload_key"
-        data-version-code="cert"
-        data-file-name="release_upload_certificate.pem"
-        data-size-mb="0.01"
-        data-channel="upload_cert_footer"
-        style="display: inline-block; background: #4CAF50; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">⬇️ Download release_upload_certificate.pem</a>
-      <div style="margin-top: 15px; font-size: 13px; color: #bbb;">
-        <b>Fingerprints (Confirmed Active in Play Console):</b><br/>
+      <h2 style="color: #4CAF50; margin-top: 0;">Verified Google Play Upload Key Certificates (.pem)</h2>
+      <p style="color: #ddd; margin-bottom: 12px;">Download the matching <code>.pem</code> certificate for Google Play Console (**App integrity → Request upload key reset**):</p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <a href="/release_upload_certificate.pem"
+          download="release_upload_certificate.pem"
+          data-ga-download="true"
+          data-version="b0be_upload_key"
+          data-version-code="cert"
+          data-file-name="release_upload_certificate.pem"
+          data-size-mb="0.01"
+          data-channel="upload_cert_footer"
+          style="display: inline-block; background: #4CAF50; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 1. Active Release AAB Key: release_upload_certificate.pem (SHA-1: B0:BE:79:11...EA:F8)</a>
+        <a href="/upload_cert.pem"
+          download="upload_cert.pem"
+          data-ga-download="true"
+          data-version="b0be_upload_key"
+          data-version-code="cert"
+          data-file-name="upload_cert.pem"
+          data-size-mb="0.01"
+          data-channel="upload_cert_v1_footer"
+          style="display: inline-block; background: #2563eb; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 2. Original Version 1 Key: upload_cert.pem (SHA-1: 69:45:7E:CE...29:0C)</a>
+        <a href="/aistudio_signing_certificate.pem"
+          download="aistudio_signing_certificate.pem"
+          data-ga-download="true"
+          data-version="b0be_upload_key"
+          data-version-code="cert"
+          data-file-name="aistudio_signing_certificate.pem"
+          data-size-mb="0.01"
+          data-channel="upload_cert_aistudio_footer"
+          style="display: inline-block; background: #475569; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 3. AI Studio Default Key: aistudio_signing_certificate.pem (SHA-1: B4:16:AE:CC...B0:3F)</a>
+      </div>
+      <div style="margin-top: 15px; font-size: 13px; color: #bbb; line-height: 1.6;">
+        <b>Active Bundle Upload Key (release_upload_certificate.pem):</b><br/>
         SHA-1: <code>B0:BE:79:11:81:49:33:29:81:F0:AA:96:AC:68:0C:54:23:AA:EA:F8</code><br/>
-        SHA-256: <code>45:E1:95:9F:73:ED:4D:A5:69:3F:B2:70:78:EC:08:3D:DD:84:95:2D:B7:A2:1A:94:44:3F:0B:D7:22:21:DA:D0</code>
+        SHA-256: <code>45:E1:95:9F:73:ED:4D:A5:69:3F:B2:70:78:EC:08:3D:DD:84:95:2D:B7:A2:1A:94:44:3F:0B:D7:22:21:DA:D0</code><br/>
+        <b>Original Version 1 Key (upload_cert.pem):</b><br/>
+        SHA-1: <code>69:45:7E:CE:54:34:DF:75:8D:90:27:D7:4E:78:CF:A4:1A:AF:29:0C</code>
       </div>
     </div>
 

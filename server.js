@@ -442,7 +442,7 @@ const server = http.createServer((req, res) => {
       'Content-Length': stats.size,
       'Cache-Control': 'public, max-age=3600',
     };
-    if (ext === '.aab' || ext === '.apk' || ext === '.jks') {
+    if (ext === '.aab' || ext === '.apk' || ext === '.jks' || ext === '.pem') {
       headers['Content-Disposition'] = `attachment; filename="${filename}"`;
     }
     res.writeHead(200, headers);

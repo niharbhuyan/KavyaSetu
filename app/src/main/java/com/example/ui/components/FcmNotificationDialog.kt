@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,40 +20,52 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.notification.ShayariFirebaseMessagingService
+import com.example.sync.DailyTrendingBatchManager
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.DeepMidnight
+import com.example.ui.theme.EmeraldSage
 import com.example.ui.theme.VelvetRose
+import com.example.util.AppLocaleManager
+import com.example.util.localizedStringResource
 
 @Composable
 fun FcmNotificationDialog(
@@ -62,10 +73,12 @@ fun FcmNotificationDialog(
     onDismiss: () -> Unit,
     onSendFcmPush: () -> Unit,
     onSendLocalAlarm: () -> Unit,
-    onOpenDetailsDirectly: () -> Unit
+    onOpenDetailsDirectly: () -> Unit,
+    onDeliverFreshBatchAndPush: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val tokenDisplay = fcmToken ?: "Fetching registration token..."
+    val activeLocale by AppLocaleManager.currentLocale.collectAsState()
+    val batchState by DailyTrendingBatchManager.batchState.collectAsState()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -74,7 +87,7 @@ fun FcmNotificationDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .padding(vertical = 24.dp)
+                .padding(vertical = 20.dp)
                 .testTag("fcm_control_dialog"),
             shape = RoundedCornerShape(24.dp),
             color = DeepMidnight,
@@ -94,12 +107,13 @@ fun FcmNotificationDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Surface(
                             shape = CircleShape,
                             color = AntiqueGold.copy(alpha = 0.2f),
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(38.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -112,22 +126,21 @@ fun FcmNotificationDialog(
                         }
                         Column {
                             Text(
-                                text = "Firebase Cloud Messaging",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = localizedStringResource(R.string.fcm_dialog_title),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = AntiqueGold
                             )
                             Text(
-                                text = "Daily Morning Push & Deep Link Center",
+                                text = localizedStringResource(R.string.fcm_dialog_subtitle),
                                 fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.6f)
+                                color = Color.White.copy(alpha = 0.7f)
                             )
                         }
                     }
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -137,13 +150,147 @@ fun FcmNotificationDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Topic Subscription Status
+                // Automated Morning Content Update Toggle
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White.copy(alpha = 0.05f),
+                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.28f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = localizedStringResource(R.string.morning_batch_auto_update_title),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = localizedStringResource(R.string.morning_batch_auto_update_sub),
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.65f)
+                                )
+                            }
+                            Switch(
+                                checked = batchState.autoMorningUpdateEnabled,
+                                onCheckedChange = { enabled ->
+                                    DailyTrendingBatchManager.setAutoMorningUpdateEnabled(context, enabled)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = DeepMidnight,
+                                    checkedTrackColor = AntiqueGold
+                                ),
+                                modifier = Modifier.testTag("fcm_dialog_auto_batch_switch")
+                            )
+                        }
+
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = localizedStringResource(R.string.fcm_daily_push_title),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = localizedStringResource(R.string.fcm_daily_push_sub),
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.65f)
+                                )
+                            }
+                            Switch(
+                                checked = batchState.fcmDailyPushEnabled,
+                                onCheckedChange = { enabled ->
+                                    DailyTrendingBatchManager.setFcmDailyPushEnabled(context, enabled)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = DeepMidnight,
+                                    checkedTrackColor = VelvetRose
+                                ),
+                                modifier = Modifier.testTag("fcm_dialog_push_switch")
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Morning Delivery Time Selector
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = AntiqueGold,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${localizedStringResource(R.string.fcm_delivery_time_label)} (${batchState.formattedDeliveryTime})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AntiqueGold
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        Triple(6, 30, "6:30"),
+                        Triple(7, 30, "7:30"),
+                        Triple(8, 0, "8:00"),
+                        Triple(9, 0, "9:00")
+                    ).forEach { (hour, minute, label) ->
+                        val selected = batchState.deliveryHour == hour && batchState.deliveryMinute == minute
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                DailyTrendingBatchManager.setDeliveryTime(context, hour, minute)
+                            },
+                            label = { Text("$label AM", fontSize = 11.sp, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AntiqueGold.copy(alpha = 0.28f),
+                                selectedLabelColor = AntiqueGold,
+                                labelColor = Color.White.copy(alpha = 0.8f)
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = if (selected) AntiqueGold else Color.White.copy(alpha = 0.2f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("fcm_time_${hour}_${minute}")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Topic Subscription Status (General + Language-Scoped Topic)
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF4CAF50).copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Color(0xFF4CAF50).copy(alpha = 0.35f)),
+                    color = EmeraldSage.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, EmeraldSage.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -154,26 +301,27 @@ fun FcmNotificationDialog(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = Color(0xFF4CAF50),
+                            tint = EmeraldSage,
                             modifier = Modifier.size(20.dp)
                         )
                         Column {
                             Text(
-                                text = "Subscribed to FCM Topic",
+                                text = localizedStringResource(R.string.fcm_topics_label),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF81C784)
+                                color = EmeraldSage
                             )
                             Text(
-                                text = "Topic: \"${ShayariFirebaseMessagingService.TOPIC_DAILY_SHAYARI}\"",
+                                text = "• ${ShayariFirebaseMessagingService.TOPIC_DAILY_SHAYARI}\n• ${activeLocale.fcmTopicName} (${activeLocale.nativeLabel})",
                                 fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.7f)
+                                color = Color.White.copy(alpha = 0.78f),
+                                lineHeight = 16.sp
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Deep Link Route Info
                 Surface(
@@ -191,17 +339,17 @@ fun FcmNotificationDialog(
                             imageVector = Icons.Default.Link,
                             contentDescription = null,
                             tint = AntiqueGold,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Column {
                             Text(
-                                text = "Deep Link Target Scheme",
-                                fontSize = 13.sp,
+                                text = "Deep Link • ${batchState.lastDeliveryStatus}",
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = AntiqueGold
                             )
                             Text(
-                                text = "shayari://detail?id={shayari_id}\nhttps://shayari.app/detail/{shayari_id}",
+                                text = "shayari://detail?id={top_trending_id}",
                                 fontSize = 11.sp,
                                 color = Color.White.copy(alpha = 0.7f)
                             )
@@ -209,7 +357,7 @@ fun FcmNotificationDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Device Registration Token Box
                 Surface(
@@ -235,7 +383,7 @@ fun FcmNotificationDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Device Registration Token",
+                                    text = "FCM Device Token",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AntiqueGold
@@ -249,7 +397,7 @@ fun FcmNotificationDialog(
                                         clipboard.setPrimaryClip(ClipData.newPlainText("FCM Token", fcmToken))
                                         Toast.makeText(context, "FCM Token copied!", Toast.LENGTH_SHORT).show()
                                     },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ContentCopy,
@@ -261,26 +409,53 @@ fun FcmNotificationDialog(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = if (fcmToken.isNullOrBlank()) "Token generating via Firebase client..." else fcmToken,
+                            text = if (fcmToken.isNullOrBlank()) "Connecting to Firebase Messaging..." else fcmToken,
                             fontSize = 11.sp,
                             color = Color.White.copy(alpha = 0.75f),
-                            lineHeight = 16.sp
+                            lineHeight = 16.sp,
+                            maxLines = 2
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Primary Trigger: Send FCM Daily Morning Push with Deep Link
+                // Deliver Fresh Morning Batch + FCM Push Now
+                if (onDeliverFreshBatchAndPush != null) {
+                    Button(
+                        onClick = {
+                            onDeliverFreshBatchAndPush()
+                            onDismiss()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AntiqueGold,
+                            contentColor = DeepMidnight
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("fcm_deliver_fresh_batch_push_btn")
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            localizedStringResource(R.string.morning_batch_deliver_push),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                // Trigger Top Trending FCM Push
                 Button(
                     onClick = {
                         onSendFcmPush()
-                        Toast.makeText(context, "FCM Daily Push sent with deep link!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Top Trending FCM Push dispatched!", Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = VelvetRose),
@@ -291,16 +466,16 @@ fun FcmNotificationDialog(
                 ) {
                     Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Trigger FCM Morning Push (with Deep Link)", fontWeight = FontWeight.Bold)
+                    Text(localizedStringResource(R.string.fcm_test_top_trending), fontWeight = FontWeight.Bold)
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // Secondary Trigger: Local Morning Alarm Notification
                 OutlinedButton(
                     onClick = {
                         onSendLocalAlarm()
-                        Toast.makeText(context, "Local 8:00 AM Morning Alarm sent!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Morning Batch Notification sent!", Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
                     shape = RoundedCornerShape(12.dp),
@@ -309,12 +484,12 @@ fun FcmNotificationDialog(
                 ) {
                     Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = AntiqueGold, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Trigger Local 8:00 AM Alarm Notification", color = AntiqueGold)
+                    Text(localizedStringResource(R.string.fcm_test_local_alarm), color = AntiqueGold)
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // Open Details Directly to preview destination view
+                // Open Top Trending Shayari Directly
                 FilledTonalButton(
                     onClick = {
                         onOpenDetailsDirectly()
@@ -325,7 +500,7 @@ fun FcmNotificationDialog(
                 ) {
                     Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Preview Details View Directly")
+                    Text(localizedStringResource(R.string.fcm_open_top_trending))
                 }
             }
         }

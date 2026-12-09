@@ -7,19 +7,26 @@
     <string name="widget_title">Kavya Setu • Daily Pick</string>
     <string name="widget_refresh">Refresh</string>
     <string name="widget_open_app">Read in App</string>
-    <string name="daily_notification_channel_name">Daily Poetry &amp; Shayari</string>
-    <string name="daily_notification_channel_desc">Hourly cloud sync and daily featured Shayari notifications</string>
+    <string name="daily_notification_channel_name">Daily Morning Trending Shayari</string>
+    <string name="daily_notification_channel_desc">Automated morning trending batch updates and daily FCM push notifications</string>
     <string name="music_notification_channel_name">Ambient Poetry Audio</string>
     <string name="music_notification_channel_desc">Background ambient tanpura and flute audio for poetry reading</string>
-    <!-- Navigation Tabs -->
+    <!-- Navigation Tabs & Primary Actions -->
     <string name="nav_feed">Feed</string>
     <string name="nav_explore">Explore</string>
     <string name="nav_ai_studio">AI Studio</string>
     <string name="nav_vault">Vault</string>
     <string name="nav_profile">Profile</string>
-    <!-- Multi-Language UI & Search -->
+    <string name="compose_fab">Compose</string>
+    <!-- Multi-Language UI & Settings -->
     <string name="ui_language_label">App Language</string>
-    <string name="ui_language_sub">Instant UI localization (EN • हिन्दी • ଓଡ଼ିଆ)</string>
+    <string name="ui_language_sub">Instant localization with Devanagari &amp; Odia script fonts</string>
+    <string name="auto_adapt_content_title">Auto-Adapt Shayari to Language</string>
+    <string name="auto_adapt_content_sub">Show English, Hindi, or Odia translations automatically on cards</string>
+    <string name="script_typography_active_en">Latin Editorial Serif &amp; Sans active</string>
+    <string name="script_typography_active_hi">Noto Serif &amp; Sans Devanagari active</string>
+    <string name="script_typography_active_or">Noto Serif &amp; Sans Oriya active</string>
+    <string name="language_settings_title">Language &amp; Script Settings</string>
     <string name="search_placeholder_multilang">Search poetry, poets, emotions, or scripts…</string>
     <string name="lang_filter_all">All Languages</string>
     <string name="lang_filter_en">English</string>
@@ -42,4 +49,114 @@
     <string name="translated_cached_badge">Room Cached</string>
     <string name="translated_ai_badge">Gemini AI Cached</string>
     <string name="auto_sync_language_buckets">Auto-Sync Language Buckets</string>
+    <!-- Daily Morning Trending Batch & FCM Push -->
+    <string name="morning_batch_title">Morning Trending Batch</string>
+    <string name="morning_batch_subtitle">Fresh daily trending shayari delivered every morning</string>
+    <string name="morning_batch_top_badge">TOP TRENDING #1</string>
+    <string name="morning_batch_fresh_count">%1$d Fresh Verses Today</string>
+    <string name="morning_batch_refresh">Refresh Batch</string>
+    <string name="morning_batch_refreshing">Updating…</string>
+    <string name="morning_batch_fcm_settings">FCM &amp; Schedule</string>
+    <string name="morning_batch_deliver_push">Deliver &amp; Push Now</string>
+    <string name="morning_batch_schedule_label">Daily Delivery</string>
+    <string name="morning_batch_auto_update_title">Automated Morning Content Update</string>
+    <string name="morning_batch_auto_update_sub">Fetch fresh trending shayari automatically every morning</string>
+    <string name="fcm_daily_push_title">Daily Top Trending FCM Push</string>
+    <string name="fcm_daily_push_sub">Receive the #1 trending shayari via Firebase Cloud Messaging</string>
+    <string name="fcm_dialog_title">Morning Batch &amp; FCM Push</string>
+    <string name="fcm_dialog_subtitle">Automated daily trending delivery &amp; language topics</string>
+    <string name="fcm_topics_label">Active FCM Topics</string>
+    <string name="fcm_delivery_time_label">Morning Delivery Time</string>
+    <string name="fcm_test_top_trending">Send Top Trending FCM Push</string>
+    <string name="fcm_test_local_alarm">Trigger Morning Batch Alarm</string>
+    <string name="fcm_open_top_trending">Open Top Trending Shayari</string>
+    <string name="notif_morning_trending_title">Morning Top Trending Shayari</string>
+    <string name="notif_morning_trending_action">Read Details</string>
+    <string name="notif_morning_trending_summary">Kavya Setu • Daily Morning Batch</string>
+    <!-- Feed & Card Labels -->
+    <string name="feed_hero_title">Mehfil-e-Sukhan</string>
+    <string name="feed_hero_subtitle">Timeless Hindi, Odia, Urdu &amp; English poetry crafted for quiet reflection</string>
+    <string name="feed_daily_pick_title">Shayari of the Day</string>
+    <string name="feed_daily_pick_subtitle">Curated 24h Daily Edition</string>
+    <string name="feed_section_title">Poetry Feed</string>
+    <string name="feed_reset_filters">Reset Filters</string>
+    <string name="card_morning_pick">Morning Pick</string>
+    <string name="card_top_trending">Top Trending</string>
+    <string name="action_recite">Recite</string>
+    <string name="action_details">Details</string>
+    <string name="action_share">Share</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_studio">Quote Card</string>
+    <string name="action_pin_widget">Pin Widget</string>
+    <!-- Display & Reading Settings -->
+    <string name="settings_title">Display &amp; Language Settings</string>
+    <string name="settings_subtitle">Typography, script styling &amp; theme</string>
+    <string name="settings_preview_label">Live Script &amp; Readability Preview</string>
+    <string name="settings_font_size">Verse Font Size</string>
+    <string name="settings_line_spacing">Line Spacing</string>
+    <string name="settings_font_style">Script Font Style</string>
+    <string name="settings_apply">Apply Preferences</string>
+    <string name="settings_reset">Reset</string>
+    <string name="action_done">Done</string>
+    <!-- Feed Hero, Search & Empty State -->
+    <string name="feed_hero_ai_compose">AI Compose</string>
+    <string name="feed_hero_3d_mehfil">3D Mehfil</string>
+    <string name="feed_search_placeholder">Search verses, poets (Ghalib, Kabisurya, Faiz)…</string>
+    <string name="feed_studios_title">Kavya Studios &amp; Heritage</string>
+    <string name="feed_studios_subtitle">AI vision, poetic meters, heritage atlas &amp; live mehfils</string>
+    <string name="feed_verses_ready">%1$d curated verses ready to read &amp; recite</string>
+    <string name="feed_empty_title">No Matching Verses Yet</string>
+    <string name="feed_empty_subtitle">Try resetting your language or mood filters, or compose a fresh couplet with AI Studio.</string>
+    <string name="feed_empty_action">Show All Poetry</string>
+    <!-- Explore Screen -->
+    <string name="explore_title">Explore &amp; Discover</string>
+    <string name="explore_subtitle">Search couplets, classical masters, scripts &amp; moods</string>
+    <string name="explore_verses_count">%1$d verses ready to explore</string>
+    <string name="explore_default_hint">Instant multilingual search across Hindi, Urdu, Odia &amp; English</string>
+    <string name="explore_reset_all">Reset All</string>
+    <string name="explore_empty_title">No Verses Found</string>
+    <string name="explore_empty_subtitle">We couldn\'t find couplets matching your active search criteria. Try a featured poet below or reset your filters.</string>
+    <string name="explore_reset_filters">Reset All Filters</string>
+    <!-- Offline Vault Screen -->
+    <string name="offline_title">Offline Poetry Vault</string>
+    <string name="offline_subtitle">%1$d curated verses • ~%2$d KB ready offline</string>
+    <string name="offline_cloud_sync_title">Cloud Database Sync</string>
+    <string name="offline_cloud_sync_subtitle">Syncs saved &amp; downloaded vault verses with Firestore</string>
+    <string name="offline_sync_vault">Sync Vault</string>
+    <string name="offline_syncing">Syncing…</string>
+    <string name="offline_tab_saved">Saved Vault (%1$d)</string>
+    <string name="offline_tab_downloaded">Downloaded (%1$d)</string>
+    <!-- AI Studio Tabs & Composer -->
+    <string name="ai_tab_compose">Compose</string>
+    <string name="ai_tab_rubric">Rubric &amp; Decide</string>
+    <string name="ai_tab_thinking">High Thinking</string>
+    <string name="ai_tab_rhymes">Rhymes</string>
+    <string name="ai_tab_card_art">Card Art</string>
+    <string name="ai_tab_meter">Meter &amp; Beher</string>
+    <string name="ai_newly_composed">✨ Newly Composed</string>
+    <string name="ai_auto_post">AI Auto-Post</string>
+    <string name="ai_posting">AI Posting…</string>
+    <!-- Profile Screen Metrics, Tabs & Quick Language Selector -->
+    <string name="profile_metric_streak">Read Streak</string>
+    <string name="profile_metric_read">Verses Read</string>
+    <string name="profile_metric_composed">AI Composed</string>
+    <string name="profile_metric_saved">Saved</string>
+    <string name="profile_tab_reading">Reading Progress</string>
+    <string name="profile_tab_ai_history">AI History (%1$d)</string>
+    <string name="profile_tab_saved">Saved (%1$d)</string>
+    <string name="profile_tab_anthologies">Anthologies (%1$d)</string>
+    <string name="profile_tab_preferences">Preferences &amp; Auth</string>
+    <string name="profile_tab_insights">Activity &amp; Insights</string>
+    <string name="profile_tab_play_kit">Play Store Kit 🚀</string>
+    <string name="profile_tab_beta">Beta Testing 🧪</string>
+    <string name="profile_quick_lang_title">Language Preference</string>
+    <string name="profile_quick_lang_subtitle">Adapts app UI, shayari script &amp; morning push language</string>
+    <string name="profile_open_morning_settings">Morning Alerts</string>
+    <string name="explore_filter_language_title">Filter by Language</string>
+    <string name="explore_filter_poet_title">Filter by Poet</string>
+    <string name="explore_kavi_darbar_btn">Kavi Darbar</string>
+    <string name="explore_all_poets">All Poets</string>
+    <string name="explore_recent_searches">Recent Searches</string>
+    <string name="action_reset_short">Reset</string>
+    <string name="action_clear_short">Clear</string>
 </resources>

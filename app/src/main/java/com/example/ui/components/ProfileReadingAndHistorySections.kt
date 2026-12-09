@@ -61,6 +61,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -813,6 +814,9 @@ fun AccountPreferencesSection(
     onTriggerHourlySync: (() -> Unit)? = null,
     onOpenBetaTesting: (() -> Unit)? = null,
     onCheckAppUpdate: (() -> Unit)? = null,
+    onOpenFcmCenter: (() -> Unit)? = null,
+    onRefreshMorningBatch: (() -> Unit)? = null,
+    onSelectLanguage: ((com.example.util.UiLocale) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -822,11 +826,134 @@ fun AccountPreferencesSection(
     var isAnalyticsEnabled by remember { mutableStateOf(com.example.analytics.KavyaAnalytics.isAnalyticsEnabled(context)) }
     var isAutoUpdateEnabled by remember { mutableStateOf(com.example.update.AppUpdateManager.isAutoCheckEnabled(context)) }
     var isWifiOnlyUpdate by remember { mutableStateOf(com.example.update.AppUpdateManager.isWifiOnly(context)) }
+    val activeUiLocale by com.example.util.AppLocaleManager.currentLocale.collectAsState()
+    val autoAdaptShayari by com.example.util.AppLocaleManager.autoAdaptContentToLocale.collectAsState()
+    val morningBatchState by com.example.sync.DailyTrendingBatchManager.batchState.collectAsState()
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Multilingual Language & Script Settings Card (English • हिन्दी • ଓଡ଼ିଆ)
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            border = BorderStroke(1.2.dp, AntiqueGold.copy(alpha = 0.45f)),
+            modifier = Modifier.testTag("profile_language_settings_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = com.example.util.localizedStringResource(com.example.R.string.language_settings_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = AntiqueGold
+                        )
+                        Text(
+                            text = com.example.util.localizedStringResource(com.example.R.string.ui_language_sub),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = AntiqueGold.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = activeUiLocale.nativeLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AntiqueGold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    com.example.util.UiLocale.entries.forEach { localeOption ->
+                        val isSelected = activeUiLocale == localeOption
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                if (onSelectLanguage != null) {
+                                    onSelectLanguage(localeOption)
+                                } else {
+                                    com.example.util.AppLocaleManager.setUiLocale(context, localeOption)
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = localeOption.nativeLabel,
+                                    fontSize = 12.sp,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AntiqueGold,
+                                selectedLabelColor = DeepMidnight
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("profile_lang_chip_${localeOption.code}")
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = com.example.util.localizedStringResource(com.example.R.string.auto_adapt_content_title),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = com.example.util.localizedStringResource(com.example.R.string.auto_adapt_content_sub),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = autoAdaptShayari,
+                        onCheckedChange = { enabled ->
+                            com.example.util.AppLocaleManager.setAutoAdaptContentToLocale(context, enabled)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = DeepMidnight,
+                            checkedTrackColor = AntiqueGold
+                        ),
+                        modifier = Modifier.testTag("profile_auto_adapt_content_switch")
+                    )
+                }
+
+                val scriptStatus = when (activeUiLocale) {
+                    com.example.util.UiLocale.HINDI -> com.example.util.localizedStringResource(com.example.R.string.script_typography_active_hi)
+                    com.example.util.UiLocale.ODIA -> com.example.util.localizedStringResource(com.example.R.string.script_typography_active_or)
+                    com.example.util.UiLocale.ENGLISH -> com.example.util.localizedStringResource(com.example.R.string.script_typography_active_en)
+                }
+                Text(
+                    text = "✦ $scriptStatus • FCM Topic: ${activeUiLocale.fcmTopicName}",
+                    fontSize = 11.sp,
+                    color = Color(0xFF81C784)
+                )
+            }
+        }
         // Google Play Beta Testing & Early Access Card
         if (onOpenBetaTesting != null) {
             Card(
@@ -1353,7 +1480,7 @@ fun AccountPreferencesSection(
                 }
             }
         }
-        // FCM Push Notification Preference Card
+        // Daily Morning Trending Batch & FCM Push Notification Card
         Card(
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -1367,7 +1494,8 @@ fun AccountPreferencesSection(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Surface(
                             shape = CircleShape,
@@ -1385,14 +1513,14 @@ fun AccountPreferencesSection(
                         }
                         Column {
                             Text(
-                                text = "Daily Morning Push Reminders",
+                                text = com.example.util.localizedStringResource(com.example.R.string.fcm_daily_push_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Firebase Cloud Messaging (FCM)",
-                                fontSize = 12.sp,
+                                text = "FCM • ${morningBatchState.formattedDeliveryTime} • ${activeUiLocale.fcmTopicName}",
+                                fontSize = 11.sp,
                                 color = AntiqueGold
                             )
                         }
@@ -1411,22 +1539,74 @@ fun AccountPreferencesSection(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = com.example.util.localizedStringResource(com.example.R.string.morning_batch_auto_update_title),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = morningBatchState.lastDeliveryStatus,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = morningBatchState.autoMorningUpdateEnabled,
+                        onCheckedChange = { enabled ->
+                            com.example.sync.DailyTrendingBatchManager.setAutoMorningUpdateEnabled(context, enabled)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = DeepMidnight,
+                            checkedTrackColor = AntiqueGold
+                        ),
+                        modifier = Modifier.testTag("profile_auto_morning_batch_toggle")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Morning Delivery Time Quick Chips
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        Triple(7, 0, "7:00 AM"),
+                        Triple(8, 0, "8:00 AM"),
+                        Triple(9, 0, "9:00 AM")
+                    ).forEach { (hour, min, label) ->
+                        val isSelected = morningBatchState.deliveryHour == hour && morningBatchState.deliveryMinute == min
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                com.example.sync.DailyTrendingBatchManager.setDeliveryTime(context, hour, min)
+                            },
+                            label = { Text(label, fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
+                                selectedLabelColor = AntiqueGold
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = "Receive your hand-curated 'Daily Pick' poetry verse every morning at 8:00 AM directly in your Android notification shade in Hindi, Odia, and English.",
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Test Notification Button
+                // Action Buttons: Test Push + Open FCM Control Center / Refresh Morning Batch
                 Button(
                     onClick = {
                         onTestPush()
-                        Toast.makeText(context, "Dispatched Daily Pick push notification! 🌅", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Dispatched Top Trending FCM push notification! 🌅", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AntiqueGold,
@@ -1437,7 +1617,49 @@ fun AccountPreferencesSection(
                 ) {
                     Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Test 'Daily Pick' Notification Now", fontWeight = FontWeight.Bold)
+                    Text(
+                        com.example.util.localizedStringResource(com.example.R.string.fcm_test_top_trending),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (onOpenFcmCenter != null || onRefreshMorningBatch != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (onRefreshMorningBatch != null) {
+                            OutlinedButton(
+                                onClick = onRefreshMorningBatch,
+                                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).testTag("profile_refresh_morning_batch_btn")
+                            ) {
+                                Text(
+                                    com.example.util.localizedStringResource(com.example.R.string.morning_batch_refresh),
+                                    color = AntiqueGold,
+                                    fontSize = 12.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        if (onOpenFcmCenter != null) {
+                            OutlinedButton(
+                                onClick = onOpenFcmCenter,
+                                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).testTag("profile_open_fcm_center_btn")
+                            ) {
+                                Text(
+                                    com.example.util.localizedStringResource(com.example.R.string.morning_batch_fcm_settings),
+                                    color = AntiqueGold,
+                                    fontSize = 12.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (!fcmToken.isNullOrBlank()) {
@@ -1454,7 +1676,7 @@ fun AccountPreferencesSection(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "FCM Registration active • Ready for scheduled pushes",
+                            text = "FCM active • Topic: ${activeUiLocale.fcmTopicName}",
                             fontSize = 11.sp,
                             color = Color(0xFF81C784)
                         )
@@ -1575,14 +1797,18 @@ fun AccountPreferencesSection(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nବହୁତ ନିକଳେ ମେରେ ଅରମାନ ଲେକିନ ଫିର ଭି କମ ନିକଳେ...",
+                            text = "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले",
                             fontSize = currentFontSize.sp,
-                            lineHeight = (currentFontSize * currentLineHeight).sp,
-                            fontFamily = when (currentFontFamily) {
-                                "sans" -> FontFamily.SansSerif
-                                "monospace" -> FontFamily.Monospace
-                                else -> FontFamily.Serif
-                            },
+                            lineHeight = (currentFontSize * com.example.ui.theme.resolveScriptLineHeightMultiplier("hi", currentLineHeight)).sp,
+                            fontFamily = com.example.ui.theme.resolveScriptFontFamily("hi", currentFontFamily),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "ସକାଳର ସୂର୍ଯ୍ୟ କିରଣେ ନୂଆ କବିତାର ଆଲୋକ...",
+                            fontSize = currentFontSize.sp,
+                            lineHeight = (currentFontSize * com.example.ui.theme.resolveScriptLineHeightMultiplier("or", currentLineHeight)).sp,
+                            fontFamily = com.example.ui.theme.resolveScriptFontFamily("or", currentFontFamily),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }

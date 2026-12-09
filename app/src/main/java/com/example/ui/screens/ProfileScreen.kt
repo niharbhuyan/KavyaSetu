@@ -127,6 +127,7 @@ fun ProfileScreen(
     viewModel: MainViewModel,
     audioReciter: AudioReciter,
     onNavigateToAiStudio: () -> Unit,
+    onOpenFcmDialog: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -491,24 +492,107 @@ fun ProfileScreen(
                     ) {
                         MetricItem(
                             value = "${poeticStreakState.currentStreak}d",
-                            label = "Read Streak",
+                            label = com.example.util.localizedStringResource(com.example.R.string.profile_metric_streak),
                             testTag = "metric_streak_count"
                         )
                         MetricItem(
                             value = "${readingProgress.totalVersesRead}",
-                            label = "Verses Read",
+                            label = com.example.util.localizedStringResource(com.example.R.string.profile_metric_read),
                             testTag = "metric_read_count"
                         )
                         MetricItem(
                             value = "${generatedHistory.size}",
-                            label = "AI Composed",
+                            label = com.example.util.localizedStringResource(com.example.R.string.profile_metric_composed),
                             testTag = "metric_composed_count"
                         )
                         MetricItem(
                             value = "${savedShayaris.size}",
-                            label = "Saved",
+                            label = com.example.util.localizedStringResource(com.example.R.string.profile_metric_saved),
                             testTag = "metric_saved_count"
                         )
+                    }
+                }
+            }
+        }
+
+        // Prominent Language Preference & Morning Push Quick Selector Card (English • हिन्दी • ଓଡ଼ିଆ)
+        item(key = "profile_quick_language_preference_card") {
+            val activeUiLocale by com.example.util.AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
+            val morningBatchState by viewModel.morningBatchState.collectAsStateWithLifecycle()
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_quick_language_selector_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = com.example.util.localizedStringResource(com.example.R.string.profile_quick_lang_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = AntiqueGold
+                            )
+                            Text(
+                                text = com.example.util.localizedStringResource(com.example.R.string.profile_quick_lang_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (onOpenFcmDialog != null) {
+                            OutlinedButton(
+                                onClick = onOpenFcmDialog,
+                                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.55f)),
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("profile_quick_morning_alerts_btn")
+                            ) {
+                                Text(
+                                    text = "🌅 ${morningBatchState.formattedDeliveryTime}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AntiqueGold
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        com.example.util.UiLocale.entries.forEach { localeOption ->
+                            val isSelected = activeUiLocale == localeOption
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { viewModel.setAppUiLocale(context, localeOption) },
+                                label = {
+                                    Text(
+                                        text = localeOption.nativeLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AntiqueGold,
+                                    selectedLabelColor = DeepMidnight
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("profile_quick_lang_chip_${localeOption.code}")
+                            )
+                        }
                     }
                 }
             }
@@ -753,49 +837,49 @@ fun ProfileScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Reading Progress") },
+                    text = { Text(com.example.util.localizedStringResource(com.example.R.string.profile_tab_reading)) },
                     modifier = Modifier.testTag("tab_reading_progress")
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("AI History (${generatedHistory.size})") },
+                    text = { Text(com.example.util.localizedStringResource(com.example.R.string.profile_tab_ai_history, generatedHistory.size)) },
                     modifier = Modifier.testTag("tab_ai_history")
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text("Saved (${savedShayaris.size})") },
+                    text = { Text(com.example.util.localizedStringResource(com.example.R.string.profile_tab_saved, savedShayaris.size)) },
                     modifier = Modifier.testTag("tab_saved_shayari")
                 )
                 Tab(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
-                    text = { Text("Anthologies (${anthologies.size})") },
+                    text = { Text(com.example.util.localizedStringResource(com.example.R.string.profile_tab_anthologies, anthologies.size)) },
                     modifier = Modifier.testTag("tab_anthologies")
                 )
                 Tab(
                     selected = selectedTab == 4,
                     onClick = { selectedTab = 4 },
-                    text = { Text("Preferences & Auth") },
+                    text = { Text(com.example.util.localizedStringResource(com.example.R.string.profile_tab_preferences)) },
                     modifier = Modifier.testTag("tab_account_auth")
                 )
                 Tab(
                     selected = selectedTab == 5,
                     onClick = { selectedTab = 5 },
-                    text = { Text("Activity & Insights") },
+                    text = { Text(com.example.util.localizedStringResource(com.example.R.string.profile_tab_insights)) },
                     modifier = Modifier.testTag("tab_activity_insights")
                 )
                 Tab(
                     selected = selectedTab == 6,
                     onClick = { selectedTab = 6 },
-                    text = { Text("Play Store Kit 🚀") },
+                    text = { Text(com.example.util.localizedStringResource(com.example.R.string.profile_tab_play_kit)) },
                     modifier = Modifier.testTag("tab_play_store_kit")
                 )
                 Tab(
                     selected = selectedTab == 7,
                     onClick = { selectedTab = 7 },
-                    text = { Text("Beta Testing 🧪") },
+                    text = { Text(com.example.util.localizedStringResource(com.example.R.string.profile_tab_beta)) },
                     modifier = Modifier.testTag("tab_beta_testing")
                 )
             }
@@ -1259,6 +1343,13 @@ fun ProfileScreen(
                     },
                     onCheckAppUpdate = {
                         viewModel.checkForAppUpdate(context, force = true)
+                    },
+                    onOpenFcmCenter = onOpenFcmDialog,
+                    onRefreshMorningBatch = {
+                        viewModel.refreshMorningTrendingBatchNow(context, sendPushNotification = false)
+                    },
+                    onSelectLanguage = { locale ->
+                        viewModel.setAppUiLocale(context, locale)
                     }
                 )
             }

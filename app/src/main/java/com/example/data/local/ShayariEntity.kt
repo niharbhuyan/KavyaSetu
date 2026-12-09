@@ -1,8 +1,10 @@
 package com.example.data.local
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 import com.example.data.model.Shayari
 import com.example.data.model.UserProfile
 
@@ -273,5 +275,29 @@ data class LanguageBucketCount(
     val language: String,
     val count: Int
 )
+
+/**
+ * Room relational aggregate pairing a canonical [ShayariEntity] with all of its
+ * localized rows from `content_translations` (`en`, `hi`, `or`) in a single transaction.
+ */
+data class ShayariWithTranslations(
+    @Embedded val shayari: ShayariEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "shayariId"
+    )
+    val translations: List<ContentTranslationEntity>
+) {
+    fun translationBodyMap(): Map<String, String> =
+        translations
+            .filter { it.body.isNotBlank() }
+            .associate { it.languageCode.lowercase() to it.body }
+
+    fun toDomainWithTranslationMap(): Pair<Shayari, Map<String, ContentTranslationEntity>> =
+        shayari.toDomain() to translations.associateBy { it.languageCode.lowercase() }
+
+    fun localizedBody(languageCode: String): String =
+        shayari.toDomain().localizedLines(languageCode, translationBodyMap())
+}
 
 

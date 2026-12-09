@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -17,6 +18,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +66,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +81,11 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
@@ -101,7 +112,86 @@ import com.example.util.AppLocaleManager
 import com.example.util.PoetryScriptOption
 import com.example.util.ScriptTransliterator
 import com.example.util.UiLocale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Target scale, elevation (dp), and border glow boost for interactive poetry cards
+ * when hovered, focused, or pressed in the main feed.
+ */
+data class PoetryCardHoverMetrics(
+    val targetScale: Float,
+    val targetElevationDp: Float,
+    val targetBorderAlphaBoost: Float
+)
+
+fun resolvePoetryCardHoverMetrics(
+    isHoveredOrFocused: Boolean,
+    isPressed: Boolean,
+    isDailyPick: Boolean = false
+): PoetryCardHoverMetrics {
+    val baseElevation = if (isDailyPick) 6f else 2f
+    return when {
+        isPressed -> PoetryCardHoverMetrics(
+            targetScale = 1.014f,
+            targetElevationDp = if (isDailyPick) 14f else 10f,
+            targetBorderAlphaBoost = 0.25f
+        )
+        isHoveredOrFocused -> PoetryCardHoverMetrics(
+            targetScale = 1.024f,
+            targetElevationDp = if (isDailyPick) 16f else 12f,
+            targetBorderAlphaBoost = 0.35f
+        )
+        else -> PoetryCardHoverMetrics(
+            targetScale = 1.0f,
+            targetElevationDp = baseElevation,
+            targetBorderAlphaBoost = 0f
+        )
+    }
+}
+
+/**
+ * Configuration for spring-based staggered entry animations of poetry cards in the main feed.
+ */
+data class PoetryCardStaggeredEntrySpec(
+    val staggerDelayMs: Long,
+    val initialOffsetYDp: Float,
+    val initialScale: Float,
+    val initialAlpha: Float,
+    val dampingRatio: Float,
+    val stiffness: Float
+)
+
+fun resolvePoetryCardStaggeredEntrySpec(
+    index: Int,
+    maxStaggeredItems: Int = 8,
+    perItemDelayMs: Long = 45L,
+    maxDelayMs: Long = 270L
+): PoetryCardStaggeredEntrySpec {
+    val clampedIndex = index.coerceAtLeast(0).coerceAtMost(maxStaggeredItems)
+    val delayMs = (clampedIndex * perItemDelayMs).coerceAtMost(maxDelayMs)
+    return PoetryCardStaggeredEntrySpec(
+        staggerDelayMs = delayMs,
+        initialOffsetYDp = 28f,
+        initialScale = 0.94f,
+        initialAlpha = 0f,
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+}
+
+/**
+ * Computes (alpha, translationYDp, scale) from a spring progress value (0f -> 1f, with slight spring overshoot).
+ */
+fun resolveStaggeredEntryTransform(
+    progress: Float,
+    spec: PoetryCardStaggeredEntrySpec
+): Triple<Float, Float, Float> {
+    val alpha = (spec.initialAlpha + (1f - spec.initialAlpha) * progress).coerceIn(0f, 1f)
+    val translationYDp = (1f - progress) * spec.initialOffsetYDp
+    val scale = (spec.initialScale + (1f - spec.initialScale) * progress).coerceIn(0.85f, 1.05f)
+    return Triple(alpha, translationYDp, scale)
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -124,6 +214,9 @@ fun ShayariCard(
     isTranslatingLangCode: String? = null,
     onRequestTranslation: ((String) -> Unit)? = null,
     isAnalyzing: Boolean = false,
+    staggerIndex: Int = 0,
+    entryAnimationKey: Any = shayari.id,
+    enableStaggeredEntry: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -145,12 +238,8 @@ fun ShayariCard(
     val category = shayari.getCategoryEnum()
     val emotionAccent = remember(emotion) { emotionAccentColor(emotion) }
     val primaryAccent = MaterialTheme.colorScheme.primary
-
-    val resolvedFontFamily = when (poetryFontFamilyType) {
-        "sans" -> PlusJakartaSansFontFamily
-        "mono" -> JetBrainsMonoFontFamily
-        else -> CormorantGaramondFontFamily
-    }
+    val activeUiLocale by com.example.util.AppLocaleManager.currentLocale.collectAsState()
+    val autoAdaptToLocale by com.example.util.AppLocaleManager.autoAdaptContentToLocale.collectAsState()
 
     val likeScale by animateFloatAsState(
         targetValue = if (shayari.isLiked) 1.18f else 1.0f,
@@ -169,10 +258,105 @@ fun ShayariCard(
         label = "save_bounce"
     )
 
+    val cardInteractionSource = remember { MutableInteractionSource() }
+    val isHovered by cardInteractionSource.collectIsHoveredAsState()
+    val isFocused by cardInteractionSource.collectIsFocusedAsState()
+    val isPressed by cardInteractionSource.collectIsPressedAsState()
+    var isPointerHovered by remember { mutableStateOf(false) }
+
+    val hoverMetrics = remember(isHovered, isPointerHovered, isFocused, isPressed, shayari.isDailyPick) {
+        resolvePoetryCardHoverMetrics(
+            isHoveredOrFocused = isHovered || isPointerHovered || isFocused,
+            isPressed = isPressed,
+            isDailyPick = shayari.isDailyPick
+        )
+    }
+
+    val animatedCardScale by animateFloatAsState(
+        targetValue = hoverMetrics.targetScale,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "shayari_card_hover_scale"
+    )
+    val animatedCardElevation by animateDpAsState(
+        targetValue = hoverMetrics.targetElevationDp.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "shayari_card_hover_elevation"
+    )
+    val animatedBorderBoost by animateFloatAsState(
+        targetValue = hoverMetrics.targetBorderAlphaBoost,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "shayari_card_hover_border_boost"
+    )
+
+    val entrySpec = remember(staggerIndex) {
+        resolvePoetryCardStaggeredEntrySpec(index = staggerIndex)
+    }
+    var hasEntered by remember(shayari.id, entryAnimationKey, enableStaggeredEntry) {
+        mutableStateOf(!enableStaggeredEntry)
+    }
+    LaunchedEffect(shayari.id, entryAnimationKey, enableStaggeredEntry) {
+        if (enableStaggeredEntry && !hasEntered) {
+            if (entrySpec.staggerDelayMs > 0L) {
+                delay(entrySpec.staggerDelayMs)
+            }
+            hasEntered = true
+        }
+    }
+    val entryProgress by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = entrySpec.dampingRatio,
+            stiffness = entrySpec.stiffness
+        ),
+        label = "shayari_card_staggered_entry"
+    )
+    val (entryAlpha, entryTranslationYDp, entryScale) = remember(entryProgress, entrySpec) {
+        resolveStaggeredEntryTransform(entryProgress, entrySpec)
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onCardClick != null) Modifier.clickable { onCardClick() } else Modifier)
+            .graphicsLayer {
+                val combinedScale = animatedCardScale * entryScale
+                scaleX = combinedScale
+                scaleY = combinedScale
+                translationY = entryTranslationYDp.dp.toPx()
+                alpha = entryAlpha
+            }
+            .hoverable(interactionSource = cardInteractionSource)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        when (event.type) {
+                            PointerEventType.Enter -> isPointerHovered = true
+                            PointerEventType.Exit -> isPointerHovered = false
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+            .then(
+                if (onCardClick != null) {
+                    Modifier.clickable(
+                        interactionSource = cardInteractionSource,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = { onCardClick() }
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
             .testTag("shayari_card_${shayari.id}"),
         shape = RoundedCornerShape(24.dp),
@@ -180,20 +364,29 @@ fun ShayariCard(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
         border = BorderStroke(
-            width = if (shayari.isDailyPick) 1.4.dp else 1.dp,
+            width = if (shayari.isDailyPick || animatedBorderBoost > 0.05f) 1.5.dp else 1.dp,
             brush = if (shayari.isDailyPick) {
-                Brush.linearGradient(listOf(primaryAccent, VelvetRose.copy(alpha = 0.65f), primaryAccent))
+                Brush.linearGradient(
+                    listOf(
+                        primaryAccent,
+                        VelvetRose.copy(alpha = (0.65f + animatedBorderBoost).coerceAtMost(1f)),
+                        primaryAccent
+                    )
+                )
             } else {
                 Brush.linearGradient(
                     listOf(
-                        emotionAccent.copy(alpha = if (isDark) 0.42f else 0.35f),
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        emotionAccent.copy(alpha = ((if (isDark) 0.42f else 0.35f) + animatedBorderBoost).coerceAtMost(0.95f)),
+                        MaterialTheme.colorScheme.outline.copy(alpha = (0.35f + animatedBorderBoost * 0.6f).coerceAtMost(0.85f))
                     )
                 )
             }
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (shayari.isDailyPick) 6.dp else 2.dp
+            defaultElevation = animatedCardElevation,
+            hoveredElevation = animatedCardElevation,
+            pressedElevation = animatedCardElevation,
+            focusedElevation = animatedCardElevation
         )
     ) {
         Column(
@@ -244,7 +437,7 @@ fun ShayariCard(
                             ) {
                                 Text("☀️", fontSize = 11.sp)
                                 Text(
-                                    text = "Morning Pick",
+                                    text = com.example.util.localizedStringResource(com.example.R.string.card_morning_pick),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = primaryAccent
@@ -331,20 +524,41 @@ fun ShayariCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Resolve active translation override from Room content_translations schema if selected
+            // Resolve active translation override or auto-adapted UI locale translation
             val activeTranslationEntity = remember(activeLangOverride, cachedTranslations) {
                 if (activeLangOverride.isNullOrBlank()) null
                 else cachedTranslations.firstOrNull { it.languageCode.equals(activeLangOverride, ignoreCase = true) }
             }
-            val displayedText = activeTranslationEntity?.body?.takeIf { it.isNotBlank() } ?: renderedLines
-            val scriptAwareLineHeightMult = remember(activeLangOverride, shayari.language, poetryLineHeightMult) {
-                val targetCode = activeLangOverride ?: shayari.language.lowercase()
-                val minMult = when (targetCode) {
-                    "or", "odia" -> 1.66f
-                    "hi", "hindi", "ur", "urdu" -> 1.58f
-                    else -> 1.42f
+            val autoAdaptedText = remember(shayari, activeUiLocale, autoAdaptToLocale, cachedTranslations, renderedLines) {
+                if (selectedScript != PoetryScriptOption.ORIGINAL) {
+                    renderedLines
+                } else {
+                    resolveAdaptedShayariText(
+                        shayari = shayari,
+                        activeLocale = activeUiLocale,
+                        autoAdapt = autoAdaptToLocale,
+                        cachedTranslations = cachedTranslations
+                    )
                 }
-                maxOf(poetryLineHeightMult, minMult)
+            }
+            val displayedText = activeTranslationEntity?.body?.takeIf { it.isNotBlank() } ?: autoAdaptedText
+            val detectedScript = remember(displayedText, activeLangOverride, shayari.language) {
+                com.example.ui.theme.detectScriptCode(
+                    text = displayedText,
+                    fallbackLanguage = activeLangOverride ?: shayari.language
+                )
+            }
+            val resolvedFontFamily = remember(detectedScript, poetryFontFamilyType) {
+                com.example.ui.theme.resolveScriptFontFamily(
+                    scriptOrLanguage = detectedScript,
+                    styleType = poetryFontFamilyType
+                )
+            }
+            val scriptAwareLineHeightMult = remember(detectedScript, poetryLineHeightMult) {
+                com.example.ui.theme.resolveScriptLineHeightMultiplier(
+                    scriptOrLanguage = detectedScript,
+                    baseMultiplier = poetryLineHeightMult
+                )
             }
 
             if (activeTranslationEntity != null) {

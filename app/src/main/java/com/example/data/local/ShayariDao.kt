@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -199,4 +200,19 @@ interface ShayariDao {
         GROUP BY LOWER(language)
     """)
     fun getLanguageCatalogCounts(): Flow<List<LanguageBucketCount>>
+
+    @Transaction
+    @Query("SELECT * FROM shayari_posts WHERE moderationStatus = 'APPROVED' ORDER BY timestamp DESC")
+    fun getAllApprovedShayarisWithTranslations(): Flow<List<ShayariWithTranslations>>
+
+    @Transaction
+    @Query("SELECT * FROM shayari_posts WHERE id = :id LIMIT 1")
+    fun getShayariWithTranslationsById(id: String): Flow<ShayariWithTranslations?>
+
+    @Query("""
+        SELECT LOWER(languageCode) AS language, COUNT(*) AS count
+        FROM content_translations
+        GROUP BY LOWER(languageCode)
+    """)
+    fun getTranslationCoverageCounts(): Flow<List<LanguageBucketCount>>
 }

@@ -280,15 +280,18 @@ fun OfflineScreen(
                                 }
                                 Column {
                                     Text(
-                                        text = "Offline Poetry Vault",
+                                        text = com.example.util.localizedStringResource(com.example.R.string.offline_title),
                                         style = MaterialTheme.typography.titleLarge.copy(
-                                            fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
                                             fontSize = 20.sp
                                         ),
                                         color = Color(0xFFFFFDF8)
                                     )
                                     Text(
-                                        text = "${sourceList.size} curated verses • ~${(downloadedShayaris.size * 2.2).toInt()} KB ready offline",
+                                        text = com.example.util.localizedStringResource(
+                                            com.example.R.string.offline_subtitle,
+                                            sourceList.size,
+                                            (downloadedShayaris.size * 2.2).toInt()
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.White.copy(alpha = 0.72f)
                                     )
@@ -432,13 +435,13 @@ fun OfflineScreen(
                                     )
                                     Column {
                                         Text(
-                                            text = "Cloud Database Sync",
+                                            text = com.example.util.localizedStringResource(com.example.R.string.offline_cloud_sync_title),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Color.White
                                         )
                                         Text(
-                                            text = "Syncs saved & downloaded vault verses with Firestore",
+                                            text = com.example.util.localizedStringResource(com.example.R.string.offline_cloud_sync_subtitle),
                                             fontSize = 11.sp,
                                             color = Color.White.copy(alpha = 0.65f)
                                         )
@@ -461,7 +464,10 @@ fun OfflineScreen(
                                             strokeWidth = 2.dp
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Syncing...", fontSize = 11.sp)
+                                        Text(
+                                            com.example.util.localizedStringResource(com.example.R.string.offline_syncing),
+                                            fontSize = 11.sp
+                                        )
                                     } else {
                                         Icon(
                                             imageVector = Icons.Default.Sync,
@@ -469,7 +475,11 @@ fun OfflineScreen(
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Sync Vault", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            com.example.util.localizedStringResource(com.example.R.string.offline_sync_vault),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                 }
                             }
@@ -540,7 +550,10 @@ fun OfflineScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Saved Vault (${savedShayaris.size})",
+                            text = com.example.util.localizedStringResource(
+                                com.example.R.string.offline_tab_saved,
+                                savedShayaris.size
+                            ),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (vaultFilterTab == "saved") DeepMidnight else MaterialTheme.colorScheme.onSurface
@@ -567,7 +580,10 @@ fun OfflineScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Downloaded (${downloadedShayaris.size})",
+                            text = com.example.util.localizedStringResource(
+                                com.example.R.string.offline_tab_downloaded,
+                                downloadedShayaris.size
+                            ),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (vaultFilterTab == "downloaded") DeepMidnight else MaterialTheme.colorScheme.onSurface

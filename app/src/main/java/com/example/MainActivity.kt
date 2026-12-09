@@ -414,7 +414,6 @@ fun MainAppContainer(
                                 Text(
                                     text = localizedStringResource(R.string.app_name),
                                     style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = PlayfairDisplayFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 18.sp
                                     ),
@@ -439,15 +438,17 @@ fun MainAppContainer(
                         Surface(
                             onClick = {
                                 val next = AppLocaleManager.cycleNextLocale(context)
+                                viewModel.setAppUiLocale(context, next)
                                 viewModel.showToast(
-                                    message = "UI Language: ${next.nativeLabel}",
-                                    subtitle = "Switched interface locale (${next.code.uppercase()})",
+                                    message = "${next.nativeLabel} (${next.code.uppercase()})",
+                                    subtitle = "FCM Topic: ${next.fcmTopicName}",
                                     tone = KavyaToastTone.INFO,
-                                    primaryAction = KavyaToastAction("Switch Again") {
+                                    primaryAction = KavyaToastAction("Next") {
                                         val cycled = AppLocaleManager.cycleNextLocale(context)
+                                        viewModel.setAppUiLocale(context, cycled)
                                         viewModel.showToast(
-                                            message = "UI Language: ${cycled.nativeLabel}",
-                                            subtitle = "Locale (${cycled.code.uppercase()})",
+                                            message = "${cycled.nativeLabel} (${cycled.code.uppercase()})",
+                                            subtitle = "FCM Topic: ${cycled.fcmTopicName}",
                                             tone = KavyaToastTone.INFO
                                         )
                                     }
@@ -598,9 +599,10 @@ fun MainAppContainer(
                         label = {
                             Text(
                                 localizedStringResource(R.string.nav_feed),
-                                fontFamily = PlusJakartaSansFontFamily,
-                                fontWeight = if (currentNavigationTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (currentNavigationTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                ),
                                 maxLines = 1
                             )
                         },
@@ -620,9 +622,10 @@ fun MainAppContainer(
                         label = {
                             Text(
                                 localizedStringResource(R.string.nav_explore),
-                                fontFamily = PlusJakartaSansFontFamily,
-                                fontWeight = if (currentNavigationTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (currentNavigationTab == 1) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                ),
                                 maxLines = 1
                             )
                         },
@@ -642,9 +645,10 @@ fun MainAppContainer(
                         label = {
                             Text(
                                 localizedStringResource(R.string.nav_ai_studio),
-                                fontFamily = PlusJakartaSansFontFamily,
-                                fontWeight = if (currentNavigationTab == 2) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (currentNavigationTab == 2) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                ),
                                 maxLines = 1
                             )
                         },
@@ -674,9 +678,10 @@ fun MainAppContainer(
                         label = {
                             Text(
                                 localizedStringResource(R.string.nav_vault),
-                                fontFamily = PlusJakartaSansFontFamily,
-                                fontWeight = if (currentNavigationTab == 3) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (currentNavigationTab == 3) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                ),
                                 maxLines = 1
                             )
                         },
@@ -696,9 +701,10 @@ fun MainAppContainer(
                         label = {
                             Text(
                                 localizedStringResource(R.string.nav_profile),
-                                fontFamily = PlusJakartaSansFontFamily,
-                                fontWeight = if (currentNavigationTab == 4) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (currentNavigationTab == 4) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                ),
                                 maxLines = 1
                             )
                         },
@@ -718,16 +724,17 @@ fun MainAppContainer(
                     icon = {
                         Icon(
                             imageVector = Icons.Default.Create,
-                            contentDescription = "Compose & AI Auto-Post",
+                            contentDescription = localizedStringResource(R.string.compose_fab),
                             modifier = Modifier.size(20.dp)
                         )
                     },
                     text = {
                         Text(
-                            text = "Compose",
-                            fontFamily = PlusJakartaSansFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            text = localizedStringResource(R.string.compose_fab),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
                         )
                     },
                     modifier = Modifier.testTag("fab_compose")
@@ -752,7 +759,8 @@ fun MainAppContainer(
                         audioReciter = audioReciter,
                         onNavigateToAiStudio = { currentNavigationTab = 2 },
                         onNavigateToSearch = { currentNavigationTab = 1 },
-                        onOpen3DSanctuary = { showMehfil3D = true }
+                        onOpen3DSanctuary = { showMehfil3D = true },
+                        onOpenFcmDialog = { showFcmDialog = true }
                     )
                     1 -> ExploreScreen(
                         viewModel = viewModel,
@@ -771,7 +779,8 @@ fun MainAppContainer(
                     4 -> ProfileScreen(
                         viewModel = viewModel,
                         audioReciter = audioReciter,
-                        onNavigateToAiStudio = { currentNavigationTab = 2 }
+                        onNavigateToAiStudio = { currentNavigationTab = 2 },
+                        onOpenFcmDialog = { showFcmDialog = true }
                     )
                 }
             }
@@ -821,7 +830,7 @@ fun MainAppContainer(
                 )
             }
 
-            // FCM Configuration & Test Dialog
+            // FCM Configuration & Morning Batch Schedule Dialog
             if (showFcmDialog) {
                 FcmNotificationDialog(
                     fcmToken = fcmToken,
@@ -833,7 +842,11 @@ fun MainAppContainer(
                         viewModel.triggerTestNotification(context)
                     },
                     onOpenDetailsDirectly = {
-                        viewModel.openShayariDetailById("daily_pick")
+                        val topId = viewModel.topTrendingShayari.value?.id ?: "daily_pick"
+                        viewModel.openShayariDetailById(topId)
+                    },
+                    onDeliverFreshBatchAndPush = {
+                        viewModel.refreshMorningTrendingBatchNow(context, sendPushNotification = true)
                     }
                 )
             }

@@ -1,11 +1,20 @@
 package com.example.ui.screens
 
 import android.widget.Toast
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +79,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -116,11 +129,15 @@ fun FeedScreen(
     onNavigateToAiStudio: () -> Unit,
     onNavigateToSearch: () -> Unit = {},
     onOpen3DSanctuary: () -> Unit = {},
+    onOpenFcmDialog: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val shayaris by viewModel.displayedShayaris.collectAsStateWithLifecycle()
     val dailyPick by viewModel.dailyPick.collectAsStateWithLifecycle()
+    val morningBatchState by viewModel.morningBatchState.collectAsStateWithLifecycle()
+    val morningBatchShayaris by viewModel.morningBatchShayaris.collectAsStateWithLifecycle()
+    val autoAdaptToLocale by viewModel.autoAdaptContentToLocale.collectAsStateWithLifecycle()
     val selectedLanguage by viewModel.selectedLanguage.collectAsStateWithLifecycle()
     val selectedEmotion by viewModel.selectedEmotion.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
@@ -839,16 +856,15 @@ fun FeedScreen(
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    text = "Mehfil-e-Sukhan",
+                                    text = com.example.util.localizedStringResource(R.string.feed_hero_title),
                                     style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 24.sp
                                     ),
                                     color = Color(0xFFFFF8E8)
                                 )
                                 Text(
-                                    text = "Timeless Hindi, Urdu, Odia & English poetry crafted for quiet reflection",
+                                    text = com.example.util.localizedStringResource(R.string.feed_hero_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontStyle = FontStyle.Italic,
                                     color = Color(0xFFE7DBC0)
@@ -871,7 +887,10 @@ fun FeedScreen(
                                     ) {
                                         Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("AI Compose", style = MaterialTheme.typography.labelLarge)
+                                        Text(
+                                            com.example.util.localizedStringResource(R.string.feed_hero_ai_compose),
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
                                     }
                                     OutlinedButton(
                                         onClick = onOpen3DSanctuary,
@@ -884,7 +903,11 @@ fun FeedScreen(
                                     ) {
                                         Icon(Icons.Default.ViewInAr, contentDescription = null, tint = AntiqueGold, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("3D Mehfil", style = MaterialTheme.typography.labelLarge, color = AntiqueGold)
+                                        Text(
+                                            com.example.util.localizedStringResource(R.string.feed_hero_3d_mehfil),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = AntiqueGold
+                                        )
                                     }
                                 }
                             }
@@ -912,12 +935,12 @@ fun FeedScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
-                            contentDescription = "Search poetry",
+                            contentDescription = com.example.util.localizedStringResource(R.string.nav_explore),
                             tint = brandAccent,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Search verses, poets (Ghalib, Kabisurya, Faiz)...",
+                            text = com.example.util.localizedStringResource(R.string.feed_search_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -929,7 +952,7 @@ fun FeedScreen(
                             color = brandAccent.copy(alpha = 0.14f)
                         ) {
                             Text(
-                                text = "Explore",
+                                text = com.example.util.localizedStringResource(R.string.nav_explore),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = brandAccent,
@@ -1005,16 +1028,92 @@ fun FeedScreen(
                 }
             }
 
-            // 3. Shayari of the Day Masterpiece Card
+            // 2.5 Automated Daily Morning Trending Batch & Top Trending Spotlight
+            item(key = "morning_trending_batch_section") {
+                com.example.ui.components.MorningTrendingBatchCard(
+                    batchState = morningBatchState,
+                    batchShayaris = morningBatchShayaris,
+                    translationsByShayari = cachedTranslationsMap,
+                    poetryFontFamilyType = poetryFontFamilyType,
+                    onOpenShayari = { viewModel.openShayariDetail(it) },
+                    onRecite = { lines, lang -> audioReciter.speak(lines, lang) },
+                    onShare = { SocialShareHelper.sharePoem(context, it) },
+                    onRefreshBatch = {
+                        viewModel.refreshMorningTrendingBatchNow(context, sendPushNotification = false)
+                    },
+                    onDeliverAndPush = {
+                        viewModel.refreshMorningTrendingBatchNow(context, sendPushNotification = true)
+                    },
+                    onOpenFcmSettings = onOpenFcmDialog
+                )
+            }
+
+            // 3. Shayari of the Day Masterpiece Card (with Hover Elevation/Scale, Streak Badge & Featured Shayari Picker)
             item(key = "daily_morning_card") {
+                val dailyCardInteractionSource = remember { MutableInteractionSource() }
+                val isDailyHovered by dailyCardInteractionSource.collectIsHoveredAsState()
+                val isDailyFocused by dailyCardInteractionSource.collectIsFocusedAsState()
+                val isDailyPressed by dailyCardInteractionSource.collectIsPressedAsState()
+                var isDailyPointerHovered by remember { mutableStateOf(false) }
+
+                val dailyHoverMetrics = remember(isDailyHovered, isDailyPointerHovered, isDailyFocused, isDailyPressed) {
+                    com.example.ui.components.resolvePoetryCardHoverMetrics(
+                        isHoveredOrFocused = isDailyHovered || isDailyPointerHovered || isDailyFocused,
+                        isPressed = isDailyPressed,
+                        isDailyPick = true
+                    )
+                }
+                val dailyCardScale by animateFloatAsState(
+                    targetValue = dailyHoverMetrics.targetScale,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "daily_pick_hover_scale"
+                )
+                val dailyCardElevation by animateDpAsState(
+                    targetValue = dailyHoverMetrics.targetElevationDp.dp,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "daily_pick_hover_elevation"
+                )
+                val streakState by viewModel.poeticStreakState.collectAsStateWithLifecycle()
+
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = dailyCardScale
+                            scaleY = dailyCardScale
+                        }
+                        .hoverable(interactionSource = dailyCardInteractionSource)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    when (event.type) {
+                                        PointerEventType.Enter -> isDailyPointerHovered = true
+                                        PointerEventType.Exit -> isDailyPointerHovered = false
+                                        else -> Unit
+                                    }
+                                }
+                            }
+                        }
                         .testTag("daily_morning_banner"),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(1.3.dp, AntiqueGold.copy(alpha = 0.6f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                    border = BorderStroke(
+                        width = if (dailyHoverMetrics.targetBorderAlphaBoost > 0f) 1.6.dp else 1.3.dp,
+                        color = AntiqueGold.copy(alpha = (0.6f + dailyHoverMetrics.targetBorderAlphaBoost).coerceAtMost(0.98f))
+                    ),
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = dailyCardElevation,
+                        hoveredElevation = dailyCardElevation,
+                        pressedElevation = dailyCardElevation,
+                        focusedElevation = dailyCardElevation
+                    )
                 ) {
                     Box(
                         modifier = Modifier
@@ -1057,16 +1156,15 @@ fun FeedScreen(
                                     }
                                     Column {
                                         Text(
-                                            text = "Shayari of the Day",
+                                            text = com.example.util.localizedStringResource(R.string.feed_daily_pick_title),
                                             style = MaterialTheme.typography.titleMedium.copy(
-                                                fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
                                                 fontSize = 17.sp,
                                                 fontWeight = FontWeight.Bold
                                             ),
                                             color = AntiqueGold
                                         )
                                         Text(
-                                            text = "Curated 24h Daily Edition",
+                                            text = com.example.util.localizedStringResource(R.string.feed_daily_pick_subtitle),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color.White.copy(alpha = 0.68f)
                                         )
@@ -1131,12 +1229,30 @@ fun FeedScreen(
 
                             val pick = dailyPick ?: shayaris.firstOrNull()
                             if (pick != null) {
+                                val pickTranslations = cachedTranslationsMap[pick.id].orEmpty()
+                                val adaptedPickLines = remember(pick, activeUiLocale, autoAdaptToLocale, pickTranslations) {
+                                    com.example.ui.components.resolveAdaptedShayariText(
+                                        shayari = pick,
+                                        activeLocale = activeUiLocale,
+                                        autoAdapt = autoAdaptToLocale,
+                                        cachedTranslations = pickTranslations
+                                    )
+                                }
+                                val pickScript = remember(adaptedPickLines, pick.language) {
+                                    com.example.ui.theme.detectScriptCode(adaptedPickLines, pick.language)
+                                }
+                                val pickFontFamily = remember(pickScript, poetryFontFamilyType) {
+                                    com.example.ui.theme.resolveScriptFontFamily(pickScript, poetryFontFamilyType)
+                                }
+                                val pickLineMult = remember(pickScript, poetryLineHeightMult) {
+                                    com.example.ui.theme.resolveScriptLineHeightMultiplier(pickScript, poetryLineHeightMult)
+                                }
                                 Text(
-                                    text = pick.lines,
+                                    text = adaptedPickLines,
                                     style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontFamily = com.example.ui.theme.CormorantGaramondFontFamily,
+                                        fontFamily = pickFontFamily,
                                         fontSize = 20.sp,
-                                        lineHeight = 30.sp,
+                                        lineHeight = (20f * pickLineMult).sp,
                                         fontWeight = FontWeight.Medium
                                     ),
                                     color = Color(0xFFFFFDF8)
@@ -1145,13 +1261,104 @@ fun FeedScreen(
                                 Text(
                                     text = "— ${pick.author} • ${pick.language.replaceFirstChar { it.uppercase() }}",
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
                                         fontStyle = FontStyle.Italic
                                     ),
                                     color = AntiqueGold
                                 )
 
-                                Spacer(modifier = Modifier.height(14.dp))
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                // Interactive Featured Shayari Picker & Live Streak Strip (Synced with Home Widget)
+                                val currentPickIndex = remember(pick.id, shayaris) {
+                                    val idx = shayaris.indexOfFirst { it.id == pick.id }
+                                    if (idx >= 0) idx + 1 else 1
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("featured_shayari_picker_strip"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        onClick = { showDailyStreakDialog = true },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = AntiqueGold.copy(alpha = 0.18f),
+                                        border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.55f)),
+                                        modifier = Modifier.testTag("featured_card_streak_badge")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Text(
+                                                text = com.example.widget.ShayariDailyWidgetProvider.formatWidgetStreakLabel(
+                                                    streakState.currentStreak,
+                                                    activeUiLocale
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AntiqueGold
+                                            )
+                                            Text(
+                                                text = if (streakState.isCompletedToday) "✓" else "✨",
+                                                fontSize = 11.sp,
+                                                color = if (streakState.isCompletedToday) com.example.ui.theme.EmeraldSage else AntiqueGold
+                                            )
+                                        }
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Surface(
+                                            onClick = { viewModel.cycleFeaturedDailyShayari(context, -1) },
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = Color.White.copy(alpha = 0.1f),
+                                            border = BorderStroke(0.8.dp, AntiqueGold.copy(alpha = 0.45f)),
+                                            modifier = Modifier.testTag("featured_picker_prev_btn")
+                                        ) {
+                                            Text(
+                                                text = "◀",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AntiqueGold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+
+                                        Text(
+                                            text = com.example.widget.ShayariDailyWidgetProvider.formatWidgetPickerCounter(
+                                                currentPickIndex,
+                                                shayaris.size.coerceAtLeast(1),
+                                                activeUiLocale
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+
+                                        Surface(
+                                            onClick = { viewModel.cycleFeaturedDailyShayari(context, +1) },
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = Color.White.copy(alpha = 0.1f),
+                                            border = BorderStroke(0.8.dp, AntiqueGold.copy(alpha = 0.45f)),
+                                            modifier = Modifier.testTag("featured_picker_next_btn")
+                                        ) {
+                                            Text(
+                                                text = "▶",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AntiqueGold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
 
                                 // Spacious, horizontally scrollable action pill row (zero text clipping!)
                                 Row(
@@ -1181,17 +1388,26 @@ fun FeedScreen(
                                     ) {
                                         Icon(Icons.Default.Widgets, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("Pin Widget", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            com.example.util.localizedStringResource(R.string.action_pin_widget),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
                                     }
 
                                     FilledTonalButton(
-                                        onClick = { audioReciter.speak(pick.lines, pick.language) },
+                                        onClick = {
+                                            val reciteLang = if (autoAdaptToLocale) activeUiLocale.contentLanguage.code else pick.language
+                                            audioReciter.speak(adaptedPickLines, reciteLang)
+                                        },
                                         shape = RoundedCornerShape(12.dp),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
                                         Icon(Icons.Default.VolumeUp, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("Recite", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            com.example.util.localizedStringResource(R.string.action_recite),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
                                     }
 
                                     FilledTonalButton(
@@ -1202,7 +1418,10 @@ fun FeedScreen(
                                     ) {
                                         Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("Details", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            com.example.util.localizedStringResource(R.string.action_details),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
                                     }
 
                                     FilledTonalButton(
@@ -1212,7 +1431,10 @@ fun FeedScreen(
                                     ) {
                                         Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("Quote Card", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            com.example.util.localizedStringResource(R.string.action_studio),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
                                     }
 
                                     FilledTonalButton(
@@ -1223,7 +1445,10 @@ fun FeedScreen(
                                     ) {
                                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("Share", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            com.example.util.localizedStringResource(R.string.action_share),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
                                     }
                                 }
                             }
@@ -1241,8 +1466,8 @@ fun FeedScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     com.example.ui.theme.KavyaSectionHeader(
-                        title = "Kavya Studios & Heritage",
-                        subtitle = "AI vision, poetic meters, heritage atlas & live mehfils",
+                        title = com.example.util.localizedStringResource(R.string.feed_studios_title),
+                        subtitle = com.example.util.localizedStringResource(R.string.feed_studios_subtitle),
                         trailingActionLabel = "All ${allStudioItems.size} ➔",
                         onTrailingActionClick = { showStudioDirectory = true }
                     )
@@ -1493,13 +1718,9 @@ fun FeedScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     com.example.ui.theme.KavyaSectionHeader(
-                        title = when (activeUiLocale) {
-                            UiLocale.HINDI -> "काव्य संग्रह"
-                            UiLocale.ODIA -> "କାବ୍ୟ ସଂଗ୍ରହ"
-                            UiLocale.ENGLISH -> "Poetry Feed"
-                        },
-                        subtitle = "${shayaris.size} curated verses ready to read & recite",
-                        trailingActionLabel = if (hasActiveFilters) "Reset Filters" else null,
+                        title = com.example.util.localizedStringResource(R.string.feed_section_title),
+                        subtitle = com.example.util.localizedStringResource(R.string.feed_verses_ready, shayaris.size),
+                        trailingActionLabel = if (hasActiveFilters) com.example.util.localizedStringResource(R.string.feed_reset_filters) else null,
                         onTrailingActionClick = if (hasActiveFilters) {
                             {
                                 viewModel.onLanguageSelected(Language.ALL)
@@ -1538,8 +1759,9 @@ fun FeedScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(text = lang.scriptSample, fontSize = 12.sp)
+                                    val localizedLangLabel = lang.getLocalizedName(activeUiLocale)
                                     Text(
-                                        text = if (countForBucket > 0) "${lang.displayName} ($countForBucket)" else lang.displayName,
+                                        text = if (countForBucket > 0) "$localizedLangLabel ($countForBucket)" else localizedLangLabel,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                     )
@@ -1647,9 +1869,9 @@ fun FeedScreen(
             if (shayaris.isEmpty()) {
                 item(key = "feed_empty_state") {
                     com.example.ui.theme.KavyaEmptyStateCard(
-                        title = "No Matching Verses Yet",
-                        subtitle = "Try resetting your language or mood filters, or compose a fresh couplet with AI Studio.",
-                        primaryActionLabel = "Show All Poetry",
+                        title = com.example.util.localizedStringResource(R.string.feed_empty_title),
+                        subtitle = com.example.util.localizedStringResource(R.string.feed_empty_subtitle),
+                        primaryActionLabel = com.example.util.localizedStringResource(R.string.feed_empty_action),
                         onPrimaryAction = {
                             viewModel.onLanguageSelected(Language.ALL)
                             viewModel.selectCategory(PoemCategory.ALL)
@@ -1659,7 +1881,7 @@ fun FeedScreen(
                 }
             }
 
-            // 7. Shayari Folio Cards List
+            // 7. Shayari Folio Cards List (with Spring-Based Staggered Entry & Placement Animations)
             itemsIndexed(
                 items = shayaris,
                 key = { _, item -> item.id }
@@ -1669,7 +1891,20 @@ fun FeedScreen(
                 val busyLang = listOf("en", "hi", "or").firstOrNull { code ->
                     translatingCardKeys.contains("${shayari.id}_$code")
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                val filterStaggerKey = remember(selectedLanguage, selectedCategory, selectedEmotion, activeUiLocale) {
+                    "${selectedLanguage.code}_${selectedCategory.id}_${selectedEmotion?.code ?: "all"}_${activeUiLocale.code}"
+                }
+                Column(
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        placementSpec = spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        fadeOutSpec = spring(stiffness = Spring.StiffnessMedium)
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                     ShayariCard(
                         shayari = shayari,
                         onLikeClick = { viewModel.toggleLike(shayari) },
@@ -1694,7 +1929,9 @@ fun FeedScreen(
                         onAnalyzeWithGemini = {
                             viewModel.analyzeWithHighThinking(it.lines, it.language)
                             onNavigateToAiStudio()
-                        }
+                        },
+                        staggerIndex = index,
+                        entryAnimationKey = filterStaggerKey
                     )
 
                     if (index > 0 && (index + 1) % 4 == 0) {

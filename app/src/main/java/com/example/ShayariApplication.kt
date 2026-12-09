@@ -31,8 +31,10 @@ class ShayariApplication : Application() {
             Log.w(TAG, "FirebaseApp early init note: ${e.message}")
         }
 
+        runCatching { com.example.util.AppLocaleManager.initialize(this) }
+        runCatching { com.example.sync.DailyTrendingBatchManager.initialize(this) }
         runCatching { DailyNotificationManager.createNotificationChannel(this) }
-        runCatching { DailyNotificationManager.scheduleDailyMorningAlarm(this) }
+        runCatching { com.example.sync.DailyTrendingBatchManager.scheduleMorningUpdate(this) }
         runCatching { com.example.widget.ShayariDailyWidgetProvider.schedule24HourUpdate(this) }
         runCatching { com.example.sync.HourlySyncManager.scheduleHourlySync(this) }
         runCatching { com.example.ads.AdMobManager.initialize(this) }
@@ -51,11 +53,16 @@ class ShayariApplication : Application() {
         firebaseService = FirebaseService(this)
         repository = ShayariRepository(database.shayariDao(), firebaseService)
 
-        // Seed initial data asynchronously
+        // Seed initial data and hydrate today's Morning Trending Batch asynchronously
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 repository.initializeSeedDataIfNeeded()
                 repository.checkAndUpdateDailyTrending()
+                com.example.sync.DailyTrendingBatchManager.refreshMorningTrendingBatch(
+                    context = this@ShayariApplication,
+                    triggerPushNotification = false,
+                    forceRefresh = false
+                )
                 com.example.data.repository.ShayariOfTheDayManager.resolveDailyPick(this@ShayariApplication, database)
             }.onFailure { e ->
                 Log.w(TAG, "Background seed initialization note: ${e.message}")

@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
@@ -126,6 +127,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- Boot & App-Update Receiver to re-arm Daily Morning Trending Batch & FCM Schedule -->
+        <receiver
+            android:name=".sync.DailyTrendingBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".widget.ShayariDailyWidgetProvider"
             android:exported="true"
@@ -133,6 +144,10 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.widget.ACTION_REFRESH_WIDGET" />
+                <action android:name="com.example.widget.ACTION_PREV_WIDGET_SHAYARI" />
+                <action android:name="com.example.widget.ACTION_NEXT_WIDGET_SHAYARI" />
+                <action android:name="com.example.widget.ACTION_SET_WIDGET_MOOD" />
+                <action android:name="com.example.widget.ACTION_CYCLE_WIDGET_LANGUAGE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

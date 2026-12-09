@@ -13,12 +13,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.util.AppLocaleManager
+import com.example.util.UiLocale
 
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
+val LocalUiLocale = staticCompositionLocalOf { UiLocale.ENGLISH }
 
 val KavyaShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -92,6 +96,8 @@ fun ShayariTheme(
 ) {
     val raatMehfilConfig by com.example.data.local.RaatMehfilManager.themeConfig.collectAsState()
     val circadianState by com.example.data.local.CircadianThemeManager.themeState.collectAsState()
+    val activeLocale by AppLocaleManager.currentLocale.collectAsState()
+    val localeTypography = remember(activeLocale) { typographyForLocale(activeLocale) }
     val isNocturnal = darkTheme
 
     val baseScheme = when {
@@ -133,10 +139,13 @@ fun ShayariTheme(
         }
     }
 
-    CompositionLocalProvider(LocalIsDarkTheme provides isNocturnal) {
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides isNocturnal,
+        LocalUiLocale provides activeLocale
+    ) {
         MaterialTheme(
             colorScheme = finalColorScheme,
-            typography = Typography,
+            typography = localeTypography,
             shapes = KavyaShapes,
             content = content
         )

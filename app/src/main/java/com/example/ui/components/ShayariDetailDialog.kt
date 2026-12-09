@@ -55,6 +55,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,11 +108,16 @@ fun ShayariDetailDialog(
             audioReciter.shutdown()
         }
     }
+    val activeUiLocale by com.example.util.AppLocaleManager.currentLocale.collectAsState()
+    val autoAdaptToLocale by com.example.util.AppLocaleManager.autoAdaptContentToLocale.collectAsState()
     var showEnglishTranslation by remember { mutableStateOf(true) }
     var selectedScript by remember(shayari.id) { mutableStateOf(PoetryScriptOption.ORIGINAL) }
-    var displayedLines by remember(shayari.id, shayari.lines) { mutableStateOf(shayari.lines) }
-    var scriptHints by remember(shayari.id, shayari.lines) {
-        mutableStateOf(ScriptTransliterator.extractLocalHints(shayari.lines))
+    val initialAdaptedLines = remember(shayari, activeUiLocale, autoAdaptToLocale) {
+        resolveAdaptedShayariText(shayari, activeUiLocale, autoAdaptToLocale)
+    }
+    var displayedLines by remember(shayari.id, initialAdaptedLines) { mutableStateOf(initialAdaptedLines) }
+    var scriptHints by remember(shayari.id, displayedLines) {
+        mutableStateOf(ScriptTransliterator.extractLocalHints(displayedLines))
     }
     var isTransliterating by remember(shayari.id) { mutableStateOf(false) }
     val emotion = Emotion.fromCode(shayari.emotion)
@@ -389,6 +395,15 @@ fun ShayariDetailDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            val detailScriptCode = remember(displayedLines, shayari.language) {
+                                com.example.ui.theme.detectScriptCode(displayedLines, shayari.language)
+                            }
+                            val detailFontFamily = remember(detailScriptCode) {
+                                com.example.ui.theme.resolveScriptFontFamily(detailScriptCode, "serif")
+                            }
+                            val detailLineHeight = remember(detailScriptCode) {
+                                (20f * com.example.ui.theme.resolveScriptLineHeightMultiplier(detailScriptCode, 1.6f)).sp
+                            }
                             val stanzas = displayedLines.split("\n\n").filter { it.isNotBlank() }
                             if (stanzas.size > 1) {
                                 stanzas.forEachIndexed { sIndex, stanza ->
@@ -414,8 +429,8 @@ fun ShayariDetailDialog(
                                     Text(
                                         text = stanza.trim(),
                                         style = MaterialTheme.typography.headlineSmall.copy(
-                                            fontFamily = FontFamily.Serif,
-                                            lineHeight = 32.sp,
+                                            fontFamily = detailFontFamily,
+                                            lineHeight = detailLineHeight,
                                             fontSize = 20.sp,
                                             textAlign = TextAlign.Center,
                                             fontWeight = FontWeight.SemiBold
@@ -427,8 +442,8 @@ fun ShayariDetailDialog(
                                 Text(
                                     text = displayedLines,
                                     style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontFamily = FontFamily.Serif,
-                                        lineHeight = 32.sp,
+                                        fontFamily = detailFontFamily,
+                                        lineHeight = detailLineHeight,
                                         fontSize = 20.sp,
                                         textAlign = TextAlign.Center,
                                         fontWeight = FontWeight.SemiBold

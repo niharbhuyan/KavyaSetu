@@ -112,12 +112,18 @@ object HourlySyncManager {
             }
         }
 
-        // 2. Refresh trending metrics & pre-warm English/Hindi/Odia translation schema rows for Daily Pick
+        // 2. Refresh daily morning trending batch & pre-warm English/Hindi/Odia translation schema rows
         try {
             val daily = repository.checkAndUpdateDailyTrending(forceRefresh = false)
             if (daily != null) {
                 repository.seedMultiLanguageTranslationsTable(listOf(daily))
             }
+            DailyTrendingBatchManager.initialize(context)
+            DailyTrendingBatchManager.refreshMorningTrendingBatch(
+                context = context,
+                triggerPushNotification = false,
+                forceRefresh = false
+            )
         } catch (e: Exception) {
             Log.w(TAG, "Daily trending refresh error: ${e.message}")
         }

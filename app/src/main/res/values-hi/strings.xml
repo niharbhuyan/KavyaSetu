@@ -7,19 +7,26 @@
     <string name="widget_title">काव्य सेतु • आज की शायरी</string>
     <string name="widget_refresh">ताज़ा करें</string>
     <string name="widget_open_app">ऐप में पढ़ें</string>
-    <string name="daily_notification_channel_name">दैनिक काव्य और शायरी</string>
-    <string name="daily_notification_channel_desc">हर घंटे क्लाउड सिंक और दैनिक चुनिंदा शायरी सूचनाएं</string>
+    <string name="daily_notification_channel_name">सुबह की ट्रेंडिंग शायरी</string>
+    <string name="daily_notification_channel_desc">स्वचालित सुबह का ट्रेंडिंग बैच और दैनिक FCM पुश सूचनाएं</string>
     <string name="music_notification_channel_name">परिवेश काव्य संगीत</string>
     <string name="music_notification_channel_desc">काव्य पाठ के लिए पृष्ठभूमि तानपुरा और बांसुरी संगीत</string>
-    <!-- Navigation Tabs -->
+    <!-- Navigation Tabs & Primary Actions -->
     <string name="nav_feed">फ़ीड</string>
     <string name="nav_explore">खोजें</string>
     <string name="nav_ai_studio">AI स्टूडियो</string>
     <string name="nav_vault">तिजोरी</string>
     <string name="nav_profile">प्रोफ़ाइल</string>
-    <!-- Multi-Language UI & Search -->
+    <string name="compose_fab">रचना करें</string>
+    <!-- Multi-Language UI & Settings -->
     <string name="ui_language_label">ऐप की भाषा</string>
-    <string name="ui_language_sub">तुरंत UI भाषा बदलें (EN • हिन्दी • ଓଡ଼ିଆ)</string>
+    <string name="ui_language_sub">देवनागरी और ओड़िया लिपि फ़ॉन्ट के साथ तुरंत भाषा बदलें</string>
+    <string name="auto_adapt_content_title">शायरी को भाषा के अनुसार बदलें</string>
+    <string name="auto_adapt_content_sub">कार्ड पर अंग्रेज़ी, हिन्दी या ओड़िया अनुवाद स्वतः दिखाएं</string>
+    <string name="script_typography_active_en">लैटिन एडिटोरियल सेरिफ़ और सैन्स सक्रिय</string>
+    <string name="script_typography_active_hi">नोटो सेरिफ़ और सैन्स देवनागरी फ़ॉन्ट सक्रिय</string>
+    <string name="script_typography_active_or">नोटो सेरिफ़ और सैन्स ओड़िया फ़ॉन्ट सक्रिय</string>
+    <string name="language_settings_title">भाषा और लिपि सेटिंग्स</string>
     <string name="search_placeholder_multilang">शायरी, कवि, भावनाएं या लिपि खोजें…</string>
     <string name="lang_filter_all">सभी भाषाएँ</string>
     <string name="lang_filter_en">English (अंग्रेज़ी)</string>
@@ -42,4 +49,114 @@
     <string name="translated_cached_badge">रूम कैश</string>
     <string name="translated_ai_badge">Gemini AI कैश</string>
     <string name="auto_sync_language_buckets">भाषा कैटलॉग ऑटो-सिंक</string>
+    <!-- Daily Morning Trending Batch & FCM Push -->
+    <string name="morning_batch_title">सुबह का ट्रेंडिंग बैच</string>
+    <string name="morning_batch_subtitle">हर सुबह ताज़ा ट्रेंडिंग शायरी का स्वचालित संग्रह</string>
+    <string name="morning_batch_top_badge">शीर्ष ट्रेंडिंग #1</string>
+    <string name="morning_batch_fresh_count">आज की %1$d ताज़ा शायरी</string>
+    <string name="morning_batch_refresh">बैच ताज़ा करें</string>
+    <string name="morning_batch_refreshing">अपडेट हो रहा है…</string>
+    <string name="morning_batch_fcm_settings">FCM और समय</string>
+    <string name="morning_batch_deliver_push">अभी डिलीवर और पुश करें</string>
+    <string name="morning_batch_schedule_label">दैनिक समय</string>
+    <string name="morning_batch_auto_update_title">स्वचालित सुबह का कंटेंट अपडेट</string>
+    <string name="morning_batch_auto_update_sub">हर सुबह ताज़ा ट्रेंडिंग शायरी अपने आप प्राप्त करें</string>
+    <string name="fcm_daily_push_title">दैनिक टॉप ट्रेंडिंग FCM पुश</string>
+    <string name="fcm_daily_push_sub">Firebase Cloud Messaging द्वारा आज की #1 ट्रेंडिंग शायरी पाएं</string>
+    <string name="fcm_dialog_title">सुबह का बैच और FCM पुश</string>
+    <string name="fcm_dialog_subtitle">दैनिक ट्रेंडिंग डिलीवरी और भाषा-आधारित टॉपिक्स</string>
+    <string name="fcm_topics_label">सक्रिय FCM टॉपिक्स</string>
+    <string name="fcm_delivery_time_label">सुबह की डिलीवरी का समय</string>
+    <string name="fcm_test_top_trending">टॉप ट्रेंडिंग FCM पुश भेजें</string>
+    <string name="fcm_test_local_alarm">सुबह का बैच अलार्म चलाएं</string>
+    <string name="fcm_open_top_trending">टॉप ट्रेंडिंग शायरी खोलें</string>
+    <string name="notif_morning_trending_title">सुबह की टॉप ट्रेंडिंग शायरी</string>
+    <string name="notif_morning_trending_action">विवरण पढ़ें</string>
+    <string name="notif_morning_trending_summary">काव्य सेतु • सुबह का ट्रेंडिंग बैच</string>
+    <!-- Feed & Card Labels -->
+    <string name="feed_hero_title">महफ़िल-ए-सुख़न</string>
+    <string name="feed_hero_subtitle">हिन्दी, ओड़िया, उर्दू और अंग्रेज़ी की कालजयी शायरी और कविताएं</string>
+    <string name="feed_daily_pick_title">आज की चुनिंदा शायरी</string>
+    <string name="feed_daily_pick_subtitle">24 घंटे का विशेष संस्करण</string>
+    <string name="feed_section_title">काव्य संग्रह</string>
+    <string name="feed_reset_filters">फ़िल्टर रीसेट करें</string>
+    <string name="card_morning_pick">सुबह की पसंद</string>
+    <string name="card_top_trending">शीर्ष ट्रेंडिंग</string>
+    <string name="action_recite">सुनें</string>
+    <string name="action_details">विवरण</string>
+    <string name="action_share">शेयर</string>
+    <string name="action_copy">कॉपी</string>
+    <string name="action_studio">कोट्स कार्ड</string>
+    <string name="action_pin_widget">विजेट पिन</string>
+    <!-- Display & Reading Settings -->
+    <string name="settings_title">डिस्प्ले और भाषा सेटिंग्स</string>
+    <string name="settings_subtitle">लिपि फ़ॉन्ट, पठनीयता और थीम</string>
+    <string name="settings_preview_label">लाइव लिपि और पठनीयता पूर्वावलोकन</string>
+    <string name="settings_font_size">शायरी फ़ॉन्ट आकार</string>
+    <string name="settings_line_spacing">पंक्ति अंतराल</string>
+    <string name="settings_font_style">लिपि फ़ॉन्ट शैली</string>
+    <string name="settings_apply">सेटिंग्स लागू करें</string>
+    <string name="settings_reset">रीसेट</string>
+    <string name="action_done">पूर्ण</string>
+    <!-- Feed Hero, Search & Empty State -->
+    <string name="feed_hero_ai_compose">AI रचना</string>
+    <string name="feed_hero_3d_mehfil">3D महफ़िल</string>
+    <string name="feed_search_placeholder">शायरी, शायर खोजें (ग़ालिब, कविसूर्य, फ़ैज़)…</string>
+    <string name="feed_studios_title">काव्य स्टूडियो और विरासत</string>
+    <string name="feed_studios_subtitle">AI विज़न, छंद-बहर, साहित्य मानचित्र और लाइव महफ़िल</string>
+    <string name="feed_verses_ready">%1$d चुनिंदा शायरी पढ़ने और सुनने के लिए तैयार</string>
+    <string name="feed_empty_title">अभी कोई मेल खाती शायरी नहीं</string>
+    <string name="feed_empty_subtitle">अपनी भाषा या भावना फ़िल्टर रीसेट करें, या AI स्टूडियो में नई रचना लिखें।</string>
+    <string name="feed_empty_action">सभी शायरी देखें</string>
+    <!-- Explore Screen -->
+    <string name="explore_title">खोजें और जानें</string>
+    <string name="explore_subtitle">शेर, महान शायर, लिपियाँ और भावनाएँ खोजें</string>
+    <string name="explore_verses_count">%1$d शायरी खोजने के लिए उपलब्ध</string>
+    <string name="explore_default_hint">हिन्दी, उर्दू, ओड़िया और अंग्रेज़ी में तुरंत बहुभाषी खोज</string>
+    <string name="explore_reset_all">सब रीसेट</string>
+    <string name="explore_empty_title">कोई शायरी नहीं मिली</string>
+    <string name="explore_empty_subtitle">आपकी खोज से मिलती कोई शायरी नहीं मिली। नीचे किसी शायर को चुनें या फ़िल्टर रीसेट करें।</string>
+    <string name="explore_reset_filters">सभी फ़िल्टर रीसेट करें</string>
+    <!-- Offline Vault Screen -->
+    <string name="offline_title">ऑफ़लाइन काव्य वॉल्ट</string>
+    <string name="offline_subtitle">%1$d सहेजी गई शायरी • ~%2$d KB ऑफ़लाइन तैयार</string>
+    <string name="offline_cloud_sync_title">क्लाउड डेटाबेस सिंक</string>
+    <string name="offline_cloud_sync_subtitle">सहेजी और डाउनलोड की गई शायरी को फ़ायरस्टोर से सिंक करें</string>
+    <string name="offline_sync_vault">वॉल्ट सिंक करें</string>
+    <string name="offline_syncing">सिंक हो रहा है…</string>
+    <string name="offline_tab_saved">सहेजा गया (%1$d)</string>
+    <string name="offline_tab_downloaded">डाउनलोड (%1$d)</string>
+    <!-- AI Studio Tabs & Composer -->
+    <string name="ai_tab_compose">रचना करें</string>
+    <string name="ai_tab_rubric">मूल्यांकन</string>
+    <string name="ai_tab_thinking">गहन चिंतन</string>
+    <string name="ai_tab_rhymes">क़ाफ़िया</string>
+    <string name="ai_tab_card_art">कार्ड आर्ट</string>
+    <string name="ai_tab_meter">बहर और छंद</string>
+    <string name="ai_newly_composed">✨ नई रचना</string>
+    <string name="ai_auto_post">AI ऑटो-पोस्ट</string>
+    <string name="ai_posting">पोस्ट हो रहा है…</string>
+    <!-- Profile Screen Metrics, Tabs & Quick Language Selector -->
+    <string name="profile_metric_streak">पठन स्ट्रीक</string>
+    <string name="profile_metric_read">पढ़ी शायरी</string>
+    <string name="profile_metric_composed">AI रचनाएँ</string>
+    <string name="profile_metric_saved">सहेजी गई</string>
+    <string name="profile_tab_reading">पठन प्रगति</string>
+    <string name="profile_tab_ai_history">AI इतिहास (%1$d)</string>
+    <string name="profile_tab_saved">सहेजी गई (%1$d)</string>
+    <string name="profile_tab_anthologies">संकलन (%1$d)</string>
+    <string name="profile_tab_preferences">भाषा और सेटिंग्स</string>
+    <string name="profile_tab_insights">गतिविधि और विश्लेषण</string>
+    <string name="profile_tab_play_kit">प्ले स्टोर किट 🚀</string>
+    <string name="profile_tab_beta">बीटा परीक्षण 🧪</string>
+    <string name="profile_quick_lang_title">भाषा प्राथमिकता</string>
+    <string name="profile_quick_lang_subtitle">ऐप UI, शायरी लिपि और सुबह के अलर्ट की भाषा बदलें</string>
+    <string name="profile_open_morning_settings">सुबह का अलर्ट</string>
+    <string name="explore_filter_language_title">भाषा के अनुसार फ़िल्टर करें</string>
+    <string name="explore_filter_poet_title">शायर के अनुसार फ़िल्टर करें</string>
+    <string name="explore_kavi_darbar_btn">कवि दरबार</string>
+    <string name="explore_all_poets">सभी शायर</string>
+    <string name="explore_recent_searches">हाल की खोजें</string>
+    <string name="action_reset_short">रीसेट</string>
+    <string name="action_clear_short">साफ़ करें</string>
 </resources>

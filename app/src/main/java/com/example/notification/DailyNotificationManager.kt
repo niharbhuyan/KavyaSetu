@@ -13,36 +13,41 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
-import com.example.data.local.AppDatabase
+import com.example.sync.DailyTrendingBatchManager
+import com.example.util.AppLocaleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
 class DailyNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        val database = AppDatabase.getDatabase(context)
+        val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            val dailyShayari = com.example.data.repository.ShayariOfTheDayManager.resolveDailyPick(context, database)
-                ?: database.shayariDao().getDailyPick().firstOrNull()?.toDomain()
-                ?: database.shayariDao().getAllShayaris().firstOrNull()?.firstOrNull()?.toDomain()
+            try {
+                AppLocaleManager.initialize(context)
+                DailyTrendingBatchManager.initialize(context)
+                val state = DailyTrendingBatchManager.batchState.value
 
-            val title = "🌅 Daily Pick • କାବ୍ୟସେତୁ • Poetry"
-            val body = if (dailyShayari != null) {
-                "${dailyShayari.lines}\n— ${dailyShayari.author}"
-            } else {
-                "\"हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले...\"\nDiscover today's featured verse in Hindi, Odia & English."
+                if (state.autoMorningUpdateEnabled || state.fcmDailyPushEnabled) {
+                    DailyTrendingBatchManager.refreshMorningTrendingBatch(
+                        context = context,
+                        triggerPushNotification = state.fcmDailyPushEnabled,
+                        forceRefresh = true
+                    )
+                }
+
+                // Re-schedule for next morning at user's chosen time
+                if (state.fcmDailyPushEnabled) {
+                    DailyNotificationManager.scheduleDailyMorningAlarm(
+                        context = context,
+                        hourOfDay = state.deliveryHour,
+                        minute = state.deliveryMinute
+                    )
+                }
+            } finally {
+                pendingResult.finish()
             }
-
-            DailyNotificationManager.showNotification(
-                context = context,
-                title = title,
-                content = body,
-                shayariId = dailyShayari?.id
-            )
-            // Re-schedule for next morning
-            DailyNotificationManager.scheduleDailyMorningAlarm(context)
         }
     }
 }
@@ -53,9 +58,18 @@ object DailyNotificationManager {
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = "Daily Morning Shayari"
-            val descriptionText = "Fresh daily trending couplets and poetic thoughts every morning"
-            val importance = NotificationManager.IMPORTANCE_DEFAULT
+            val activeLocale = AppLocaleManager.currentLocale.value
+            val name = AppLocaleManager.getString(
+                context,
+                R.string.daily_notification_channel_name,
+                activeLocale
+            )
+            val descriptionText = AppLocaleManager.getString(
+                context,
+                R.string.daily_notification_channel_desc,
+                activeLocale
+            )
+            val importance = NotificationManager.IMPORTANCE_HIGH
             val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
                 description = descriptionText
                 enableVibration(true)
@@ -66,7 +80,11 @@ object DailyNotificationManager {
         }
     }
 
-    fun scheduleDailyMorningAlarm(context: Context) {
+    fun scheduleDailyMorningAlarm(
+        context: Context,
+        hourOfDay: Int = 8,
+        minute: Int = 0
+    ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, DailyNotificationReceiver::class.java)
         val pendingIntent = PendingIntent.getBroadcast(
@@ -78,8 +96,8 @@ object DailyNotificationManager {
 
         val calendar = Calendar.getInstance().apply {
             timeInMillis = System.currentTimeMillis()
-            set(Calendar.HOUR_OF_DAY, 8)
-            set(Calendar.MINUTE, 0)
+            set(Calendar.HOUR_OF_DAY, hourOfDay.coerceIn(0, 23))
+            set(Calendar.MINUTE, minute.coerceIn(0, 59))
             set(Calendar.SECOND, 0)
             if (timeInMillis <= System.currentTimeMillis()) {
                 add(Calendar.DAY_OF_YEAR, 1)
@@ -98,6 +116,18 @@ object DailyNotificationManager {
         }
     }
 
+    fun cancelDailyMorningAlarm(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, DailyNotificationReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching { alarmManager.cancel(pendingIntent) }
+    }
+
     fun showNotification(context: Context, title: String, content: String, shayariId: String? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
@@ -108,6 +138,14 @@ object DailyNotificationManager {
                 return
             }
         }
+
+        createNotificationChannel(context)
+        val activeLocale = AppLocaleManager.currentLocale.value
+        val readActionLabel = AppLocaleManager.getString(
+            context,
+            R.string.notif_morning_trending_action,
+            activeLocale
+        )
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
@@ -137,7 +175,7 @@ object DailyNotificationManager {
                 if (!shayariId.isNullOrBlank()) {
                     addAction(
                         android.R.drawable.ic_menu_view,
-                        "Read Details",
+                        readActionLabel,
                         pendingIntent
                     )
                 }
@@ -178,7 +216,7 @@ object DailyNotificationManager {
             .setContentText("New poetry studio features & AMOLED wallpapers ready!")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "Version ${updateInfo.latestVersionName} is available.\n• Tarannum Audio Reels\n• AMOLED Wallpapers & Lock Screen Art\n• Bahr & Taqti Meter Metronome\nTap to install seamlessly!"
+                    "Version ${updateInfo.latestVersionName} is available.\n• Daily Morning Trending Batch & FCM\n• Multilingual Devanagari & Odia Scripts\n• Tarannum Audio Reels & Wallpapers"
                 )
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)

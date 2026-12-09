@@ -1,13 +1,26 @@
 package com.example.data.model
 
+import com.example.util.UiLocale
 import com.squareup.moshi.JsonClass
 
-enum class Language(val displayName: String, val code: String, val scriptSample: String) {
-    ALL("All", "all", "✨"),
-    URDU("اردو / Urdu", "urdu", "شاعری"),
-    HINDI("हिंदी / Hindi", "hindi", "शायरी"),
-    ODIA("ଓଡ଼ିଆ / Odia", "odia", "କବିତା"),
-    ENGLISH("English", "english", "Poetry");
+enum class Language(
+    val displayName: String,
+    val code: String,
+    val scriptSample: String,
+    val hindiLabel: String,
+    val odiaLabel: String
+) {
+    ALL("All", "all", "✨", "सभी", "ସମସ୍ତ"),
+    URDU("اردو / Urdu", "urdu", "شاعری", "उर्दू", "ଉର୍ଦ୍ଦୁ"),
+    HINDI("हिंदी / Hindi", "hindi", "शायरी", "हिंदी", "ହିନ୍ଦୀ"),
+    ODIA("ଓଡ଼ିଆ / Odia", "odia", "କବିତା", "ओड़िया", "ଓଡ଼ିଆ"),
+    ENGLISH("English", "english", "Poetry", "अंग्रेज़ी", "ଇଂରାଜୀ");
+
+    fun getLocalizedName(locale: UiLocale): String = when (locale) {
+        UiLocale.HINDI -> hindiLabel
+        UiLocale.ODIA -> odiaLabel
+        UiLocale.ENGLISH -> displayName
+    }
 
     companion object {
         fun fromCode(code: String): Language =
@@ -15,11 +28,63 @@ enum class Language(val displayName: String, val code: String, val scriptSample:
     }
 }
 
-enum class SearchScope(val displayName: String, val icon: String, val hint: String) {
-    ALL("All Fields", "✨", "Search title, verse, poet, language..."),
-    POET("Poet Name", "✍️", "Search Ghalib, Faiz, Meer, Iqbal..."),
-    TITLE_VERSE("Title / Verse", "📜", "Search couplets, keywords, radif..."),
-    LANGUAGE("Language", "🌐", "Search Urdu, Hindi, Odia, English...")
+enum class SearchScope(
+    val displayName: String,
+    val icon: String,
+    val hint: String,
+    val hindiLabel: String,
+    val odiaLabel: String,
+    val hindiHint: String,
+    val odiaHint: String
+) {
+    ALL(
+        displayName = "All Fields",
+        icon = "✨",
+        hint = "Search title, verse, poet, language...",
+        hindiLabel = "सभी क्षेत्र",
+        odiaLabel = "ସମସ୍ତ କ୍ଷେତ୍ର",
+        hindiHint = "शीर्षक, शेर, शायर या भाषा खोजें...",
+        odiaHint = "ଶୀର୍ଷକ, ପଂକ୍ତି, କବି କିମ୍ବା ଭାଷା ଖୋଜନ୍ତୁ..."
+    ),
+    POET(
+        displayName = "Poet Name",
+        icon = "✍️",
+        hint = "Search Ghalib, Faiz, Meer, Iqbal...",
+        hindiLabel = "शायर का नाम",
+        odiaLabel = "କବିଙ୍କ ନାମ",
+        hindiHint = "ग़ालिब, फ़ैज़, मीर, इक़बाल खोजें...",
+        odiaHint = "ଗାଲିବ, ଫୈଜ, ମୀର, କବିସୂର୍ଯ୍ୟ ଖୋଜନ୍ତୁ..."
+    ),
+    TITLE_VERSE(
+        displayName = "Title / Verse",
+        icon = "📜",
+        hint = "Search couplets, keywords, radif...",
+        hindiLabel = "शीर्षक / शेर",
+        odiaLabel = "ଶୀର୍ଷକ / ପଂକ୍ତି",
+        hindiHint = "शेर, शब्द या रदीफ़ खोजें...",
+        odiaHint = "ପଂକ୍ତି, ଶବ୍ଦ କିମ୍ବା ଭାବ ଖୋଜନ୍ତୁ..."
+    ),
+    LANGUAGE(
+        displayName = "Language",
+        icon = "🌐",
+        hint = "Search Urdu, Hindi, Odia, English...",
+        hindiLabel = "भाषा",
+        odiaLabel = "ଭାଷା",
+        hindiHint = "उर्दू, हिंदी, ओड़िया या अंग्रेज़ी खोजें...",
+        odiaHint = "ଉର୍ଦ୍ଦୁ, ହିନ୍ଦୀ, ଓଡ଼ିଆ କିମ୍ବା ଇଂରାଜୀ ଖୋଜନ୍ତୁ..."
+    );
+
+    fun getDisplayName(locale: UiLocale): String = when (locale) {
+        UiLocale.HINDI -> hindiLabel
+        UiLocale.ODIA -> odiaLabel
+        UiLocale.ENGLISH -> displayName
+    }
+
+    fun getHint(locale: UiLocale): String = when (locale) {
+        UiLocale.HINDI -> hindiHint
+        UiLocale.ODIA -> odiaHint
+        UiLocale.ENGLISH -> hint
+    }
 }
 
 enum class Emotion(
@@ -41,6 +106,15 @@ enum class Emotion(
         Language.HINDI -> "$hindiLabel $emoji"
         Language.ODIA -> "$odiaLabel $emoji"
         else -> "$englishLabel $emoji"
+    }
+
+    fun getLocalizedName(locale: UiLocale, includeEmoji: Boolean = false): String {
+        val base = when (locale) {
+            UiLocale.HINDI -> hindiLabel
+            UiLocale.ODIA -> odiaLabel
+            UiLocale.ENGLISH -> englishLabel
+        }
+        return if (includeEmoji) "$base $emoji" else base
     }
 
     companion object {
@@ -159,6 +233,15 @@ enum class PoemCategory(
         else -> "$displayName $emoji"
     }
 
+    fun getLocalizedName(locale: UiLocale, includeEmoji: Boolean = false): String {
+        val base = when (locale) {
+            UiLocale.HINDI -> hindiName
+            UiLocale.ODIA -> odiaName
+            UiLocale.ENGLISH -> displayName
+        }
+        return if (includeEmoji) "$base $emoji" else base
+    }
+
     val hindiLabel: String get() = hindiName
 
     companion object {
@@ -253,6 +336,15 @@ enum class PoetryStyle(
         promptInstruction = "Traditional Hindi/Braj/Odia Doha: 2-line self-contained philosophical couplet with 13-11 matra rhythm and end-rhyme, offering timeless wisdom."
     );
 
+    fun getLocalizedName(locale: UiLocale, includeEmoji: Boolean = false): String {
+        val base = when (locale) {
+            UiLocale.HINDI -> hindiName
+            UiLocale.ODIA -> odiaName
+            UiLocale.ENGLISH -> displayName
+        }
+        return if (includeEmoji) "$base $emoji" else base
+    }
+
     companion object {
         fun fromId(id: String?): PoetryStyle {
             if (id.isNullOrBlank()) return GHAZAL
@@ -265,6 +357,17 @@ enum class PoetryStyle(
         }
     }
 }
+
+/**
+ * First-class localized verse representation for English (`en`), Hindi (`hi`), and Odia (`or`).
+ */
+data class LocalizedShayariText(
+    val languageCode: String, // "en", "hi", "or"
+    val script: String, // "Latn", "Deva", "Orya"
+    val title: String,
+    val body: String,
+    val isOriginal: Boolean = false
+)
 
 @JsonClass(generateAdapter = true)
 data class GeneratedPoemItem(
@@ -338,6 +441,81 @@ data class Shayari(
                getCategoryEnum().displayName.contains(query, ignoreCase = true) ||
                getAllTags().any { it.contains(query, ignoreCase = true) } ||
                lines.contains(query, ignoreCase = true)
+    }
+
+    /**
+     * Canonical ISO-639-1 language code (`en`, `hi`, `or`) for the verse's primary language.
+     */
+    fun primaryLanguageCode(): String = when (language.trim().lowercase()) {
+        "hindi", "hi", "deva" -> "hi"
+        "odia", "oriya", "or", "orya" -> "or"
+        "english", "en", "latn" -> "en"
+        "urdu", "ur" -> "ur"
+        else -> "en"
+    }
+
+    /**
+     * Returns all non-blank localized verse renderings keyed by ISO-639-1 code (`en`, `hi`, `or`),
+     * merging the original verse text, inline translation columns, and any cached Room translations.
+     */
+    fun toLocalizedTextMap(cachedTranslations: Map<String, String> = emptyMap()): Map<String, String> {
+        val result = linkedMapOf<String, String>()
+        val primary = primaryLanguageCode()
+        if (lines.isNotBlank() && primary in setOf("en", "hi", "or")) {
+            result[primary] = lines.trim()
+        }
+        if (translationEnglish.isNotBlank()) result.putIfAbsent("en", translationEnglish.trim())
+        if (translationHindi.isNotBlank()) result.putIfAbsent("hi", translationHindi.trim())
+        if (translationOdia.isNotBlank()) result.putIfAbsent("or", translationOdia.trim())
+
+        cachedTranslations.forEach { (rawCode, body) ->
+            if (body.isNotBlank()) {
+                val normalized = UiLocale.fromCode(rawCode).code
+                if (result[normalized].isNullOrBlank()) {
+                    result[normalized] = body.trim()
+                }
+            }
+        }
+        return result
+    }
+
+    /**
+     * Resolves the best verse rendering for the requested locale (`en`, `hi`, `or`, or full name),
+     * falling back cleanly to the original lines when a specific translation is unavailable.
+     */
+    fun localizedLines(
+        localeCode: String,
+        cachedTranslations: Map<String, String> = emptyMap()
+    ): String {
+        val targetCode = UiLocale.fromCode(localeCode).code
+        val map = toLocalizedTextMap(cachedTranslations)
+        return map[targetCode]?.takeIf { it.isNotBlank() } ?: lines
+    }
+
+    fun availableLanguageCodes(cachedTranslations: Map<String, String> = emptyMap()): Set<String> =
+        toLocalizedTextMap(cachedTranslations).keys
+
+    fun hasCompleteTrilingualCoverage(cachedTranslations: Map<String, String> = emptyMap()): Boolean {
+        val keys = availableLanguageCodes(cachedTranslations)
+        return "en" in keys && "hi" in keys && "or" in keys
+    }
+
+    fun toLocalizedShayariTexts(
+        cachedTranslations: Map<String, String> = emptyMap()
+    ): List<LocalizedShayariText> {
+        val primary = primaryLanguageCode()
+        val map = toLocalizedTextMap(cachedTranslations)
+        return listOf("en" to "Latn", "hi" to "Deva", "or" to "Orya").mapNotNull { (code, script) ->
+            val body = map[code]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val firstLine = body.lineSequence().firstOrNull { it.isNotBlank() }?.take(64).orEmpty()
+            LocalizedShayariText(
+                languageCode = code,
+                script = script,
+                title = firstLine,
+                body = body,
+                isOriginal = (code == primary)
+            )
+        }
     }
 }
 

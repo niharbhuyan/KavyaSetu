@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -111,8 +112,10 @@ class MainViewModel(
     val generatedPoemHistory: StateFlow<List<com.example.data.model.GeneratedPoemItem>> =
         com.example.data.local.GeneratedPoemManager.history
 
-    // Daily Push Notification Preference
+    // Daily Push Notification Preference & Automated Morning Batch State
     val dailyPickNotificationEnabled = MutableStateFlow(true)
+    val morningBatchState = com.example.sync.DailyTrendingBatchManager.batchState
+    val autoAdaptContentToLocale = com.example.util.AppLocaleManager.autoAdaptContentToLocale
 
     val isSignedInWithGoogle: Boolean
         get() = currentUserId != LOCAL_GUEST_UID
@@ -275,7 +278,9 @@ class MainViewModel(
         searchQuery,
         searchScope,
         selectedSearchPoet,
-        selectedSearchLanguage
+        selectedSearchLanguage,
+        AppLocaleManager.currentLocale,
+        AppLocaleManager.autoAdaptContentToLocale
     ) { args: Array<Any?> ->
         val all = args[0] as List<Shayari>
         val downloaded = args[1] as List<Shayari>
@@ -287,9 +292,11 @@ class MainViewModel(
         val scope = args[7] as SearchScope
         val poetFilter = args[8] as String?
         val langFilter = args[9] as String
+        val activeLocale = args[10] as UiLocale
+        val autoAdapt = args[11] as Boolean
 
         val sourceList = if (simulatedOffline) downloaded else all
-        sourceList.filter { shayari ->
+        val filtered = sourceList.filter { shayari ->
             // Global language filter
             val matchesLang = when (lang) {
                 Language.ALL -> true
@@ -359,6 +366,26 @@ class MainViewModel(
 
             matchesLang && matchesCategory && matchesSearchLang && matchesPoetFilter && matchesEmotion && matchesQuery
         }
+
+        // When browsing all languages with adaptive localization enabled, prioritize verses written
+        // in or natively localized for the active UI language so language switches feel immediate.
+        if (lang == Language.ALL && langFilter == "all" && query.isBlank() && autoAdapt) {
+            filtered.sortedByDescending { item ->
+                val nativeMatch = item.language.equals(activeLocale.contentLanguage.code, ignoreCase = true)
+                val hasLocalizedTranslation = when (activeLocale) {
+                    UiLocale.ENGLISH -> item.translationEnglish.isNotBlank()
+                    UiLocale.HINDI -> item.translationHindi.isNotBlank()
+                    UiLocale.ODIA -> item.translationOdia.isNotBlank()
+                }
+                when {
+                    nativeMatch -> 2
+                    hasLocalizedTranslation -> 1
+                    else -> 0
+                }
+            }
+        } else {
+            filtered
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -408,6 +435,26 @@ class MainViewModel(
     init {
         viewModelScope.launch {
             repository.initializeSeedDataIfNeeded()
+        }
+        // Reactively sync localized content whenever the user switches UI language from any screen
+        viewModelScope.launch {
+            AppLocaleManager.currentLocale.drop(1).collect { locale ->
+                // Clear per-card overrides so every verse card immediately reflects the new language
+                activeCardLanguageOverride.value = emptyMap()
+                if (isSignedInWithGoogle) {
+                    runCatching {
+                        repository.syncLanguageCategorizedCatalog(
+                            preferredLang = locale.contentLanguage.code,
+                            category = selectedCategory.value.id
+                        )
+                    }
+                }
+                val seedTargets = (morningBatchShayaris.value + displayedShayaris.value.take(10))
+                    .distinctBy { it.id }
+                if (seedTargets.isNotEmpty()) {
+                    runCatching { repository.seedMultiLanguageTranslationsTable(seedTargets) }
+                }
+            }
         }
     }
 
@@ -581,6 +628,18 @@ class MainViewModel(
         viewModelScope.launch {
             repository.checkAndUpdateDailyTrending(forceRefresh = true)
             com.example.widget.ShayariDailyWidgetProvider.updateAllWidgets(context)
+        }
+    }
+
+    fun cycleFeaturedDailyShayari(context: Context, delta: Int) {
+        viewModelScope.launch {
+            com.example.widget.ShayariDailyWidgetProvider.stepFeaturedShayariOffset(context, delta)
+            val newOffset = com.example.widget.ShayariDailyWidgetProvider.getActiveWidgetOffset(context)
+            com.example.data.repository.ShayariOfTheDayManager.resolveDailyPick(
+                context = context,
+                database = com.example.data.local.AppDatabase.getDatabase(context),
+                offset = newOffset
+            )
         }
     }
 
@@ -1074,6 +1133,8 @@ class MainViewModel(
     }
 
     fun initFcm(context: Context) {
+        com.example.sync.DailyTrendingBatchManager.initialize(context)
+        dailyPickNotificationEnabled.value = com.example.sync.DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled
         com.example.notification.ShayariFirebaseMessagingService.initialize(context) { token ->
             fcmToken.value = token
         }
@@ -1083,19 +1144,113 @@ class MainViewModel(
         }
     }
 
-    fun triggerTestNotification(context: Context) {
-        val current = dailyPick.value ?: displayedShayaris.value.firstOrNull()
-        val title = "🌅 Morning Shayari • ନୂଆ କବିତା"
-        val body = if (current != null) {
-            "${current.lines}\n— ${current.author}"
+    val morningBatchShayaris: StateFlow<List<Shayari>> = combine(
+        com.example.sync.DailyTrendingBatchManager.batchState,
+        allShayaris
+    ) { state, all ->
+        val byId = all.associateBy { it.id }
+        val ordered = state.batchShayariIds.mapNotNull { byId[it] }
+        if (ordered.isNotEmpty()) {
+            ordered
         } else {
-            "\"हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले...\"\nDiscover today's trending verses in Hindi, Odia & English."
+            all.sortedByDescending { (if (it.isTrending) 100 else 0) + it.likesCount }.take(5)
         }
-        DailyNotificationManager.showNotification(context, title, body, current?.id)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val topTrendingShayari: StateFlow<Shayari?> = combine(
+        morningBatchShayaris,
+        dailyPick
+    ) { batch, daily ->
+        batch.firstOrNull() ?: daily
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun refreshMorningTrendingBatchNow(context: Context, sendPushNotification: Boolean = false) {
+        viewModelScope.launch {
+            val batch = com.example.sync.DailyTrendingBatchManager.refreshMorningTrendingBatch(
+                context = context,
+                triggerPushNotification = sendPushNotification,
+                forceRefresh = true,
+                bypassDailyNotificationDedupe = sendPushNotification
+            )
+            if (batch.isNotEmpty()) {
+                val activeLocale = com.example.util.AppLocaleManager.currentLocale.value
+                showToast(
+                    message = if (sendPushNotification) {
+                        "Morning batch (${batch.size}) delivered & FCM pushed!"
+                    } else {
+                        "Morning Trending Batch refreshed (${batch.size} verses)"
+                    },
+                    subtitle = "Top Trending #1: ${batch.first().author} • ${activeLocale.nativeLabel}",
+                    tone = com.example.ui.components.KavyaToastTone.SUCCESS
+                )
+            }
+        }
+    }
+
+    fun setMorningDeliveryTime(context: Context, hour: Int, minute: Int) {
+        com.example.sync.DailyTrendingBatchManager.setDeliveryTime(context, hour, minute)
+    }
+
+    fun setAutoMorningUpdateEnabled(context: Context, enabled: Boolean) {
+        com.example.sync.DailyTrendingBatchManager.setAutoMorningUpdateEnabled(context, enabled)
+    }
+
+    fun setAppUiLocale(context: Context, locale: com.example.util.UiLocale) {
+        com.example.util.AppLocaleManager.setUiLocale(context, locale)
+        activeCardLanguageOverride.value = emptyMap()
+        // Persist user's preferred language in UserProfile (Room + Firestore) and refresh localized catalog
+        viewModelScope.launch {
+            val updatedProfile = _userProfileState.value.copy(preferredLanguage = locale.code)
+            _userProfileState.value = updatedProfile
+            runCatching { repository.saveUserProfile(updatedProfile) }
+
+            com.example.sync.DailyTrendingBatchManager.prioritizeBatchForLocale(context, locale)
+            if (isSignedInWithGoogle) {
+                runCatching {
+                    repository.syncLanguageCategorizedCatalog(
+                        preferredLang = locale.contentLanguage.code,
+                        category = selectedCategory.value.id
+                    )
+                }
+            }
+            val topBatch = (morningBatchShayaris.value + displayedShayaris.value.take(8))
+                .distinctBy { it.id }
+            if (topBatch.isNotEmpty()) {
+                repository.seedMultiLanguageTranslationsTable(topBatch)
+            }
+        }
+    }
+
+    fun setAutoAdaptContentToLocale(context: Context, enabled: Boolean) {
+        com.example.util.AppLocaleManager.setAutoAdaptContentToLocale(context, enabled)
+    }
+
+    fun triggerTestNotification(context: Context) {
+        viewModelScope.launch {
+            val top = topTrendingShayari.value ?: dailyPick.value ?: displayedShayaris.value.firstOrNull()
+            val activeLocale = com.example.util.AppLocaleManager.currentLocale.value
+            val title = "🌅 " + com.example.util.AppLocaleManager.getString(
+                context,
+                com.example.R.string.notif_morning_trending_title,
+                activeLocale
+            )
+            val body = if (top != null) {
+                val db = com.example.data.local.AppDatabase.getDatabase(context)
+                val adapted = com.example.sync.DailyTrendingBatchManager.resolveLocalizedLinesForShayari(
+                    db.shayariDao(),
+                    top,
+                    activeLocale
+                )
+                "$adapted\n— ${top.author}"
+            } else {
+                "\"हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले...\"\nDiscover today's trending verses in Hindi, Odia & English."
+            }
+            DailyNotificationManager.showNotification(context, title, body, top?.id)
+        }
     }
 
     fun triggerTestFcmPush(context: Context) {
-        val current = dailyPick.value ?: displayedShayaris.value.firstOrNull()
+        val current = topTrendingShayari.value ?: dailyPick.value ?: displayedShayaris.value.firstOrNull()
         com.example.notification.ShayariFirebaseMessagingService.simulateDailyMorningFcmPush(context, current)
     }
 
@@ -1473,9 +1628,7 @@ class MainViewModel(
 
     fun setDailyNotificationEnabled(context: Context, enabled: Boolean) {
         dailyPickNotificationEnabled.value = enabled
-        if (enabled) {
-            DailyNotificationManager.scheduleDailyMorningAlarm(context)
-        }
+        com.example.sync.DailyTrendingBatchManager.setFcmDailyPushEnabled(context, enabled)
     }
 
     private val _liveMehfilError = MutableStateFlow<String?>(null)

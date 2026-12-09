@@ -9,6 +9,7 @@ import com.example.data.local.PoeticEvaluationEntity
 import com.example.data.local.SemanticSearchLogEntity
 import com.example.data.local.ShayariDao
 import com.example.data.local.ShayariEntity
+import com.example.data.local.ShayariWithTranslations
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.ActivityType
 import com.example.data.model.Emotion
@@ -146,6 +147,13 @@ class ShayariRepository(
         rows.associate { it.language.lowercase() to it.count }
     }
 
+    val translationCoverageCounts: Flow<Map<String, Int>> = dao.getTranslationCoverageCounts().map { rows ->
+        rows.associate { it.language.lowercase() to it.count }
+    }
+
+    val approvedShayarisWithTranslations: Flow<List<ShayariWithTranslations>> =
+        dao.getAllApprovedShayarisWithTranslations()
+
     val allCachedTranslations: Flow<Map<String, List<ContentTranslationEntity>>> =
         dao.getAllTranslations().map { rows ->
             rows.groupBy { it.shayariId }
@@ -158,6 +166,9 @@ class ShayariRepository(
 
     fun observeTranslationsForShayari(shayariId: String): Flow<List<ContentTranslationEntity>> =
         dao.getTranslationsForShayari(shayariId)
+
+    fun observeShayariWithTranslations(shayariId: String): Flow<ShayariWithTranslations?> =
+        dao.getShayariWithTranslationsById(shayariId)
 
     fun getUserProfile(uid: String): Flow<UserProfile?> =
         dao.getUserProfile(uid).map { it?.toDomain() }
@@ -172,13 +183,33 @@ class ShayariRepository(
                 dao.setDailyPick(first.id)
             }
         } else {
-            // Upsert curated seed poems to ensure category and tag metadata are fresh
-            seeds.filter { it.isSaved }.forEach { seed ->
-                dao.insertShayari(ShayariEntity.fromDomain(seed))
+            // Preserve user's like/save/download flags while backfilling any newly added trilingual
+            // translations or seed poems across upgrades.
+            val existingById = dao.getAllApprovedShayaris().firstOrNull()
+                .orEmpty()
+                .associateBy { it.id }
+            val mergedSeeds = seeds.mapNotNull { seed ->
+                val existing = existingById[seed.id]
+                when {
+                    existing == null && seed.moderationStatus == "APPROVED" -> ShayariEntity.fromDomain(seed)
+                    existing != null -> existing.copy(
+                        translationEnglish = existing.translationEnglish.ifBlank { seed.translationEnglish },
+                        translationHindi = existing.translationHindi.ifBlank { seed.translationHindi },
+                        translationOdia = existing.translationOdia.ifBlank { seed.translationOdia },
+                        category = existing.category.ifBlank { seed.category },
+                        tags = existing.tags.ifBlank { seed.tags }
+                    )
+                    else -> null
+                }
+            }
+            if (mergedSeeds.isNotEmpty()) {
+                dao.insertShayaris(mergedSeeds)
             }
         }
-        // Populate Room content_translations table (en, hi, or) from embedded translations
-        seedMultiLanguageTranslationsTable(seeds)
+        // Populate Room content_translations table (en, hi, or) for all curated + local approved verses
+        val allLocalApproved = dao.getAllApprovedShayaris().firstOrNull().orEmpty().map { it.toDomain() }
+        val combined = (seeds + allLocalApproved).distinctBy { it.id }
+        seedMultiLanguageTranslationsTable(combined)
     }
 
     /**
@@ -783,7 +814,7 @@ class ShayariRepository(
         dailyShayari
     }
 
-    private fun getCuratedSeedShayaris(): List<Shayari> {
+    internal fun getCuratedSeedShayaris(): List<Shayari> {
         val now = System.currentTimeMillis()
         return listOf(
             // --- HINDI SHAYARI ---

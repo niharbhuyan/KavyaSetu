@@ -26,15 +26,17 @@ enum class UiLocale(
     val shortBadge: String,
     val isoScript: String,
     val lineHeightMultiplier: Float,
-    val contentLanguage: Language
+    val contentLanguage: Language,
+    val fcmTopicName: String
 ) {
     ENGLISH(
         code = "en",
         nativeLabel = "English",
         shortBadge = "EN",
         isoScript = "Latn",
-        lineHeightMultiplier = 1.38f,
-        contentLanguage = Language.ENGLISH
+        lineHeightMultiplier = 1.42f,
+        contentLanguage = Language.ENGLISH,
+        fcmTopicName = "daily_trending_en"
     ),
     HINDI(
         code = "hi",
@@ -42,20 +44,27 @@ enum class UiLocale(
         shortBadge = "हि",
         isoScript = "Deva",
         lineHeightMultiplier = 1.58f,
-        contentLanguage = Language.HINDI
+        contentLanguage = Language.HINDI,
+        fcmTopicName = "daily_trending_hi"
     ),
     ODIA(
         code = "or",
         nativeLabel = "ଓଡ଼ିଆ",
         shortBadge = "ଓ",
         isoScript = "Orya",
-        lineHeightMultiplier = 1.64f,
-        contentLanguage = Language.ODIA
+        lineHeightMultiplier = 1.66f,
+        contentLanguage = Language.ODIA,
+        fcmTopicName = "daily_trending_or"
     );
 
     companion object {
         fun fromCode(code: String?): UiLocale {
-            return entries.firstOrNull { it.code.equals(code?.trim(), ignoreCase = true) } ?: ENGLISH
+            return when (code?.trim()?.lowercase()) {
+                "hi", "hindi", "deva", "devanagari" -> HINDI
+                "or", "odia", "oriya", "orya" -> ODIA
+                "en", "english", "latn" -> ENGLISH
+                else -> entries.firstOrNull { it.code.equals(code?.trim(), ignoreCase = true) } ?: ENGLISH
+            }
         }
     }
 }
@@ -76,14 +85,19 @@ fun Context.findActivity(): Activity? {
  * Manages instant, zero-restart UI localization across English (`en`), Hindi (`hi`), and Odia (`or`).
  * Keeps the hosting `Activity` intact inside `LocalContext` (so Jetpack Compose Dialogs, Windows,
  * and CredentialManager never fail with "Unable to add window -- token null") while resolving
- * localized strings from `res/values`, `res/values-hi`, and `res/values-or`.
+ * localized strings from `res/values`, `res/values-hi`, and `res/values-or`, and syncing
+ * auto-content adaptation and FCM language topics.
  */
 object AppLocaleManager {
     private const val PREFS_NAME = "kavya_setu_locale_prefs"
     private const val KEY_UI_LOCALE = "selected_ui_locale_code"
+    private const val KEY_AUTO_ADAPT_CONTENT = "auto_adapt_shayari_to_locale"
 
     private val _currentLocale = MutableStateFlow(UiLocale.ENGLISH)
     val currentLocale: StateFlow<UiLocale> = _currentLocale.asStateFlow()
+
+    private val _autoAdaptContentToLocale = MutableStateFlow(true)
+    val autoAdaptContentToLocale: StateFlow<Boolean> = _autoAdaptContentToLocale.asStateFlow()
 
     fun initialize(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -95,6 +109,7 @@ object AppLocaleManager {
             UiLocale.fromCode(sysLang)
         }
         _currentLocale.value = initial
+        _autoAdaptContentToLocale.value = prefs.getBoolean(KEY_AUTO_ADAPT_CONTENT, true)
     }
 
     fun setUiLocale(context: Context, locale: UiLocale) {
@@ -102,6 +117,22 @@ object AppLocaleManager {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_UI_LOCALE, locale.code)
+            .apply()
+
+        // Keep language-scoped FCM topic subscription & homescreen widgets synchronized
+        runCatching {
+            com.example.notification.ShayariFirebaseMessagingService.syncLanguageTopic(context, locale)
+        }
+        runCatching {
+            com.example.widget.ShayariDailyWidgetProvider.updateAllWidgets(context)
+        }
+    }
+
+    fun setAutoAdaptContentToLocale(context: Context, enabled: Boolean) {
+        _autoAdaptContentToLocale.value = enabled
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_ADAPT_CONTENT, enabled)
             .apply()
     }
 
@@ -131,6 +162,19 @@ object AppLocaleManager {
             context.resources.getString(resId)
         }
     }
+
+    fun getString(
+        context: Context,
+        @StringRes resId: Int,
+        vararg formatArgs: Any,
+        locale: UiLocale = _currentLocale.value
+    ): String {
+        return runCatching {
+            createLocalizedContext(context, locale).resources.getString(resId, *formatArgs)
+        }.getOrElse {
+            context.resources.getString(resId, *formatArgs)
+        }
+    }
 }
 
 /**
@@ -144,5 +188,14 @@ fun localizedStringResource(@StringRes id: Int): String {
     val locale by AppLocaleManager.currentLocale.collectAsState()
     return remember(context, locale, id) {
         AppLocaleManager.getString(context, id, locale)
+    }
+}
+
+@Composable
+fun localizedStringResource(@StringRes id: Int, vararg formatArgs: Any): String {
+    val context = LocalContext.current
+    val locale by AppLocaleManager.currentLocale.collectAsState()
+    return remember(context, locale, id, formatArgs.contentHashCode()) {
+        AppLocaleManager.getString(context, id, *formatArgs, locale = locale)
     }
 }

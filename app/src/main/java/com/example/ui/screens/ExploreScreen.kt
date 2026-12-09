@@ -66,8 +66,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ads.AdMobBanner
 import com.example.data.model.Emotion
+import com.example.data.model.Language
 import com.example.data.model.SearchScope
 import com.example.data.model.Shayari
+import com.example.util.AppLocaleManager
+import com.example.util.localizedStringResource
 import com.example.ui.MainViewModel
 import com.example.ui.components.AudioReciter
 import com.example.ui.components.CardStudioDialog
@@ -112,6 +115,7 @@ fun ExploreScreen(
     val semanticSearchResponse by viewModel.semanticSearchResponse.collectAsStateWithLifecycle()
     val semanticSearchError by viewModel.semanticSearchError.collectAsStateWithLifecycle()
     val recentSemanticSearches by viewModel.recentSemanticSearches.collectAsStateWithLifecycle()
+    val activeUiLocale by AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
 
     var cardStudioShayari by remember { mutableStateOf<Shayari?>(null) }
     var categorizeShayari by remember { mutableStateOf<Shayari?>(null) }
@@ -196,8 +200,8 @@ fun ExploreScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 com.example.ui.theme.KavyaSectionHeader(
-                    title = "Explore & Discover",
-                    subtitle = "Search couplets, classical masters, scripts & moods"
+                    title = com.example.util.localizedStringResource(com.example.R.string.explore_title),
+                    subtitle = com.example.util.localizedStringResource(com.example.R.string.explore_subtitle)
                 )
                 OutlinedTextField(
                     value = searchQuery,
@@ -206,7 +210,7 @@ fun ExploreScreen(
                     },
                     placeholder = {
                         Text(
-                            text = searchScope.hint,
+                            text = searchScope.getHint(activeUiLocale),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                         )
@@ -262,7 +266,7 @@ fun ExploreScreen(
                         FilterChip(
                             selected = isSelected,
                             onClick = { viewModel.onSearchScopeSelected(scope) },
-                            label = { Text("${scope.icon} ${scope.displayName}", fontSize = 12.sp) },
+                            label = { Text("${scope.icon} ${scope.getDisplayName(activeUiLocale)}", fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = AntiqueGold.copy(alpha = 0.22f),
                                 selectedLabelColor = AntiqueGold
@@ -307,7 +311,7 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "🌐 Filter by Language (भाषा / زباں)",
+                        text = "🌐 ${localizedStringResource(com.example.R.string.explore_filter_language_title)}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = AntiqueGold
@@ -317,7 +321,11 @@ fun ExploreScreen(
                             onClick = { viewModel.onSearchLanguageSelected("all") },
                             modifier = Modifier.testTag("reset_language_filter_btn")
                         ) {
-                            Text("Reset", color = VelvetRose, fontSize = 11.sp)
+                            Text(
+                                localizedStringResource(com.example.R.string.action_reset_short),
+                                color = VelvetRose,
+                                fontSize = 11.sp
+                            )
                         }
                     }
                 }
@@ -326,19 +334,12 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth().testTag("language_filter_chips_row")
                 ) {
-                    val languages = listOf(
-                        Triple("all", "All Languages", "✨"),
-                        Triple("urdu", "اردو (Urdu)", "شاعری"),
-                        Triple("hindi", "हिंदी (Hindi)", "शायरी"),
-                        Triple("odia", "ଓଡ଼ିଆ (Odia)", "କବିତା"),
-                        Triple("english", "English", "Poetry")
-                    )
-                    items(languages) { (code, label, script) ->
-                        val isSelected = selectedSearchLanguage.equals(code, ignoreCase = true)
+                    items(Language.entries) { lang ->
+                        val isSelected = selectedSearchLanguage.equals(lang.code, ignoreCase = true)
                         FilterChip(
                             selected = isSelected,
-                            onClick = { viewModel.onSearchLanguageSelected(code) },
-                            label = { Text("$script $label", fontSize = 12.sp) },
+                            onClick = { viewModel.onSearchLanguageSelected(lang.code) },
+                            label = { Text("${lang.scriptSample} ${lang.getLocalizedName(activeUiLocale)}", fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = VelvetRose.copy(alpha = 0.25f),
                                 selectedLabelColor = VelvetRose
@@ -348,7 +349,7 @@ fun ExploreScreen(
                                 selected = isSelected,
                                 selectedBorderColor = VelvetRose
                             ),
-                            modifier = Modifier.testTag("lang_chip_$code")
+                            modifier = Modifier.testTag("lang_chip_${lang.code}")
                         )
                     }
                 }
@@ -364,7 +365,7 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "✍️ Filter by Poet (शायर / କବି)",
+                        text = "✍️ ${localizedStringResource(com.example.R.string.explore_filter_poet_title)}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = AntiqueGold
@@ -374,14 +375,23 @@ fun ExploreScreen(
                             onClick = { showKaviDarbar = true },
                             modifier = Modifier.testTag("explore_open_kavi_darbar_btn")
                         ) {
-                            Text("🏛️ Kavi Darbar", color = AntiqueGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "🏛️ ${localizedStringResource(com.example.R.string.explore_kavi_darbar_btn)}",
+                                color = AntiqueGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         if (selectedSearchPoet != null) {
                             TextButton(
                                 onClick = { viewModel.onSearchPoetSelected(null) },
                                 modifier = Modifier.testTag("reset_poet_filter_btn")
                             ) {
-                                Text("All Poets", color = VelvetRose, fontSize = 11.sp)
+                                Text(
+                                    localizedStringResource(com.example.R.string.explore_all_poets),
+                                    color = VelvetRose,
+                                    fontSize = 11.sp
+                                )
                             }
                         }
                     }
@@ -436,7 +446,7 @@ fun ExploreScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Recent Searches",
+                                text = localizedStringResource(com.example.R.string.explore_recent_searches),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -445,7 +455,11 @@ fun ExploreScreen(
                             onClick = { viewModel.clearRecentSearches() },
                             modifier = Modifier.testTag("clear_recent_searches_btn")
                         ) {
-                            Text("Clear", color = VelvetRose, fontSize = 11.sp)
+                            Text(
+                                localizedStringResource(com.example.R.string.action_clear_short),
+                                color = VelvetRose,
+                                fontSize = 11.sp
+                            )
                         }
                     }
                     LazyRow(
@@ -504,15 +518,18 @@ fun ExploreScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${shayaris.size} verses ready to explore",
+                            text = com.example.util.localizedStringResource(
+                                com.example.R.string.explore_verses_count,
+                                shayaris.size
+                            ),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                         val filterDescriptions = mutableListOf<String>()
-                        if (searchQuery.isNotBlank()) filterDescriptions.add("Keyword: \"$searchQuery\" (${searchScope.displayName})")
-                        if (selectedSearchPoet != null) filterDescriptions.add("Poet: $selectedSearchPoet")
-                        if (selectedSearchLanguage != "all") filterDescriptions.add("Language: ${selectedSearchLanguage.uppercase()}")
-                        if (selectedEmotion != null) filterDescriptions.add("Mood: ${selectedEmotion!!.englishLabel}")
+                        if (searchQuery.isNotBlank()) filterDescriptions.add("\"$searchQuery\" (${searchScope.getDisplayName(activeUiLocale)})")
+                        if (selectedSearchPoet != null) filterDescriptions.add("✍️ $selectedSearchPoet")
+                        if (selectedSearchLanguage != "all") filterDescriptions.add("🌐 ${Language.fromCode(selectedSearchLanguage).getLocalizedName(activeUiLocale)}")
+                        if (selectedEmotion != null) filterDescriptions.add("${selectedEmotion!!.emoji} ${selectedEmotion!!.getLocalizedName(activeUiLocale)}")
 
                         if (filterDescriptions.isNotEmpty()) {
                             Text(
@@ -523,7 +540,7 @@ fun ExploreScreen(
                             )
                         } else {
                             Text(
-                                text = "Instant multilingual search across Hindi, Urdu, Odia & English",
+                                text = com.example.util.localizedStringResource(com.example.R.string.explore_default_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -535,7 +552,12 @@ fun ExploreScreen(
                             onClick = { viewModel.clearAllSearchFilters() },
                             modifier = Modifier.testTag("clear_all_search_filters_btn")
                         ) {
-                            Text("Reset All", color = VelvetRose, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                com.example.util.localizedStringResource(com.example.R.string.explore_reset_all),
+                                color = VelvetRose,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -550,9 +572,9 @@ fun ExploreScreen(
                     modifier = Modifier.testTag("search_empty_state_card")
                 ) {
                     com.example.ui.theme.KavyaEmptyStateCard(
-                        title = "No Verses Found",
-                        subtitle = "We couldn't find couplets matching your active search criteria. Try a featured poet below or reset your filters.",
-                        primaryActionLabel = "Reset All Filters",
+                        title = com.example.util.localizedStringResource(com.example.R.string.explore_empty_title),
+                        subtitle = com.example.util.localizedStringResource(com.example.R.string.explore_empty_subtitle),
+                        primaryActionLabel = com.example.util.localizedStringResource(com.example.R.string.explore_reset_filters),
                         onPrimaryAction = { viewModel.clearAllSearchFilters() },
                         modifier = Modifier.testTag("empty_state_reset_btn")
                     )

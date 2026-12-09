@@ -179,6 +179,7 @@ object PoeticStreakManager {
             lastDate = today,
             activeDates = activeDates
         )
+        runCatching { com.example.widget.ShayariDailyWidgetProvider.updateAllWidgets(context) }
     }
 
     private fun updateState(

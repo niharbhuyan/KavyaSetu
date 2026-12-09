@@ -76,11 +76,30 @@ fun PoetrySettingsDialog(
     var fontSizeSp by remember { mutableFloatStateOf(initialFontSizeSp) }
     var lineHeightMult by remember { mutableFloatStateOf(initialLineHeightMult) }
     var fontFamilyType by remember { mutableStateOf(initialFontFamily) }
+    val settingsContext = androidx.compose.ui.platform.LocalContext.current
+    val activeUiLocale by com.example.util.AppLocaleManager.currentLocale.collectAsState()
+    val autoAdaptContent by com.example.util.AppLocaleManager.autoAdaptContentToLocale.collectAsState()
 
-    val resolvedFontFamily = when (fontFamilyType) {
-        "sans" -> FontFamily.SansSerif
-        "mono" -> FontFamily.Monospace
-        else -> FontFamily.Serif
+    val resolvedFontFamily = remember(activeUiLocale, fontFamilyType) {
+        com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, fontFamilyType)
+    }
+    val previewLineHeightMult = remember(activeUiLocale, lineHeightMult) {
+        com.example.ui.theme.resolveScriptLineHeightMultiplier(activeUiLocale.code, lineHeightMult)
+    }
+    val previewSampleText = when (activeUiLocale) {
+        com.example.util.UiLocale.HINDI -> "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले"
+        com.example.util.UiLocale.ODIA -> "ସକାଳର ସୂର୍ଯ୍ୟ କିରଣେ ନୂଆ କବିତାର ଆଲୋକ\nହୃଦୟର ପ୍ରତିଟି ଭାବନାରେ ପ୍ରେମର ମଧୁର ଶ୍ଳୋକ"
+        com.example.util.UiLocale.ENGLISH -> "A thousand desires, each worth dying for,\nMany of my longings were fulfilled, yet still I yearn for more."
+    }
+    val previewAuthor = when (activeUiLocale) {
+        com.example.util.UiLocale.HINDI -> "— मिर्ज़ा ग़ालिब"
+        com.example.util.UiLocale.ODIA -> "— କାବ୍ୟ ସେତୁ ସଂଗ୍ରହ"
+        com.example.util.UiLocale.ENGLISH -> "— Mirza Ghalib"
+    }
+    val activeScriptBadge = when (activeUiLocale) {
+        com.example.util.UiLocale.HINDI -> com.example.util.localizedStringResource(com.example.R.string.script_typography_active_hi)
+        com.example.util.UiLocale.ODIA -> com.example.util.localizedStringResource(com.example.R.string.script_typography_active_or)
+        com.example.util.UiLocale.ENGLISH -> com.example.util.localizedStringResource(com.example.R.string.script_typography_active_en)
     }
 
     Dialog(
@@ -129,12 +148,12 @@ fun PoetrySettingsDialog(
                         }
                         Column {
                             Text(
-                                text = "Poetry Reading & Font Settings",
+                                text = com.example.util.localizedStringResource(com.example.R.string.settings_title),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Customize text size & spacing for maximum comfort",
+                                text = com.example.util.localizedStringResource(com.example.R.string.settings_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -148,17 +167,29 @@ fun PoetrySettingsDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // LIVE PREVIEW CARD
-                Text(
-                    text = "Live Readability Preview",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AntiqueGold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = com.example.util.localizedStringResource(com.example.R.string.settings_preview_label),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AntiqueGold
+                    )
+                    Text(
+                        text = activeUiLocale.nativeLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.2f)),
+                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -167,10 +198,10 @@ fun PoetrySettingsDialog(
                             .padding(16.dp)
                     ) {
                         Text(
-                            text = "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले",
+                            text = previewSampleText,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = fontSizeSp.sp,
-                                lineHeight = (fontSizeSp * lineHeightMult).sp,
+                                lineHeight = (fontSizeSp * previewLineHeightMult).sp,
                                 fontFamily = resolvedFontFamily
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -183,7 +214,7 @@ fun PoetrySettingsDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "— Mirza Ghalib",
+                                text = previewAuthor,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = AntiqueGold
@@ -193,7 +224,7 @@ fun PoetrySettingsDialog(
                                 color = AntiqueGold.copy(alpha = 0.15f)
                             ) {
                                 Text(
-                                    text = "${fontSizeSp.toInt()} sp • ${(lineHeightMult * 100).toInt()}% line",
+                                    text = "${fontSizeSp.toInt()} sp • ${(previewLineHeightMult * 100).toInt()}% line",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AntiqueGold,
@@ -201,6 +232,12 @@ fun PoetrySettingsDialog(
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "✦ $activeScriptBadge",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -284,8 +321,6 @@ fun PoetrySettingsDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // APP UI LANGUAGE SELECTION (English • हिन्दी • ଓଡ଼ିଆ)
-                val settingsContext = androidx.compose.ui.platform.LocalContext.current
-                val activeUiLocale by com.example.util.AppLocaleManager.currentLocale.collectAsState()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -296,12 +331,19 @@ fun PoetrySettingsDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text("🌐", fontSize = 16.sp)
-                        Text(
-                            text = "App UI Language (EN • हिन्दी • ଓଡ଼ିଆ)",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Column {
+                            Text(
+                                text = com.example.util.localizedStringResource(com.example.R.string.ui_language_label),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = com.example.util.localizedStringResource(com.example.R.string.ui_language_sub),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -318,8 +360,9 @@ fun PoetrySettingsDialog(
                             },
                             label = {
                                 Text(
-                                    text = "${localeOption.nativeLabel} (${localeOption.code.uppercase()})",
-                                    fontSize = 12.sp
+                                    text = localeOption.nativeLabel,
+                                    fontSize = 12.sp,
+                                    maxLines = 1
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -336,6 +379,38 @@ fun PoetrySettingsDialog(
                                 .testTag("settings_locale_${localeOption.code}")
                         )
                     }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = com.example.util.localizedStringResource(com.example.R.string.auto_adapt_content_title),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = com.example.util.localizedStringResource(com.example.R.string.auto_adapt_content_sub),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = autoAdaptContent,
+                        onCheckedChange = { enabled ->
+                            com.example.util.AppLocaleManager.setAutoAdaptContentToLocale(settingsContext, enabled)
+                        },
+                        colors = androidx.compose.material3.SwitchDefaults.colors(
+                            checkedThumbColor = DeepMidnight,
+                            checkedTrackColor = AntiqueGold
+                        ),
+                        modifier = Modifier.testTag("settings_auto_adapt_content_switch")
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))

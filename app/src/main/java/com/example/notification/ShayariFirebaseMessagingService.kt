@@ -15,6 +15,9 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.local.AppDatabase
 import com.example.data.model.Shayari
+import com.example.sync.DailyTrendingBatchManager
+import com.example.util.AppLocaleManager
+import com.example.util.UiLocale
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -24,8 +27,11 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 /**
- * Firebase Cloud Messaging Service for 'Shayari of the Day' morning push notifications.
- * Handles background & foreground message reception with custom deep links to the details view.
+ * Firebase Cloud Messaging Service for daily morning Top Trending Shayari push notifications.
+ * Supports:
+ * - Language-scoped FCM topics (`daily_trending_en`, `daily_trending_hi`, `daily_trending_or`) + `daily_morning_shayari`
+ * - Incoming trending batch payloads that upsert fresh verses into Room & refresh today's Morning Batch
+ * - Localized notifications with deep-link routing straight to the Shayari Detail dialog.
  */
 class ShayariFirebaseMessagingService : FirebaseMessagingService() {
 
@@ -35,56 +41,96 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         Log.d(TAG, "New FCM Registration Token: $token")
         saveTokenToPreferences(this, token)
 
-        // Automatically subscribe device to the daily morning shayari topic
-        subscribeToDailyTopic()
+        AppLocaleManager.initialize(this)
+        DailyTrendingBatchManager.initialize(this)
+        if (DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled) {
+            subscribeToDailyTopics(this, AppLocaleManager.currentLocale.value)
+        }
     }
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
-        Log.d(TAG, "From: ${remoteMessage.from}")
+        Log.d(TAG, "FCM received from: ${remoteMessage.from}")
+        AppLocaleManager.initialize(this)
+        DailyTrendingBatchManager.initialize(this)
 
-        // 1. Extract payload data
+        val activeLocale = AppLocaleManager.currentLocale.value
         val data = remoteMessage.data
+        val messageType = data[KEY_TYPE] ?: TYPE_DAILY_TRENDING
         val shayariId = data[KEY_SHAYARI_ID]
             ?: data["id"]
-            ?: "daily_pick"
+            ?: "fcm_${System.currentTimeMillis()}"
+
+        val localizedDefaultTitle = "🌅 " + AppLocaleManager.getString(
+            this,
+            R.string.notif_morning_trending_title,
+            activeLocale
+        )
 
         val title = data[KEY_TITLE]
             ?: remoteMessage.notification?.title
-            ?: "🌅 Morning Shayari • ଆଜିର କବିତା"
+            ?: localizedDefaultTitle
 
         val author = data[KEY_AUTHOR] ?: "Classical Master"
-        val language = data[KEY_LANGUAGE] ?: "Multilingual"
-        val body = data[KEY_BODY]
+        val language = data[KEY_LANGUAGE] ?: activeLocale.contentLanguage.code
+        val category = data[KEY_CATEGORY] ?: "love"
+        val emotion = data[KEY_EMOTION] ?: "ishq"
+        val bodyEn = data[KEY_TRANSLATION_EN].orEmpty()
+        val bodyHi = data[KEY_TRANSLATION_HI].orEmpty()
+        val bodyOr = data[KEY_TRANSLATION_OR].orEmpty()
+
+        val rawBody = data[KEY_BODY]
+            ?: data[KEY_LINES]
             ?: remoteMessage.notification?.body
-            ?: "\"हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले...\"\n— $author"
+            ?: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले"
+
+        // Pick locale-matched body if server sent multilingual fields
+        val adaptedBody = when (activeLocale) {
+            UiLocale.HINDI -> bodyHi.ifBlank { rawBody }
+            UiLocale.ODIA -> bodyOr.ifBlank { rawBody }
+            UiLocale.ENGLISH -> bodyEn.ifBlank { rawBody }
+        }
 
         val deepLinkUri = data[KEY_DEEP_LINK] ?: "shayari://detail?id=$shayariId"
 
-        // 2. Present push notification with deep link to details view
+        // If the payload carries a fresh trending shayari or daily batch refresh signal, persist it to Room
+        if (messageType == TYPE_DAILY_TRENDING || messageType == TYPE_MORNING_BATCH) {
+            val incomingShayari = Shayari(
+                id = shayariId,
+                lines = rawBody,
+                author = author,
+                language = language,
+                emotion = emotion,
+                category = category,
+                translationEnglish = bodyEn,
+                translationHindi = bodyHi,
+                translationOdia = bodyOr,
+                isTrending = true,
+                isDailyPick = true,
+                likesCount = data["likes"]?.toIntOrNull() ?: 120,
+                timestamp = System.currentTimeMillis()
+            )
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching {
+                    DailyTrendingBatchManager.recordIncomingFcmTrendingShayari(
+                        context = applicationContext,
+                        incoming = incomingShayari
+                    )
+                }.onFailure { e ->
+                    Log.w(TAG, "Failed persisting incoming FCM shayari: ${e.message}")
+                }
+            }
+        }
+
         showPushNotification(
             context = this,
             title = title,
-            body = body,
+            body = adaptedBody,
             shayariId = shayariId,
             deepLinkUri = deepLinkUri,
             author = author,
-            language = language
+            language = activeLocale.nativeLabel
         )
-    }
-
-    private fun subscribeToDailyTopic() {
-        try {
-            FirebaseMessaging.getInstance().subscribeToTopic(TOPIC_DAILY_SHAYARI)
-                .addOnSuccessListener {
-                    Log.i(TAG, "Subscribed successfully to FCM topic: $TOPIC_DAILY_SHAYARI")
-                }
-                .addOnFailureListener { e ->
-                    Log.w(TAG, "Failed to subscribe to FCM topic: ${e.message}")
-                }
-        } catch (e: Exception) {
-            Log.w(TAG, "FirebaseMessaging subscribe error: ${e.message}")
-        }
     }
 
     companion object {
@@ -92,15 +138,25 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         const val TOPIC_DAILY_SHAYARI = "daily_morning_shayari"
         const val PREFS_NAME = "shayari_fcm_prefs"
         const val PREF_KEY_TOKEN = "fcm_device_token"
+        const val PREF_KEY_ACTIVE_LANG_TOPIC = "fcm_active_lang_topic"
 
         const val EXTRA_SHAYARI_ID = "com.example.shayari.EXTRA_SHAYARI_ID"
         const val EXTRA_DEEP_LINK = "com.example.shayari.EXTRA_DEEP_LINK"
 
+        const val KEY_TYPE = "type"
+        const val TYPE_DAILY_TRENDING = "daily_trending"
+        const val TYPE_MORNING_BATCH = "daily_trending_batch"
         const val KEY_SHAYARI_ID = "shayari_id"
         const val KEY_TITLE = "title"
         const val KEY_BODY = "body"
+        const val KEY_LINES = "lines"
         const val KEY_AUTHOR = "author"
         const val KEY_LANGUAGE = "language"
+        const val KEY_CATEGORY = "category"
+        const val KEY_EMOTION = "emotion"
+        const val KEY_TRANSLATION_EN = "translation_en"
+        const val KEY_TRANSLATION_HI = "translation_hi"
+        const val KEY_TRANSLATION_OR = "translation_or"
         const val KEY_DEEP_LINK = "deep_link"
 
         private const val NOTIFICATION_ID_FCM = 2002
@@ -115,12 +171,77 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
             return prefs.getString(PREF_KEY_TOKEN, null)
         }
 
+        fun getActiveLanguageTopic(locale: UiLocale = AppLocaleManager.currentLocale.value): String {
+            return locale.fcmTopicName
+        }
+
+        /**
+         * Subscribes the device to the primary daily topic plus the user's selected language topic
+         * (`daily_trending_en`, `daily_trending_hi`, or `daily_trending_or`), unsubscribing other locales.
+         */
+        fun syncLanguageTopic(context: Context, locale: UiLocale) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val targetTopic = locale.fcmTopicName
+            prefs.edit().putString(PREF_KEY_ACTIVE_LANG_TOPIC, targetTopic).apply()
+
+            if (!DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled) {
+                return
+            }
+
+            runCatching {
+                val fcm = FirebaseMessaging.getInstance()
+                UiLocale.entries.forEach { entry ->
+                    if (entry == locale) {
+                        fcm.subscribeToTopic(entry.fcmTopicName)
+                            .addOnSuccessListener {
+                                Log.i(TAG, "Subscribed to language FCM topic: ${entry.fcmTopicName}")
+                            }
+                    } else {
+                        fcm.unsubscribeFromTopic(entry.fcmTopicName)
+                    }
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "syncLanguageTopic note: ${e.message}")
+            }
+        }
+
+        fun setDailyPushSubscription(context: Context, enabled: Boolean) {
+            val activeLocale = AppLocaleManager.currentLocale.value
+            runCatching {
+                val fcm = FirebaseMessaging.getInstance()
+                if (enabled) {
+                    subscribeToDailyTopics(context, activeLocale)
+                } else {
+                    fcm.unsubscribeFromTopic(TOPIC_DAILY_SHAYARI)
+                    UiLocale.entries.forEach { fcm.unsubscribeFromTopic(it.fcmTopicName) }
+                    Log.i(TAG, "Unsubscribed from daily FCM topics")
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "setDailyPushSubscription note: ${e.message}")
+            }
+        }
+
+        private fun subscribeToDailyTopics(context: Context, locale: UiLocale) {
+            runCatching {
+                val fcm = FirebaseMessaging.getInstance()
+                fcm.subscribeToTopic(TOPIC_DAILY_SHAYARI)
+                    .addOnSuccessListener {
+                        Log.i(TAG, "Subscribed to FCM topic: $TOPIC_DAILY_SHAYARI")
+                    }
+                syncLanguageTopic(context, locale)
+            }.onFailure { e ->
+                Log.w(TAG, "subscribeToDailyTopics note: ${e.message}")
+            }
+        }
+
         /**
          * Initialize FCM on app startup: ensures notification channel exists,
-         * registers topic subscription and updates device token.
+         * registers general + language-scoped topic subscriptions, and retrieves the device token.
          */
         fun initialize(context: Context, onTokenRetrieved: ((String) -> Unit)? = null) {
             DailyNotificationManager.createNotificationChannel(context)
+            AppLocaleManager.initialize(context)
+            DailyTrendingBatchManager.initialize(context)
 
             try {
                 FirebaseMessaging.getInstance().token
@@ -135,19 +256,16 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                         }
                     }
 
-                FirebaseMessaging.getInstance().subscribeToTopic(TOPIC_DAILY_SHAYARI)
-                    .addOnCompleteListener { task ->
-                        if (task.isSuccessful) {
-                            Log.d(TAG, "Subscribed to FCM topic '$TOPIC_DAILY_SHAYARI'")
-                        }
-                    }
+                if (DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled) {
+                    subscribeToDailyTopics(context, AppLocaleManager.currentLocale.value)
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "FirebaseMessaging initialization fallback: ${e.message}")
             }
         }
 
         /**
-         * Shows push notification that deep links straight to the Shayari Details View.
+         * Shows a localized push notification that deep links straight to the Shayari Details View.
          */
         fun showPushNotification(
             context: Context,
@@ -169,8 +287,18 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
             }
 
             DailyNotificationManager.createNotificationChannel(context)
+            val activeLocale = AppLocaleManager.currentLocale.value
+            val summaryText = AppLocaleManager.getString(
+                context,
+                R.string.notif_morning_trending_summary,
+                activeLocale
+            )
+            val readActionLabel = AppLocaleManager.getString(
+                context,
+                R.string.notif_morning_trending_action,
+                activeLocale
+            )
 
-            // Deep link Intent targeting MainActivity with URI and extra
             val contentIntent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 data = Uri.parse(deepLinkUri)
@@ -187,7 +315,8 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
             )
 
             val bigTextContent = if (author.isNotBlank()) {
-                "$body\n\n— $author (${language.replaceFirstChar { it.uppercase() }})"
+                val langSuffix = if (language.isNotBlank()) " • $language" else ""
+                "$body\n\n— $author$langSuffix"
             } else {
                 body
             }
@@ -200,15 +329,14 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                     NotificationCompat.BigTextStyle()
                         .setBigContentTitle(title)
                         .bigText(bigTextContent)
-                        .setSummaryText("Shayari of the Day • Tap for details")
+                        .setSummaryText(summaryText)
                 )
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent)
-                // Action button: Directly opens the details view
                 .addAction(
                     android.R.drawable.ic_menu_view,
-                    "Read Details",
+                    readActionLabel,
                     pendingIntent
                 )
                 .build()
@@ -219,34 +347,44 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         /**
-         * Simulates an incoming FCM Daily Push Notification with deep link for testing.
+         * Dispatches a localized FCM-style push notification featuring today's #1 Top Trending Shayari
+         * from the Daily Morning Batch (adapted to the active English/Hindi/Odia locale).
          */
         fun simulateDailyMorningFcmPush(context: Context, customShayari: Shayari? = null) {
             CoroutineScope(Dispatchers.IO).launch {
+                AppLocaleManager.initialize(context)
+                DailyTrendingBatchManager.initialize(context)
                 val database = AppDatabase.getDatabase(context)
+                val dao = database.shayariDao()
+
+                val batchTopId = DailyTrendingBatchManager.batchState.value.topTrendingId
+                val allApproved = dao.getAllApprovedShayaris().firstOrNull().orEmpty().map { it.toDomain() }
                 val targetShayari = customShayari
-                    ?: database.shayariDao().getDailyPick().firstOrNull()?.toDomain()
-                    ?: database.shayariDao().getAllShayaris().firstOrNull()?.firstOrNull()?.toDomain()
+                    ?: allApproved.firstOrNull { it.id == batchTopId }
+                    ?: dao.getDailyPick().firstOrNull()?.toDomain()
+                    ?: allApproved.firstOrNull()
 
                 if (targetShayari != null) {
-                    showPushNotification(
+                    DailyTrendingBatchManager.dispatchMorningTopTrendingNotification(
                         context = context,
-                        title = "🌅 FCM: Shayari of the Day • ଆଜିର କବିତା",
-                        body = targetShayari.lines,
-                        shayariId = targetShayari.id,
-                        deepLinkUri = "shayari://detail?id=${targetShayari.id}",
-                        author = targetShayari.author,
-                        language = targetShayari.language
+                        dao = dao,
+                        topTrending = targetShayari
                     )
                 } else {
+                    val activeLocale = AppLocaleManager.currentLocale.value
+                    val title = "🌅 " + AppLocaleManager.getString(
+                        context,
+                        R.string.notif_morning_trending_title,
+                        activeLocale
+                    )
                     showPushNotification(
                         context = context,
-                        title = "🌅 FCM: Shayari of the Day",
+                        title = title,
                         body = "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले",
                         shayariId = "s1",
                         deepLinkUri = "shayari://detail?id=s1",
                         author = "Mirza Ghalib",
-                        language = "hindi"
+                        language = activeLocale.nativeLabel
                     )
                 }
             }

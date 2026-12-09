@@ -130,12 +130,12 @@ fun AiStudioScreen(
     val allShayaris by viewModel.allShayaris.collectAsStateWithLifecycle()
 
     val tabs = listOf(
-        "Compose",
-        "Rubric & Decide",
-        "High Thinking",
-        "Rhymes",
-        "Card Art",
-        "Meter & Beher"
+        com.example.util.localizedStringResource(com.example.R.string.ai_tab_compose),
+        com.example.util.localizedStringResource(com.example.R.string.ai_tab_rubric),
+        com.example.util.localizedStringResource(com.example.R.string.ai_tab_thinking),
+        com.example.util.localizedStringResource(com.example.R.string.ai_tab_rhymes),
+        com.example.util.localizedStringResource(com.example.R.string.ai_tab_card_art),
+        com.example.util.localizedStringResource(com.example.R.string.ai_tab_meter)
     )
 
     if (showSherBaaziDialog) {
@@ -825,7 +825,7 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "✨ Newly Composed",
+                            text = com.example.util.localizedStringResource(com.example.R.string.ai_newly_composed),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = AntiqueGold
@@ -852,18 +852,27 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                             Icon(Icons.Default.Share, contentDescription = "Export Formatted Couplet to Social Media", tint = AntiqueGold)
                         }
                         IconButton(onClick = { audioReciter.speak(resultText!!, selectedLang) }) {
-                            Icon(Icons.Default.VolumeUp, contentDescription = "Recite", tint = AntiqueGold)
+                            Icon(Icons.Default.VolumeUp, contentDescription = com.example.util.localizedStringResource(com.example.R.string.action_recite), tint = AntiqueGold)
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
+                val composedScript = remember(resultText, selectedLang) {
+                    com.example.ui.theme.detectScriptCode(resultText.orEmpty(), selectedLang)
+                }
+                val composedFontFamily = remember(composedScript) {
+                    com.example.ui.theme.resolveScriptFontFamily(composedScript, "serif")
+                }
+                val composedLineHeightSp = remember(composedScript) {
+                    19f * com.example.ui.theme.resolveScriptLineHeightMultiplier(composedScript, 1.58f)
+                }
                 Text(
                     text = resultText!!,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = composedFontFamily,
                         fontSize = 19.sp,
-                        lineHeight = 30.sp
+                        lineHeight = composedLineHeightSp.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -885,7 +894,7 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Copy", fontSize = 12.sp)
+                        Text(com.example.util.localizedStringResource(com.example.R.string.action_copy), fontSize = 12.sp)
                     }
 
                     Button(
@@ -895,7 +904,12 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = DeepMidnight)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Share", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DeepMidnight)
+                        Text(
+                            com.example.util.localizedStringResource(com.example.R.string.action_share),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DeepMidnight
+                        )
                     }
 
                     val isPublishingWithAi by viewModel.isPublishingWithAi.collectAsStateWithLifecycle()
@@ -918,11 +932,11 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                         if (isPublishingWithAi) {
                             CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.White)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("AI Posting...", fontSize = 11.sp)
+                            Text(com.example.util.localizedStringResource(com.example.R.string.ai_posting), fontSize = 11.sp)
                         } else {
                             Icon(Icons.Default.Publish, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("AI Auto-Post", fontSize = 11.sp)
+                            Text(com.example.util.localizedStringResource(com.example.R.string.ai_auto_post), fontSize = 11.sp)
                         }
                     }
                 }

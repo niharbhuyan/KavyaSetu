@@ -7,19 +7,26 @@
     <string name="widget_title">କାବ୍ୟ ସେତୁ • ଆଜିର କବିତା</string>
     <string name="widget_refresh">ରିଫ୍ରେଶ୍</string>
     <string name="widget_open_app">ଆପ୍‌ରେ ପଢ଼ନ୍ତୁ</string>
-    <string name="daily_notification_channel_name">ଦୈନିକ କବିତା ଓ ଶାୟରୀ</string>
-    <string name="daily_notification_channel_desc">ଘଣ୍ଟା ପ୍ରତି କ୍ଲାଉଡ୍ ସିଙ୍କ୍ ଏବଂ ଦୈନିକ କବିତା ବିଜ୍ଞପ୍ତି</string>
+    <string name="daily_notification_channel_name">ସକାଳର ଟ୍ରେଣ୍ଡିଂ କବିତା ଓ ଶାୟରୀ</string>
+    <string name="daily_notification_channel_desc">ସ୍ୱୟଂଚାଳିତ ସକାଳର ଟ୍ରେଣ୍ଡିଂ ବ୍ୟାଚ୍ ଏବଂ ଦୈନିକ FCM ପୁଶ୍ ବିଜ୍ଞପ୍ତି</string>
     <string name="music_notification_channel_name">କବିତା ପୃଷ୍ଠଭୂମି ସଙ୍ଗୀତ</string>
     <string name="music_notification_channel_desc">କବିତା ପଠନ ପାଇଁ ତାନପୁରା ଏବଂ ବଂଶୀ ଧ୍ୱନି</string>
-    <!-- Navigation Tabs -->
+    <!-- Navigation Tabs & Primary Actions -->
     <string name="nav_feed">ଫିଡ୍</string>
     <string name="nav_explore">ଅନ୍ୱେଷଣ</string>
     <string name="nav_ai_studio">AI ଷ୍ଟୁଡିଓ</string>
     <string name="nav_vault">ଭଲ୍ଟ</string>
     <string name="nav_profile">ପ୍ରୋଫାଇଲ୍</string>
-    <!-- Multi-Language UI & Search -->
+    <string name="compose_fab">ରଚନା କରନ୍ତୁ</string>
+    <!-- Multi-Language UI & Settings -->
     <string name="ui_language_label">ଆପ୍ ଭାଷା</string>
-    <string name="ui_language_sub">ତୁରନ୍ତ UI ଭାଷା ବଦଳାନ୍ତୁ (EN • हिन्दी • ଓଡ଼ିଆ)</string>
+    <string name="ui_language_sub">ଦେବନାଗରୀ ଓ ଓଡ଼ିଆ ଲିପି ଫଣ୍ଟ ସହିତ ତୁରନ୍ତ ଭାଷା ବଦଳାନ୍ତୁ</string>
+    <string name="auto_adapt_content_title">କବିତାକୁ ଭାଷା ଅନୁସାରେ ବଦଳାନ୍ତୁ</string>
+    <string name="auto_adapt_content_sub">କାର୍ଡରେ ଇଂରାଜୀ, ହିନ୍ଦୀ କିମ୍ବା ଓଡ଼ିଆ ଅନୁବାଦ ସ୍ୱୟଂ ଦେଖାନ୍ତୁ</string>
+    <string name="script_typography_active_en">ଲାଟିନ୍ ସେରିଫ୍ ଓ ସାନ୍ସ ଫଣ୍ଟ ସକ୍ରିୟ</string>
+    <string name="script_typography_active_hi">ନୋଟୋ ସେରିଫ୍ ଓ ସାନ୍ସ ଦେବନାଗରୀ ସକ୍ରିୟ</string>
+    <string name="script_typography_active_or">ନୋଟୋ ସେରିଫ୍ ଓ ସାନ୍ସ ଓଡ଼ିଆ ଫଣ୍ଟ ସକ୍ରିୟ</string>
+    <string name="language_settings_title">ଭାଷା ଏବଂ ଲିପି ସେଟିଂସ୍</string>
     <string name="search_placeholder_multilang">କବିତା, କବି, ଭାବନା କିମ୍ବା ଲିପି ଖୋଜନ୍ତୁ…</string>
     <string name="lang_filter_all">ସମସ୍ତ ଭାଷା</string>
     <string name="lang_filter_en">English (ଇଂରାଜୀ)</string>
@@ -42,4 +49,114 @@
     <string name="translated_cached_badge">ରୁମ୍ କ୍ୟାସ୍</string>
     <string name="translated_ai_badge">Gemini AI କ୍ୟାସ୍</string>
     <string name="auto_sync_language_buckets">ଭାଷା କ୍ୟାଟାଲଗ୍ ଅଟୋ-ସିଙ୍କ୍</string>
+    <!-- Daily Morning Trending Batch & FCM Push -->
+    <string name="morning_batch_title">ସକାଳର ଟ୍ରେଣ୍ଡିଂ ବ୍ୟାଚ୍</string>
+    <string name="morning_batch_subtitle">ପ୍ରତି ସକାଳେ ନୂତନ ଟ୍ରେଣ୍ଡିଂ କବିତା ଓ ଶାୟରୀ ସଂଗ୍ରହ</string>
+    <string name="morning_batch_top_badge">ଶୀର୍ଷ ଟ୍ରେଣ୍ଡିଂ #1</string>
+    <string name="morning_batch_fresh_count">ଆଜିର %1$d ନୂତନ କବିତା</string>
+    <string name="morning_batch_refresh">ରିଫ୍ରେଶ୍ କରନ୍ତୁ</string>
+    <string name="morning_batch_refreshing">ଅପଡେଟ୍ ହେଉଛି…</string>
+    <string name="morning_batch_fcm_settings">FCM ଓ ସମୟ</string>
+    <string name="morning_batch_deliver_push">ଏବେ ପଠାନ୍ତୁ ଓ ପୁଶ୍ କରନ୍ତୁ</string>
+    <string name="morning_batch_schedule_label">ଦୈନିକ ସମୟ</string>
+    <string name="morning_batch_auto_update_title">ସ୍ୱୟଂଚାଳିତ ସକାଳର ଅପଡେଟ୍</string>
+    <string name="morning_batch_auto_update_sub">ପ୍ରତି ସକାଳେ ନୂତନ ଟ୍ରେଣ୍ଡିଂ ଶାୟରୀ ସ୍ୱୟଂ ସଂଗ୍ରହ କରନ୍ତୁ</string>
+    <string name="fcm_daily_push_title">ଦୈନିକ ଟପ୍ ଟ୍ରେଣ୍ଡିଂ FCM ପୁଶ୍</string>
+    <string name="fcm_daily_push_sub">Firebase Cloud Messaging ମାଧ୍ୟମରେ #1 ଟ୍ରେଣ୍ଡିଂ କବିତା ପାଆନ୍ତୁ</string>
+    <string name="fcm_dialog_title">ସକାଳର ବ୍ୟାଚ୍ ଓ FCM ପୁଶ୍</string>
+    <string name="fcm_dialog_subtitle">ଦୈନିକ ଟ୍ରେଣ୍ଡିଂ ବିତରଣ ଓ ଭାଷା ଟପିକ୍ସ</string>
+    <string name="fcm_topics_label">ସକ୍ରିୟ FCM ଟପିକ୍ସ</string>
+    <string name="fcm_delivery_time_label">ସକାଳର ବିତରଣ ସମୟ</string>
+    <string name="fcm_test_top_trending">ଟପ୍ ଟ୍ରେଣ୍ଡିଂ FCM ପୁଶ୍ ପଠାନ୍ତୁ</string>
+    <string name="fcm_test_local_alarm">ସକାଳର ବ୍ୟାଚ୍ ଆଲାର୍ମ ଚଲାନ୍ତୁ</string>
+    <string name="fcm_open_top_trending">ଟପ୍ ଟ୍ରେଣ୍ଡିଂ କବିତା ଖୋଲନ୍ତୁ</string>
+    <string name="notif_morning_trending_title">ସକାଳର ଟପ୍ ଟ୍ରେଣ୍ଡିଂ କବିତା</string>
+    <string name="notif_morning_trending_action">ବିବରଣୀ ପଢ଼ନ୍ତୁ</string>
+    <string name="notif_morning_trending_summary">କାବ୍ୟ ସେତୁ • ସକାଳର ଟ୍ରେଣ୍ଡିଂ ବ୍ୟାଚ୍</string>
+    <!-- Feed & Card Labels -->
+    <string name="feed_hero_title">ମହଫିଲ୍-ଏ-ସୁଖନ୍</string>
+    <string name="feed_hero_subtitle">ଓଡ଼ିଆ, ହିନ୍ଦୀ, ଉର୍ଦ୍ଦୁ ଏବଂ ଇଂରାଜୀ ଭାଷାର କାଳଜୟୀ କବିତା ଓ ଶାୟରୀ</string>
+    <string name="feed_daily_pick_title">ଆଜିର ଶ୍ରେଷ୍ଠ କବିତା</string>
+    <string name="feed_daily_pick_subtitle">୨୪ ଘଣ୍ଟିଆ ବିଶେଷ ସଂସ୍କରଣ</string>
+    <string name="feed_section_title">କାବ୍ୟ ସଂଗ୍ରହ</string>
+    <string name="feed_reset_filters">ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ</string>
+    <string name="card_morning_pick">ସକାଳର ପସନ୍ଦ</string>
+    <string name="card_top_trending">ଶୀର୍ଷ ଟ୍ରେଣ୍ଡିଂ</string>
+    <string name="action_recite">ଶୁଣନ୍ତୁ</string>
+    <string name="action_details">ବିବରଣୀ</string>
+    <string name="action_share">ସେୟାର୍</string>
+    <string name="action_copy">କପି</string>
+    <string name="action_studio">କୋଟ୍ କାର୍ଡ</string>
+    <string name="action_pin_widget">ୱିଜେଟ୍ ପିନ୍</string>
+    <!-- Display & Reading Settings -->
+    <string name="settings_title">ଡିସପ୍ଲେ ଓ ଭାଷା ସେଟିଂସ୍</string>
+    <string name="settings_subtitle">ଲିପି ଫଣ୍ଟ, ପଠନୀୟତା ଏବଂ ଥିମ୍</string>
+    <string name="settings_preview_label">ଲାଇଭ୍ ଲିପି ଓ ପଠନୀୟତା ପୂର୍ବାବଲୋକନ</string>
+    <string name="settings_font_size">କବିତା ଫଣ୍ଟ ଆକାର</string>
+    <string name="settings_line_spacing">ଧାଡ଼ି ବ୍ୟବଧାନ</string>
+    <string name="settings_font_style">ଲିପି ଫଣ୍ଟ ଶୈଳୀ</string>
+    <string name="settings_apply">ସେଟିଂସ୍ ଲାଗୁ କରନ୍ତୁ</string>
+    <string name="settings_reset">ରିସେଟ୍</string>
+    <string name="action_done">ସମ୍ପୂର୍ଣ୍ଣ</string>
+    <!-- Feed Hero, Search & Empty State -->
+    <string name="feed_hero_ai_compose">AI ରଚନା</string>
+    <string name="feed_hero_3d_mehfil">3D ମେହଫିଲ୍</string>
+    <string name="feed_search_placeholder">କବିତା, କବି ଖୋଜନ୍ତୁ (ଗାଲିବ୍, କବିସୂର୍ଯ୍ୟ, ଫୈଜ୍)…</string>
+    <string name="feed_studios_title">କାବ୍ୟ ଷ୍ଟୁଡିଓ ଏବଂ ଐତିହ୍ୟ</string>
+    <string name="feed_studios_subtitle">AI ଭିଜନ୍, ଛନ୍ଦ-ବହର୍, ସାହିତ୍ୟ ମାନଚିତ୍ର ଏବଂ ଲାଇଭ୍ ମେହଫିଲ୍</string>
+    <string name="feed_verses_ready">%1$d ବଛା କବିତା ପଢ଼ିବା ଓ ଶୁଣିବା ପାଇଁ ପ୍ରସ୍ତୁତ</string>
+    <string name="feed_empty_title">କୌଣସି ମିଳୁଥିବା କବିତା ନାହିଁ</string>
+    <string name="feed_empty_subtitle">ଆପଣଙ୍କ ଭାଷା କିମ୍ବା ଭାବନା ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ, କିମ୍ବା AI ଷ୍ଟୁଡିଓରେ ନୂଆ କବିତା ଲେଖନ୍ତୁ।</string>
+    <string name="feed_empty_action">ସମସ୍ତ କବିତା ଦେଖନ୍ତୁ</string>
+    <!-- Explore Screen -->
+    <string name="explore_title">ଖୋଜନ୍ତୁ ଏବଂ ଆବିଷ୍କାର କରନ୍ତୁ</string>
+    <string name="explore_subtitle">କବିତା, ପ୍ରସିଦ୍ଧ କବି, ଲିପି ଏବଂ ଭାବନା ଖୋଜନ୍ତୁ</string>
+    <string name="explore_verses_count">%1$d କବିତା ଖୋଜିବା ପାଇଁ ପ୍ରସ୍ତୁତ</string>
+    <string name="explore_default_hint">ଓଡ଼ିଆ, ହିନ୍ଦୀ, ଉର୍ଦ୍ଦୁ ଏବଂ ଇଂରାଜୀରେ ତୁରନ୍ତ ବହୁଭାଷୀ ଖୋଜ</string>
+    <string name="explore_reset_all">ସବୁ ରିସେଟ୍</string>
+    <string name="explore_empty_title">କୌଣସି କବିତା ମିଳିଲା ନାହିଁ</string>
+    <string name="explore_empty_subtitle">ଆପଣଙ୍କ ଖୋଜ ସହିତ ମିଳୁଥିବା କବିତା ମିଳିଲା ନାହିଁ। ତଳେ ଥିବା କବିଙ୍କୁ ବାଛନ୍ତୁ କିମ୍ବା ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ।</string>
+    <string name="explore_reset_filters">ସମସ୍ତ ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ</string>
+    <!-- Offline Vault Screen -->
+    <string name="offline_title">ଅଫଲାଇନ୍ କାବ୍ୟ ଭଲ୍ଟ</string>
+    <string name="offline_subtitle">%1$d ସଞ୍ଚିତ କବିତା • ~%2$d KB ଅଫଲାଇନ୍ ପ୍ରସ୍ତୁତ</string>
+    <string name="offline_cloud_sync_title">କ୍ଲାଉଡ୍ ଡାଟାବେସ୍ ସିଙ୍କ୍</string>
+    <string name="offline_cloud_sync_subtitle">ସଞ୍ଚିତ ଏବଂ ଡାଉନଲୋଡ୍ କବିତାକୁ ଫାୟାରଷ୍ଟୋର୍ ସହିତ ସିଙ୍କ୍ କରନ୍ତୁ</string>
+    <string name="offline_sync_vault">ଭଲ୍ଟ ସିଙ୍କ୍ କରନ୍ତୁ</string>
+    <string name="offline_syncing">ସିଙ୍କ୍ ହେଉଛି…</string>
+    <string name="offline_tab_saved">ସଞ୍ଚିତ (%1$d)</string>
+    <string name="offline_tab_downloaded">ଡାଉନଲୋଡ୍ (%1$d)</string>
+    <!-- AI Studio Tabs & Composer -->
+    <string name="ai_tab_compose">ରଚନା</string>
+    <string name="ai_tab_rubric">ମୂଲ୍ୟାଙ୍କନ</string>
+    <string name="ai_tab_thinking">ଗଭୀର ଚିନ୍ତନ</string>
+    <string name="ai_tab_rhymes">ଛନ୍ଦ-ପ୍ରାସ</string>
+    <string name="ai_tab_card_art">କାର୍ଡ ଆର୍ଟ</string>
+    <string name="ai_tab_meter">ଛନ୍ଦ ଓ ବହର୍</string>
+    <string name="ai_newly_composed">✨ ନୂତନ ରଚନା</string>
+    <string name="ai_auto_post">AI ଅଟୋ-ପୋଷ୍ଟ</string>
+    <string name="ai_posting">ପୋଷ୍ଟ ହେଉଛି…</string>
+    <!-- Profile Screen Metrics, Tabs & Quick Language Selector -->
+    <string name="profile_metric_streak">ପଠନ ଧାରା</string>
+    <string name="profile_metric_read">ପଢ଼ା କବିତା</string>
+    <string name="profile_metric_composed">AI ରଚନା</string>
+    <string name="profile_metric_saved">ସଞ୍ଚିତ</string>
+    <string name="profile_tab_reading">ପଠନ ପ୍ରଗତି</string>
+    <string name="profile_tab_ai_history">AI ଇତିହାସ (%1$d)</string>
+    <string name="profile_tab_saved">ସଞ୍ଚିତ (%1$d)</string>
+    <string name="profile_tab_anthologies">ସଂକଳନ (%1$d)</string>
+    <string name="profile_tab_preferences">ଭାଷା ଓ ସେଟିଂସ୍</string>
+    <string name="profile_tab_insights">କାର୍ଯ୍ୟକଳାପ ଓ ବିଶ୍ଳେଷଣ</string>
+    <string name="profile_tab_play_kit">ପ୍ଲେ ଷ୍ଟୋର୍ କିଟ୍ 🚀</string>
+    <string name="profile_tab_beta">ବିଟା ପରୀକ୍ଷଣ 🧪</string>
+    <string name="profile_quick_lang_title">ଭାଷା ପସନ୍ଦ</string>
+    <string name="profile_quick_lang_subtitle">ଆପ୍ UI, କବିତା ଲିପି ଏବଂ ସକାଳର ଆଲର୍ଟ ଭାଷା ବଦଳାନ୍ତୁ</string>
+    <string name="profile_open_morning_settings">ସକାଳର ଆଲର୍ଟ</string>
+    <string name="explore_filter_language_title">ଭାଷା ଅନୁସାରେ ଫିଲ୍ଟର୍ କରନ୍ତୁ</string>
+    <string name="explore_filter_poet_title">କବି ଅନୁସାରେ ଫିଲ୍ଟର୍ କରନ୍ତୁ</string>
+    <string name="explore_kavi_darbar_btn">କବି ଦରବାର</string>
+    <string name="explore_all_poets">ସମସ୍ତ କବି</string>
+    <string name="explore_recent_searches">ସାମ୍ପ୍ରତିକ ଖୋଜା</string>
+    <string name="action_reset_short">ରିସେଟ୍</string>
+    <string name="action_clear_short">ସଫା କରନ୍ତୁ</string>
 </resources>

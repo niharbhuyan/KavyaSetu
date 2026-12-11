@@ -159,4 +159,16 @@
     <string name="explore_recent_searches">हाल की खोजें</string>
     <string name="action_reset_short">रीसेट</string>
     <string name="action_clear_short">साफ़ करें</string>
+    <!-- Verified Author Profile & Poet Directory -->
+    <string name="author_verified_poets_title">सत्यापित शायर</string>
+    <string name="author_verified_poets_subtitle">हिन्दी, ओड़िया और अंग्रेज़ी में प्रकाशित शायरी एवं फ़ॉलोअर्स</string>
+    <string name="author_verified_badge">सत्यापित शायर</string>
+    <string name="author_published_shayaris">प्रकाशित शायरी</string>
+    <string name="author_followers">फ़ॉलोअर्स</string>
+    <string name="author_appreciation">पसंद</string>
+    <string name="author_follow">फ़ॉलो करें</string>
+    <string name="author_following">फ़ॉलोइंग</string>
+    <string name="author_reach_breakdown">भाषा के अनुसार प्रकाशन एवं फ़ॉलोअर्स</string>
+    <string name="author_works_heading">प्रकाशित रचनाएँ और ग़ज़लें</string>
+    <string name="author_view_all_poets">सभी सत्यापित शायर</string>
 </resources>

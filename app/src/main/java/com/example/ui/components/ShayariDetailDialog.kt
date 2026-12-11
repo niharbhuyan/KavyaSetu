@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VolumeUp
 import com.example.util.SocialShareHelper
 import androidx.compose.material.icons.filled.Widgets
@@ -98,6 +99,7 @@ fun ShayariDetailDialog(
     onOpenCardStudio: (Shayari) -> Unit,
     onPinWidget: (Context) -> Unit,
     onAnalyzeWithGemini: (Shayari) -> Unit,
+    onAuthorClick: ((Shayari) -> Unit)? = null,
     isAnalyzing: Boolean = false
 ) {
     val context = LocalContext.current
@@ -454,15 +456,36 @@ fun ShayariDetailDialog(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            Text(
-                                text = "— ${shayari.author}${if (shayari.penName.isNotBlank()) " '${shayari.penName}'" else ""}",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = FontFamily.Serif,
-                                    fontStyle = FontStyle.Italic,
-                                    color = AntiqueGold,
-                                    fontSize = 16.sp
-                                )
-                            )
+                            Surface(
+                                onClick = { onAuthorClick?.invoke(shayari) },
+                                enabled = onAuthorClick != null,
+                                shape = RoundedCornerShape(999.dp),
+                                color = AntiqueGold.copy(alpha = 0.14f),
+                                border = BorderStroke(0.9.dp, AntiqueGold.copy(alpha = 0.45f)),
+                                modifier = Modifier.testTag("detail_author_profile_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "— ${shayari.author}${if (shayari.penName.isNotBlank()) " '${shayari.penName}'" else ""}",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = FontFamily.Serif,
+                                            fontStyle = FontStyle.Italic,
+                                            color = AntiqueGold,
+                                            fontSize = 15.sp
+                                        )
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.Verified,
+                                        contentDescription = "Verified Poet",
+                                        tint = com.example.ui.theme.EmeraldSage,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

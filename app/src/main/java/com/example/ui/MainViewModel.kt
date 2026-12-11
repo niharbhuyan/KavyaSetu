@@ -24,6 +24,9 @@ import com.example.data.model.SemanticSearchResponse
 import com.example.data.model.Shayari
 import com.example.data.model.UserActivityItem
 import com.example.data.model.UserProfile
+import com.example.data.model.VerifiedAuthorProfile
+import com.example.data.model.AuthorDirectory
+import com.example.data.model.FollowedPoetsManager
 import com.example.data.model.VaultItemUploadStatus
 import com.example.data.model.VaultSyncProgressState
 import com.example.data.remote.GeminiClient
@@ -247,6 +250,11 @@ class MainViewModel(
     // Deep Link & Details View State
     val selectedDetailShayari = MutableStateFlow<Shayari?>(null)
     val fcmToken = MutableStateFlow<String?>(null)
+
+    // Dedicated Verified Author Profile & Poet Directory Screen State
+    val selectedAuthorProfile = MutableStateFlow<VerifiedAuthorProfile?>(null)
+    val showVerifiedPoetsDirectory = MutableStateFlow(false)
+    val followedAuthorIds: StateFlow<Set<String>> = FollowedPoetsManager.followedAuthorIds
 
     // --- Multi-Language Schema StateFlows (en / hi / or) ---
     val languageBucketCounts: StateFlow<Map<String, Int>> = repository.languageCatalogCounts
@@ -1574,10 +1582,67 @@ class MainViewModel(
         com.example.data.local.OfflineDraftHistoryManager.initialize(context)
         com.example.data.local.PoeticChallengeManager.initialize(context)
         com.example.data.local.MushairaThreadManager.initialize(context)
+        FollowedPoetsManager.initialize(context)
         loadDisplayPreferences(context)
         // Sync profile streak with PoeticStreakManager
         val streak = com.example.data.local.PoeticStreakManager.streakState.value.currentStreak
         _userProfileState.value = _userProfileState.value.copy(streakDays = streak)
+    }
+
+    fun openAuthorProfile(authorNameOrId: String, penNameHint: String = "") {
+        val resolved = AuthorDirectory.resolveAuthorProfile(
+            authorNameOrId = authorNameOrId,
+            penNameHint = penNameHint,
+            allShayaris = allShayaris.value
+        )
+        selectedAuthorProfile.value = resolved
+        com.example.analytics.KavyaAnalytics.trackScreenView("author_profile_${resolved.id}")
+    }
+
+    fun openAuthorProfile(profile: VerifiedAuthorProfile) {
+        selectedAuthorProfile.value = profile
+        com.example.analytics.KavyaAnalytics.trackScreenView("author_profile_${profile.id}")
+    }
+
+    fun closeAuthorProfile() {
+        selectedAuthorProfile.value = null
+    }
+
+    fun openVerifiedPoetsDirectory() {
+        showVerifiedPoetsDirectory.value = true
+        com.example.analytics.KavyaAnalytics.trackScreenView("verified_poets_directory")
+    }
+
+    fun closeVerifiedPoetsDirectory() {
+        showVerifiedPoetsDirectory.value = false
+    }
+
+    fun toggleFollowAuthor(context: Context, author: VerifiedAuthorProfile) {
+        val nowFollowing = FollowedPoetsManager.toggleFollow(context, author.id)
+        val locale = AppLocaleManager.currentLocale.value
+        val displayName = author.localizedDisplayName(locale)
+        val message = when (locale) {
+            UiLocale.HINDI -> if (nowFollowing) "$displayName को फ़ॉलो किया गया" else "$displayName को अनफ़ॉलो किया गया"
+            UiLocale.ODIA -> if (nowFollowing) "$displayName ଙ୍କୁ ଅନୁସରଣ କରାଗଲା" else "$displayName ଙ୍କୁ ଅନୁସରଣ ହଟାଗଲା"
+            UiLocale.ENGLISH -> if (nowFollowing) "Following $displayName" else "Unfollowed $displayName"
+        }
+        val subtitle = when (locale) {
+            UiLocale.HINDI -> if (nowFollowing) "सत्यापित शायर की नई रचनाएँ फ़ीड में दिखेंगी" else "शायर सूची अपडेट की गई"
+            UiLocale.ODIA -> if (nowFollowing) "ସତ୍ୟାପିତ କବିଙ୍କ ନୂଆ କବିତା ଫିଡରେ ଦେଖିବେ" else "କବି ତାଲିକା ଅପଡେଟ୍ ହୋଇଛି"
+            UiLocale.ENGLISH -> if (nowFollowing) "You will see verified works from ${author.penName}" else "Poet list updated"
+        }
+        showToast(
+            message = message,
+            subtitle = subtitle,
+            tone = if (nowFollowing) KavyaToastTone.SUCCESS else KavyaToastTone.INFO
+        )
+        if (nowFollowing) {
+            recordUserActivity(
+                ActivityType.SAVED,
+                "Followed Verified Poet",
+                "Followed $displayName (${author.tradition})"
+            )
+        }
     }
 
     fun recordPoemRead(context: Context, shayari: Shayari) {

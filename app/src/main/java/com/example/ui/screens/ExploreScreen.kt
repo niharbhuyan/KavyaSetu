@@ -372,6 +372,17 @@ fun ExploreScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
+                            onClick = { viewModel.openVerifiedPoetsDirectory() },
+                            modifier = Modifier.testTag("explore_verified_poets_btn")
+                        ) {
+                            Text(
+                                "✓ ${localizedStringResource(com.example.R.string.author_verified_poets_title)}",
+                                color = com.example.ui.theme.EmeraldSage,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        TextButton(
                             onClick = { showKaviDarbar = true },
                             modifier = Modifier.testTag("explore_open_kavi_darbar_btn")
                         ) {
@@ -620,6 +631,9 @@ fun ExploreScreen(
                     onSaveClick = { viewModel.toggleSave(shayari) },
                     onDownloadClick = { viewModel.toggleDownload(shayari) },
                     onCardClick = { viewModel.openShayariDetail(shayari) },
+                    onAuthorClick = { clickedShayari ->
+                        viewModel.openAuthorProfile(clickedShayari.author, clickedShayari.penName)
+                    },
                     onReciteClick = { lines, lang -> audioReciter.speak(lines, lang) },
                     onOpenCardStudio = { cardStudioShayari = it },
                     poetryFontSizeSp = poetryFontSizeSp,

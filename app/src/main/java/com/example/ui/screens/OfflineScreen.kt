@@ -1024,6 +1024,9 @@ fun OfflineScreen(
                             viewModel.recordPoemRead(context, shayari)
                             viewModel.openShayariDetail(shayari)
                         },
+                        onAuthorClick = { clickedShayari ->
+                            viewModel.openAuthorProfile(clickedShayari.author, clickedShayari.penName)
+                        },
                         onReciteClick = { lines, lang ->
                             viewModel.recordPoemRead(context, shayari)
                             audioReciter.speak(lines, lang)

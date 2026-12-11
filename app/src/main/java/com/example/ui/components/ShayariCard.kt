@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
@@ -204,6 +205,7 @@ fun ShayariCard(
     onAnalyzeWithGemini: (Shayari) -> Unit,
     onDownloadClick: (() -> Unit)? = null,
     onCardClick: (() -> Unit)? = null,
+    onAuthorClick: ((Shayari) -> Unit)? = null,
     onOpenMushairaStudio: ((Shayari) -> Unit)? = null,
     poetryFontSizeSp: Float = 20f,
     poetryLineHeightMult: Float = 1.6f,
@@ -672,16 +674,45 @@ fun ShayariCard(
                     }
                 }
 
-                Text(
-                    text = "— ${shayari.author}${if (shayari.penName.isNotBlank()) " '${shayari.penName}'" else ""}",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = PlayfairDisplayFontFamily,
-                        fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    ),
-                    color = primaryAccent
-                )
+                val resolvedAuthor = remember(shayari.author, shayari.penName) {
+                    com.example.data.model.AuthorDirectory.resolveAuthorProfile(
+                        authorNameOrId = shayari.author,
+                        penNameHint = shayari.penName
+                    )
+                }
+                Surface(
+                    onClick = { onAuthorClick?.invoke(shayari) },
+                    enabled = onAuthorClick != null,
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (onAuthorClick != null) primaryAccent.copy(alpha = 0.11f) else Color.Transparent,
+                    border = if (onAuthorClick != null) BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)) else null,
+                    modifier = Modifier.testTag("author_profile_link_${shayari.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = "— ${shayari.author}${if (shayari.penName.isNotBlank()) " '${shayari.penName}'" else ""}",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PlayfairDisplayFontFamily,
+                                fontStyle = FontStyle.Italic,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp
+                            ),
+                            color = primaryAccent
+                        )
+                        if (resolvedAuthor.isVerified) {
+                            Icon(
+                                imageVector = Icons.Default.Verified,
+                                contentDescription = "Verified Poet",
+                                tint = com.example.ui.theme.EmeraldSage,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))

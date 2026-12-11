@@ -1705,6 +1705,137 @@ fun FeedScreen(
                 }
             }
 
+            // 5b. Verified Poets Spotlight Carousel (Hindi • Odia • English)
+            item(key = "verified_poets_spotlight_strip") {
+                val followedIds by viewModel.followedAuthorIds.collectAsStateWithLifecycle()
+                val spotlightPoets = remember {
+                    com.example.data.model.AuthorDirectory.verifiedPoets.take(8)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("verified_poets_spotlight_strip"),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = com.example.util.localizedStringResource(R.string.author_verified_poets_title),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = com.example.util.localizedStringResource(R.string.author_verified_poets_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(
+                            onClick = { viewModel.openVerifiedPoetsDirectory() },
+                            modifier = Modifier.testTag("feed_all_verified_poets_btn")
+                        ) {
+                            Text(
+                                text = com.example.util.localizedStringResource(R.string.author_view_all_poets),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = brandAccent
+                            )
+                        }
+                    }
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(spotlightPoets, key = { it.id }) { poet ->
+                            val stats = remember(poet, shayaris, followedIds) {
+                                com.example.data.model.AuthorDirectory.computeAuthorStats(
+                                    author = poet,
+                                    allShayaris = shayaris,
+                                    followedIds = followedIds
+                                )
+                            }
+                            val poetAccent = Color(poet.accentHex)
+                            Card(
+                                onClick = { viewModel.openAuthorProfile(poet) },
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                border = BorderStroke(1.dp, poetAccent.copy(alpha = 0.4f)),
+                                modifier = Modifier
+                                    .width(184.dp)
+                                    .testTag("spotlight_author_card_${poet.id}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = poetAccent.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.2.dp, poetAccent),
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = poet.englishName.take(1).uppercase(),
+                                                    fontFamily = com.example.ui.theme.PlayfairDisplayFontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = poetAccent
+                                                )
+                                            }
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = poet.localizedDisplayName(activeUiLocale),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "✓ ${poet.tradition}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = com.example.ui.theme.EmeraldSage,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "📚 ${stats.totalPublishedShayaris}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = AntiqueGold,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = "👥 ${com.example.data.model.AuthorDirectory.formatCompactCount(stats.totalFollowers)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MysticTeal,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 6. Refined Feed Section Header & Streamlined Filters
             item(key = "language_filter_row") {
                 val hasActiveFilters = selectedLanguage != Language.ALL ||
@@ -1911,6 +2042,9 @@ fun FeedScreen(
                         onSaveClick = { viewModel.toggleSave(shayari) },
                         onDownloadClick = { viewModel.toggleDownload(shayari) },
                         onCardClick = { viewModel.openShayariDetail(shayari) },
+                        onAuthorClick = { clickedShayari ->
+                            viewModel.openAuthorProfile(clickedShayari.author, clickedShayari.penName)
+                        },
                         onReciteClick = { lines, lang ->
                             audioReciter.speak(lines, lang)
                         },

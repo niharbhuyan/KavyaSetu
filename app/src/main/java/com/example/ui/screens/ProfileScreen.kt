@@ -511,6 +511,55 @@ fun ProfileScreen(
                             testTag = "metric_saved_count"
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val followedAuthorIds by viewModel.followedAuthorIds.collectAsStateWithLifecycle()
+                    Surface(
+                        onClick = { viewModel.openVerifiedPoetsDirectory() },
+                        shape = RoundedCornerShape(16.dp),
+                        color = com.example.ui.theme.EmeraldSage.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, com.example.ui.theme.EmeraldSage.copy(alpha = 0.42f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_verified_poets_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = com.example.ui.theme.EmeraldSage,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "${com.example.util.localizedStringResource(com.example.R.string.author_verified_poets_title)} (${followedAuthorIds.size} ${com.example.util.localizedStringResource(com.example.R.string.author_following)})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = com.example.ui.theme.EmeraldSage
+                                    )
+                                    Text(
+                                        text = com.example.util.localizedStringResource(R.string.author_verified_poets_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "➔",
+                                color = com.example.ui.theme.EmeraldSage,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1006,6 +1055,9 @@ fun ProfileScreen(
                         onSaveClick = { viewModel.toggleSave(shayari) },
                         onDownloadClick = { viewModel.toggleDownload(shayari) },
                         onCardClick = { viewModel.openShayariDetail(shayari) },
+                        onAuthorClick = { clickedShayari ->
+                            viewModel.openAuthorProfile(clickedShayari.author, clickedShayari.penName)
+                        },
                         onReciteClick = { lines, lang ->
                             audioReciter.speak(lines, lang)
                             viewModel.recordUserActivity(

@@ -159,4 +159,16 @@
     <string name="explore_recent_searches">Recent Searches</string>
     <string name="action_reset_short">Reset</string>
     <string name="action_clear_short">Clear</string>
+    <!-- Verified Author Profile & Poet Directory -->
+    <string name="author_verified_poets_title">Verified Poets</string>
+    <string name="author_verified_poets_subtitle">Published shayaris &amp; followers across Hindi, Odia &amp; English</string>
+    <string name="author_verified_badge">Verified Poet</string>
+    <string name="author_published_shayaris">Published Shayaris</string>
+    <string name="author_followers">Followers</string>
+    <string name="author_appreciation">Likes</string>
+    <string name="author_follow">Follow</string>
+    <string name="author_following">Following</string>
+    <string name="author_reach_breakdown">Language Reach &amp; Published Works</string>
+    <string name="author_works_heading">Published Couplets &amp; Nazms</string>
+    <string name="author_view_all_poets">All Verified Poets</string>
 </resources>

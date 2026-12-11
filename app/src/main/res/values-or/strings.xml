@@ -159,4 +159,16 @@
     <string name="explore_recent_searches">ସାମ୍ପ୍ରତିକ ଖୋଜା</string>
     <string name="action_reset_short">ରିସେଟ୍</string>
     <string name="action_clear_short">ସଫା କରନ୍ତୁ</string>
+    <!-- Verified Author Profile & Poet Directory -->
+    <string name="author_verified_poets_title">ସତ୍ୟାପିତ କବିବୃନ୍ଦ</string>
+    <string name="author_verified_poets_subtitle">ହିନ୍ଦୀ, ଓଡ଼ିଆ ଏବଂ ଇଂରାଜୀରେ ପ୍ରକାଶିତ କବିତା ଓ ଅନୁସରଣକାରୀ</string>
+    <string name="author_verified_badge">ସତ୍ୟାପିତ କବି</string>
+    <string name="author_published_shayaris">ପ୍ରକାଶିତ କବିତା</string>
+    <string name="author_followers">ଅନୁସରଣକାରୀ</string>
+    <string name="author_appreciation">ପସନ୍ଦ</string>
+    <string name="author_follow">ଅନୁସରଣ</string>
+    <string name="author_following">ଅନୁସରିତ</string>
+    <string name="author_reach_breakdown">ଭାଷା ଅନୁସାରେ ପ୍ରକାଶନ ଓ ଅନୁସରଣକାରୀ</string>
+    <string name="author_works_heading">ପ୍ରକାଶିତ ପଂକ୍ତି ଓ କବିତା</string>
+    <string name="author_view_all_poets">ସମସ୍ତ ସତ୍ୟାପିତ କବି</string>
 </resources>

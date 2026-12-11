@@ -48,6 +48,7 @@ class ShayariApplication : Application() {
         runCatching { com.example.data.local.TarhiMushairaManager.initialize(this) }
         runCatching { com.example.data.local.RiyazJournalManager.initialize(this) }
         runCatching { com.example.data.local.RaatMehfilManager.initialize(this) }
+        runCatching { com.example.data.model.FollowedPoetsManager.initialize(this) }
 
         database = AppDatabase.getDatabase(this)
         firebaseService = FirebaseService(this)

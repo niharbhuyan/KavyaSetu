@@ -3,6 +3,7 @@ package com.example
 import com.example.data.local.ContentTranslationEntity
 import com.example.data.local.ShayariEntity
 import com.example.data.local.ShayariWithTranslations
+import com.example.data.model.AuthorDirectory
 import com.example.data.model.Emotion
 import com.example.data.model.Language
 import com.example.data.model.PoemCategory
@@ -10,10 +11,18 @@ import com.example.data.model.PoetryStyle
 import com.example.data.model.SearchScope
 import com.example.data.model.Shayari
 import com.example.sync.DailyTrendingBatchState
+import com.example.ui.components.CardAspectRatio
+import com.example.ui.components.CardFontChoice
+import com.example.ui.components.CardFontScale
+import com.example.ui.components.isLazyItemVisible
 import com.example.ui.components.resolveAdaptedShayariText
+import com.example.ui.components.resolveCardExportVerseLines
+import com.example.ui.components.resolveDefaultCardFontChoice
 import com.example.ui.components.resolvePoetryCardHoverMetrics
 import com.example.ui.components.resolvePoetryCardStaggeredEntrySpec
 import com.example.ui.components.resolveStaggeredEntryTransform
+import com.example.ui.components.resolveVerifiedBadgeAnimatedValues
+import com.example.ui.components.resolveVerifiedBadgePulseSpec
 import com.example.ui.theme.NotoSansDevanagariFontFamily
 import com.example.ui.theme.NotoSansOriyaFontFamily
 import com.example.ui.theme.NotoSerifDevanagariFontFamily
@@ -301,5 +310,173 @@ class MultilingualAndDailySyncUnitTest {
         assertEquals(1f, overshootAlpha)
         assertTrue(overshootY < 0f)
         assertTrue(overshootScale > 1f)
+    }
+
+    @Test
+    fun poetryCardCustomTypographyAndExportHelpers() {
+        assertEquals(
+            CardFontChoice.NOTO_SERIF_HINDI,
+            resolveDefaultCardFontChoice("हज़ारों ख़्वाहिशें ऐसी", "hindi", preferSans = false)
+        )
+        assertEquals(
+            CardFontChoice.NOTO_SANS_HINDI,
+            resolveDefaultCardFontChoice("हज़ारों ख़्वाहिशें ऐसी", "hindi", preferSans = true)
+        )
+        assertEquals(
+            CardFontChoice.NOTO_SERIF_ODIA,
+            resolveDefaultCardFontChoice("ହଜାର ହଜାର ଇଚ୍ଛା ଏପରି", "odia", preferSans = false)
+        )
+        assertEquals(
+            CardFontChoice.NOTO_SANS_ODIA,
+            resolveDefaultCardFontChoice("ହଜାର ହଜାର ଇଚ୍ଛା ଏପରି", "odia", preferSans = true)
+        )
+        assertEquals(
+            CardFontChoice.PLAYFAIR_SERIF,
+            resolveDefaultCardFontChoice("Thousands of such desires", "english", preferSans = false)
+        )
+        assertEquals(
+            CardFontChoice.JAKARTA_SANS,
+            resolveDefaultCardFontChoice("Thousands of such desires", "english", preferSans = true)
+        )
+
+        val sample = Shayari(
+            id = "export_card_1",
+            lines = "हज़ारों ख़्वाहिशें ऐसी",
+            author = "Mirza Ghalib",
+            language = "hindi",
+            emotion = "ishq",
+            translationEnglish = "Thousands of such desires",
+            translationHindi = "हज़ारों ख़्वाहिशें ऐसी",
+            translationOdia = "ହଜାର ହଜାର ଇଚ୍ଛା ଏପରି"
+        )
+        assertEquals("हज़ारों ख़्वाहिशें ऐसी", resolveCardExportVerseLines(sample, "orig"))
+        assertEquals("Thousands of such desires", resolveCardExportVerseLines(sample, "en"))
+        assertEquals("हज़ारों ख़्वाहिशें ऐसी", resolveCardExportVerseLines(sample, "hi"))
+        assertEquals("ହଜାର ହଜାର ଇଚ୍ଛା ଏପରି", resolveCardExportVerseLines(sample, "or"))
+
+        assertEquals(1080, CardAspectRatio.SQUARE.exportWidthPx)
+        assertEquals(1080, CardAspectRatio.SQUARE.exportHeightPx)
+        assertEquals(1080, CardAspectRatio.STORY.exportWidthPx)
+        assertEquals(1920, CardAspectRatio.STORY.exportHeightPx)
+        assertEquals(1080, CardAspectRatio.PORTRAIT.exportWidthPx)
+        assertEquals(1350, CardAspectRatio.PORTRAIT.exportHeightPx)
+        assertTrue(CardFontScale.GRAND.scaleFactor > CardFontScale.CLASSIC.scaleFactor)
+    }
+
+    @Test
+    fun verifiedAuthorProfilesStatsAndTrilingualLocalization() {
+        val ghalib = AuthorDirectory.resolveAuthorProfile("Mirza Ghalib")
+        val kabisurya = AuthorDirectory.resolveAuthorProfile("Kabisurya Pratibha")
+        val tagore = AuthorDirectory.resolveAuthorProfile("Kabiguru Rabindranath Tagore")
+
+        assertTrue(ghalib.isVerified)
+        assertTrue(kabisurya.isVerified)
+        assertTrue(tagore.isVerified)
+
+        // Trilingual names & verification titles across Hindi, Odia, and English
+        assertEquals("Mirza Ghalib", ghalib.localizedDisplayName(UiLocale.ENGLISH))
+        assertEquals("मिर्ज़ा ग़ालिब", ghalib.localizedDisplayName(UiLocale.HINDI))
+        assertEquals("ମିର୍ଜା ଗାଲିବ", ghalib.localizedDisplayName(UiLocale.ODIA))
+
+        assertEquals("କବିସୂର୍ଯ୍ୟ ବଳଦେବ ରଥ", kabisurya.localizedDisplayName(UiLocale.ODIA))
+        assertEquals("सत्यापित महान शायर", ghalib.localizedVerificationTitle(UiLocale.HINDI))
+        assertEquals("ସତ୍ୟାପିତ ବିଶିଷ୍ଟ କବି", kabisurya.localizedVerificationTitle(UiLocale.ODIA))
+
+        val feedVerses = listOf(
+            Shayari(
+                id = "ghalib_1",
+                lines = "हज़ारों ख़्वाहिशें ऐसी",
+                author = "Mirza Ghalib",
+                penName = "Ghalib",
+                language = "hindi",
+                emotion = "ishq",
+                likesCount = 342
+            ),
+            Shayari(
+                id = "ghalib_2",
+                lines = "On beauty and longing",
+                author = "Mirza Ghalib",
+                penName = "Ghalib",
+                language = "english",
+                emotion = "sufi",
+                likesCount = 158
+            ),
+            Shayari(
+                id = "kabisurya_1",
+                lines = "ତୁମ ଆଖିର ଗଭୀର ନୀରବତା",
+                author = "Kabisurya Pratibha",
+                penName = "କବିସୂର୍ଯ୍ୟ",
+                language = "odia",
+                emotion = "ishq",
+                likesCount = 378
+            )
+        )
+
+        val unfollowedStats = AuthorDirectory.computeAuthorStats(ghalib, feedVerses, emptySet())
+        val followedStats = AuthorDirectory.computeAuthorStats(ghalib, feedVerses, setOf(ghalib.id))
+
+        assertEquals(2, unfollowedStats.liveFeedVerseCount)
+        assertEquals(
+            unfollowedStats.hindiPublishedCount + unfollowedStats.odiaPublishedCount + unfollowedStats.englishPublishedCount,
+            unfollowedStats.totalPublishedShayaris
+        )
+        assertEquals(
+            unfollowedStats.hindiFollowers + unfollowedStats.odiaFollowers + unfollowedStats.englishFollowers,
+            unfollowedStats.totalFollowers
+        )
+        assertEquals(unfollowedStats.totalFollowers + 1, followedStats.totalFollowers)
+        assertEquals(false, unfollowedStats.isFollowedByUser)
+        assertEquals(true, followedStats.isFollowedByUser)
+
+        assertEquals("148.2K", AuthorDirectory.formatCompactCount(148200))
+        assertEquals("1.5M", AuthorDirectory.formatCompactCount(1_500_000))
+        assertEquals("890", AuthorDirectory.formatCompactCount(890))
+    }
+
+    @Test
+    fun verifiedBadgeScrollScaleAndPulseMotionHelpers() {
+        val heroSpec = resolveVerifiedBadgePulseSpec(isHeroBadge = true)
+        val compactSpec = resolveVerifiedBadgePulseSpec(isHeroBadge = false)
+
+        assertTrue(heroSpec.entryStartScale < heroSpec.restingScale)
+        assertTrue(heroSpec.restingScale < heroSpec.pulsePeakScale)
+        assertTrue(heroSpec.haloMinAlpha < heroSpec.haloMaxAlpha)
+        assertTrue(heroSpec.pulsePeakScale > compactSpec.pulsePeakScale)
+
+        // Off-screen: resting at entry start scale with no halo glow
+        val offScreen = resolveVerifiedBadgeAnimatedValues(
+            entryProgress = 0f,
+            pulseFraction = 0.7f,
+            spec = heroSpec
+        )
+        assertEquals(heroSpec.entryStartScale, offScreen.scale, 0.0001f)
+        assertEquals(0f, offScreen.haloAlpha, 0.0001f)
+        assertEquals(1f, offScreen.haloRingScale, 0.0001f)
+
+        // Just scrolled into view at pulse trough
+        val settledBase = resolveVerifiedBadgeAnimatedValues(
+            entryProgress = 1f,
+            pulseFraction = 0f,
+            spec = heroSpec
+        )
+        assertEquals(heroSpec.restingScale, settledBase.scale, 0.0001f)
+        assertEquals(heroSpec.haloMinAlpha, settledBase.haloAlpha, 0.0001f)
+        assertEquals(1f, settledBase.haloRingScale, 0.0001f)
+
+        // Scrolled into view at pulse peak
+        val pulsePeak = resolveVerifiedBadgeAnimatedValues(
+            entryProgress = 1f,
+            pulseFraction = 1f,
+            spec = heroSpec
+        )
+        assertEquals(heroSpec.pulsePeakScale, pulsePeak.scale, 0.0001f)
+        assertEquals(heroSpec.haloMaxAlpha, pulsePeak.haloAlpha, 0.0001f)
+        assertEquals(heroSpec.haloRingExpansionScale, pulsePeak.haloRingScale, 0.0001f)
+
+        // Viewport visibility lookup by LazyColumn/LazyRow item key
+        val visibleKeys = setOf<Any>("author_hero_card", "mirza_ghalib")
+        assertTrue(isLazyItemVisible(visibleKeys, "author_hero_card"))
+        assertTrue(isLazyItemVisible(visibleKeys, "mirza_ghalib"))
+        assertEquals(false, isLazyItemVisible(visibleKeys, "related_verified_poets"))
     }
 }

@@ -542,5 +542,137 @@ object SocialShareHelper {
             append("#GeminiAI #AIShayari")
         }.trim()
     }
+
+    /**
+     * Saves a rendered poetry card [android.graphics.Bitmap] into the app's FileProvider cache
+     * directory (`cacheDir/shared_cards`) and returns a grantable `content://` [Uri].
+     */
+    fun saveCardBitmapToCacheUri(
+        context: Context,
+        bitmap: android.graphics.Bitmap,
+        fileNamePrefix: String = "KavyaSetu_Card"
+    ): Uri {
+        val dir = java.io.File(context.cacheDir, "shared_cards")
+        if (!dir.exists()) dir.mkdirs()
+        val safePrefix = fileNamePrefix.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32)
+        val file = java.io.File(dir, "${safePrefix}_${System.currentTimeMillis()}.png")
+        java.io.FileOutputStream(file).use { out ->
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        }
+        return androidx.core.content.FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+    }
+
+    /**
+     * Saves a rendered poetry card [android.graphics.Bitmap] to the device's public Pictures/KavyaSetu
+     * gallery album using zero-permission [android.provider.MediaStore] APIs.
+     */
+    fun saveCardBitmapToGallery(
+        context: Context,
+        bitmap: android.graphics.Bitmap,
+        displayNamePrefix: String = "KavyaSetu_PoetryCard"
+    ): Uri? {
+        return try {
+            val filename = "${displayNamePrefix}_${System.currentTimeMillis()}.png"
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, filename)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/KavyaSetu")
+                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return null
+            resolver.openOutputStream(uri)?.use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            }
+            uri
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Builds an [Intent.ACTION_SEND] image share intent (`image/png`) with an attached caption
+     * and read URI permission grant.
+     */
+    fun createImageShareIntent(
+        imageUri: Uri,
+        captionText: String,
+        subject: String = "Kavya Setu Poetry Card"
+    ): Intent {
+        return Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, imageUri)
+            putExtra(Intent.EXTRA_TEXT, captionText)
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            clipData = ClipData.newRawUri("Kavya Setu Poetry Card", imageUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    /**
+     * Shares a rendered poetry card image (`image/png`) via the system Android Share Sheet.
+     */
+    fun shareCardImageViaChooser(
+        context: Context,
+        imageUri: Uri,
+        captionText: String,
+        title: String = "Share Styled Poetry Card"
+    ) {
+        val intent = createImageShareIntent(imageUri, captionText)
+        val chooser = Intent.createChooser(intent, title).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(chooser)
+    }
+
+    /**
+     * Shares a rendered poetry card image (`image/png`) directly to a target social media app
+     * (Instagram, WhatsApp, X/Twitter, Telegram) and falls back to the system chooser if unavailable.
+     */
+    fun shareCardImageToTargetApp(
+        context: Context,
+        imageUri: Uri,
+        captionText: String,
+        packageName: String,
+        appName: String
+    ) {
+        val targetIntent = createImageShareIntent(imageUri, captionText).apply {
+            setPackage(packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            val activities = context.packageManager.queryIntentActivities(targetIntent, 0)
+            if (activities.isNotEmpty()) {
+                context.grantUriPermission(
+                    packageName,
+                    imageUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                context.startActivity(targetIntent)
+                return
+            }
+        } catch (_: Exception) {
+            // Fall through to system chooser
+        }
+        shareCardImageViaChooser(
+            context = context,
+            imageUri = imageUri,
+            captionText = captionText,
+            title = "Share Poetry Card via $appName"
+        )
+    }
 }
+
 

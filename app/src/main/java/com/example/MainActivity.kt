@@ -109,10 +109,12 @@ import com.example.ui.components.PoetrySettingsDialog
 import com.example.ui.components.ShayariDetailDialog
 import com.example.ui.components.VirtualMehfilDialog
 import com.example.ui.screens.AiStudioScreen
+import com.example.ui.screens.AuthorProfileScreen
 import com.example.ui.screens.ExploreScreen
 import com.example.ui.screens.FeedScreen
 import com.example.ui.screens.OfflineScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.VerifiedPoetsDirectoryScreen
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.DeepMidnight
 import com.example.ui.theme.PlayfairDisplayFontFamily
@@ -818,6 +820,10 @@ fun MainAppContainer(
                     onAnalyzeWithGemini = { shayariToAnalyze ->
                         viewModel.analyzeWithHighThinking(shayariToAnalyze.lines, shayariToAnalyze.language)
                     },
+                    onAuthorClick = { clickedShayari ->
+                        viewModel.closeShayariDetail()
+                        viewModel.openAuthorProfile(clickedShayari.author, clickedShayari.penName)
+                    },
                     isAnalyzing = isAnalyzingWithHighThinking
                 )
             }
@@ -932,6 +938,51 @@ fun MainAppContainer(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = if (currentNavigationTab == 0) 64.dp else 6.dp)
             )
+        }
+
+        // Dedicated Verified Poets Directory Screen Overlay
+        val showPoetsDirectory by viewModel.showVerifiedPoetsDirectory.collectAsStateWithLifecycle()
+        val activeAuthorProfile by viewModel.selectedAuthorProfile.collectAsStateWithLifecycle()
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showPoetsDirectory && activeAuthorProfile == null,
+            enter = androidx.compose.animation.fadeIn(tween(200)),
+            exit = androidx.compose.animation.fadeOut(tween(180))
+        ) {
+            VerifiedPoetsDirectoryScreen(
+                viewModel = viewModel,
+                onNavigateBack = { viewModel.closeVerifiedPoetsDirectory() },
+                onSelectAuthor = { chosen -> viewModel.openAuthorProfile(chosen) }
+            )
+        }
+
+        // Dedicated Verified Author Profile Screen Overlay
+        androidx.compose.animation.AnimatedVisibility(
+            visible = activeAuthorProfile != null,
+            enter = androidx.compose.animation.fadeIn(tween(220)),
+            exit = androidx.compose.animation.fadeOut(tween(180))
+        ) {
+            val author = activeAuthorProfile
+            if (author != null) {
+                AuthorProfileScreen(
+                    author = author,
+                    viewModel = viewModel,
+                    audioReciter = audioReciter,
+                    onNavigateBack = { viewModel.closeAuthorProfile() },
+                    onNavigateToVerifiedDirectory = {
+                        viewModel.closeAuthorProfile()
+                        viewModel.openVerifiedPoetsDirectory()
+                    },
+                    onSelectOtherAuthor = { other ->
+                        viewModel.openAuthorProfile(other)
+                    },
+                    onNavigateToAiStudio = {
+                        viewModel.closeAuthorProfile()
+                        viewModel.closeVerifiedPoetsDirectory()
+                        currentNavigationTab = 2
+                    }
+                )
+            }
         }
     }
 }

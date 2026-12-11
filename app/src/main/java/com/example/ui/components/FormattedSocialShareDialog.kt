@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +62,9 @@ import com.example.ui.theme.DeepMidnight
 import com.example.ui.theme.VelvetRose
 import com.example.util.SocialFormatPreset
 import com.example.util.SocialShareHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Interactive Dialog that allows users to customize formatting styles (WhatsApp, Instagram, Twitter/X,
@@ -80,6 +84,7 @@ fun FormattedSocialShareDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val currentSeal by TakhallusSealManager.currentSeal.collectAsState()
 
     var selectedPreset by remember { mutableStateOf(SocialFormatPreset.WHATSAPP_MARKDOWN) }
@@ -343,7 +348,61 @@ fun FormattedSocialShareDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 4. Primary System Intent Share Button
+                // 4. Primary Styled Image Card Export & System Text Share Buttons
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val renderedBitmap = withContext(Dispatchers.Default) {
+                                renderStyledPoetryCardBitmap(
+                                    context = context,
+                                    lines = lines,
+                                    author = author,
+                                    languageLabel = language.uppercase(),
+                                    customSignature = if (includeSeal) (penName?.ifBlank { currentSeal.takhallus } ?: currentSeal.takhallus) else "",
+                                    fontChoice = resolveDefaultCardFontChoice(lines, language)
+                                )
+                            }
+                            val imageUri = withContext(Dispatchers.IO) {
+                                SocialShareHelper.saveCardBitmapToCacheUri(
+                                    context = context,
+                                    bitmap = renderedBitmap,
+                                    fileNamePrefix = "KavyaSetu_${author}"
+                                )
+                            }
+                            SocialShareHelper.shareCardImageViaChooser(
+                                context = context,
+                                imageUri = imageUri,
+                                captionText = formattedPreview,
+                                title = "Share Styled Poetry Card Image"
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("share_styled_image_card_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = VelvetRose,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "🎨 Share as Styled Poetry Image Card",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Button(
                     onClick = {
                         SocialShareHelper.shareViaChooser(
@@ -371,7 +430,7 @@ fun FormattedSocialShareDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Share via Android Intent (All Apps)",
+                        text = "Share Formatted Text (All Apps)",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
                     )

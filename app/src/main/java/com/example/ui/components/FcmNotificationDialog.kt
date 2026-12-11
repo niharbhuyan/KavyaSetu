@@ -312,7 +312,7 @@ fun FcmNotificationDialog(
                                 color = EmeraldSage
                             )
                             Text(
-                                text = "• ${ShayariFirebaseMessagingService.TOPIC_DAILY_SHAYARI}\n• ${activeLocale.fcmTopicName} (${activeLocale.nativeLabel})",
+                                text = "• ${ShayariFirebaseMessagingService.TOPIC_DAILY_SHAYARI} (All Users)\n• ${activeLocale.fcmTopicName} (${activeLocale.nativeLabel})\n• Backend Cron: Daily 8:00 AM IST (FCM HTTP v1)",
                                 fontSize = 11.sp,
                                 color = Color.White.copy(alpha = 0.78f),
                                 lineHeight = 16.sp

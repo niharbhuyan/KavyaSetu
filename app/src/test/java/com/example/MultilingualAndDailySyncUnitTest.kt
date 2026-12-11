@@ -10,6 +10,7 @@ import com.example.data.model.PoemCategory
 import com.example.data.model.PoetryStyle
 import com.example.data.model.SearchScope
 import com.example.data.model.Shayari
+import com.example.notification.ShayariFirebaseMessagingService
 import com.example.sync.DailyTrendingBatchState
 import com.example.ui.components.CardAspectRatio
 import com.example.ui.components.CardFontChoice
@@ -478,5 +479,47 @@ class MultilingualAndDailySyncUnitTest {
         assertTrue(isLazyItemVisible(visibleKeys, "author_hero_card"))
         assertTrue(isLazyItemVisible(visibleKeys, "mirza_ghalib"))
         assertEquals(false, isLazyItemVisible(visibleKeys, "related_verified_poets"))
+    }
+
+    @Test
+    fun backendCronFcmPayloadResolvesEnglishHindiAndOdiaScripts() {
+        val payload = mapOf(
+            ShayariFirebaseMessagingService.KEY_TITLE_EN to "🌅 Top Trending Shayari Today",
+            ShayariFirebaseMessagingService.KEY_TITLE_HI to "🌅 आज का टॉप ट्रेंडिंग शेर",
+            ShayariFirebaseMessagingService.KEY_TITLE_OR to "🌅 ଆଜିର ଶ୍ରେଷ୍ଠ ଟ୍ରେଣ୍ଡିଂ ଶାୟରୀ",
+            ShayariFirebaseMessagingService.KEY_TRANSLATION_EN to "A thousand desires, each worth dying for",
+            ShayariFirebaseMessagingService.KEY_TRANSLATION_HI to "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले",
+            ShayariFirebaseMessagingService.KEY_TRANSLATION_OR to "ହଜାରେ ଇଚ୍ଛା ଏମିତି ଯେ ପ୍ରତି ଇଚ୍ଛାରେ ପ୍ରାଣ ଯାଏ"
+        )
+
+        val (enTitle, enBody) = ShayariFirebaseMessagingService.resolveLocalizedFcmContent(
+            data = payload,
+            notificationTitle = null,
+            notificationBody = null,
+            fallbackTitle = "Fallback",
+            activeLocale = UiLocale.ENGLISH
+        )
+        assertEquals("🌅 Top Trending Shayari Today", enTitle)
+        assertEquals("A thousand desires, each worth dying for", enBody)
+
+        val (hiTitle, hiBody) = ShayariFirebaseMessagingService.resolveLocalizedFcmContent(
+            data = payload,
+            notificationTitle = null,
+            notificationBody = null,
+            fallbackTitle = "Fallback",
+            activeLocale = UiLocale.HINDI
+        )
+        assertEquals("🌅 आज का टॉप ट्रेंडिंग शेर", hiTitle)
+        assertEquals("हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले", hiBody)
+
+        val (orTitle, orBody) = ShayariFirebaseMessagingService.resolveLocalizedFcmContent(
+            data = payload,
+            notificationTitle = null,
+            notificationBody = null,
+            fallbackTitle = "Fallback",
+            activeLocale = UiLocale.ODIA
+        )
+        assertEquals("🌅 ଆଜିର ଶ୍ରେଷ୍ଠ ଟ୍ରେଣ୍ଡିଂ ଶାୟରୀ", orTitle)
+        assertEquals("ହଜାରେ ଇଚ୍ଛା ଏମିତି ଯେ ପ୍ରତି ଇଚ୍ଛାରେ ପ୍ରାଣ ଯାଏ", orBody)
     }
 }

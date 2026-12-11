@@ -1,0 +1,52 @@
+name: Daily Morning Trending Shayari FCM Cron
+
+on:
+  schedule:
+    # Runs every morning at 8:00 AM IST (02:30 UTC)
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run without sending live FCM pushes'
+        type: boolean
+        required: false
+        default: false
+      date_override:
+        description: 'Optional YYYY-MM-DD override for deterministic batch testing'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-trending-fcm-cron
+  cancel-in-progress: false
+
+jobs:
+  fetch-and-broadcast-morning-shayari:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch Daily Trending Shayari & Broadcast Morning FCM Push
+        env:
+          FIREBASE_PROJECT_ID: kavya-setu
+          FIRESTORE_DATABASE_ID: ai-studio-android-kavyaset-7f3cb3d2-ff50-4d3e-8cb8-86951308ad4b
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          if [ -n "${{ inputs.date_override }}" ]; then
+            ARGS="$ARGS --date=${{ inputs.date_override }}"
+          fi
+          node backend/daily_trending_fcm_cron.mjs $ARGS

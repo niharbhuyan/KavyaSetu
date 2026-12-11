@@ -1,0 +1,12 @@
+{
+  "name": "kavya-setu-functions",
+  "description": "Scheduled daily trending shayari fetcher and FCM morning broadcaster for Kavya Setu",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}

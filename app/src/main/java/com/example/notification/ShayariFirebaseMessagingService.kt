@@ -67,9 +67,13 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
             activeLocale
         )
 
-        val title = data[KEY_TITLE]
-            ?: remoteMessage.notification?.title
-            ?: localizedDefaultTitle
+        val title = resolveLocalizedFcmContent(
+            data = data,
+            notificationTitle = remoteMessage.notification?.title,
+            notificationBody = remoteMessage.notification?.body,
+            fallbackTitle = localizedDefaultTitle,
+            activeLocale = activeLocale
+        ).first
 
         val author = data[KEY_AUTHOR] ?: "Classical Master"
         val language = data[KEY_LANGUAGE] ?: activeLocale.contentLanguage.code
@@ -84,11 +88,22 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
             ?: remoteMessage.notification?.body
             ?: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले"
 
-        // Pick locale-matched body if server sent multilingual fields
-        val adaptedBody = when (activeLocale) {
-            UiLocale.HINDI -> bodyHi.ifBlank { rawBody }
-            UiLocale.ODIA -> bodyOr.ifBlank { rawBody }
-            UiLocale.ENGLISH -> bodyEn.ifBlank { rawBody }
+        val adaptedBody = resolveLocalizedFcmContent(
+            data = data,
+            notificationTitle = remoteMessage.notification?.title,
+            notificationBody = remoteMessage.notification?.body,
+            fallbackTitle = localizedDefaultTitle,
+            activeLocale = activeLocale
+        ).second
+
+        val batchDate = data[KEY_BATCH_DATE].orEmpty()
+        val pushSignature = if (batchDate.isNotBlank()) "${batchDate}_$shayariId" else ""
+        if (pushSignature.isNotBlank() && isDuplicateBatchPush(this, pushSignature)) {
+            Log.d(TAG, "Skipping duplicate morning FCM batch push: $pushSignature")
+            return
+        }
+        if (pushSignature.isNotBlank()) {
+            markBatchPushDelivered(this, pushSignature)
         }
 
         val deepLinkUri = data[KEY_DEEP_LINK] ?: "shayari://detail?id=$shayariId"
@@ -139,15 +154,20 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         const val PREFS_NAME = "shayari_fcm_prefs"
         const val PREF_KEY_TOKEN = "fcm_device_token"
         const val PREF_KEY_ACTIVE_LANG_TOPIC = "fcm_active_lang_topic"
+        const val PREF_KEY_LAST_BATCH_PUSH = "fcm_last_batch_push_signature"
 
         const val EXTRA_SHAYARI_ID = "com.example.shayari.EXTRA_SHAYARI_ID"
         const val EXTRA_DEEP_LINK = "com.example.shayari.EXTRA_DEEP_LINK"
 
         const val KEY_TYPE = "type"
+        const val KEY_BATCH_DATE = "batch_date"
         const val TYPE_DAILY_TRENDING = "daily_trending"
         const val TYPE_MORNING_BATCH = "daily_trending_batch"
         const val KEY_SHAYARI_ID = "shayari_id"
         const val KEY_TITLE = "title"
+        const val KEY_TITLE_EN = "title_en"
+        const val KEY_TITLE_HI = "title_hi"
+        const val KEY_TITLE_OR = "title_or"
         const val KEY_BODY = "body"
         const val KEY_LINES = "lines"
         const val KEY_AUTHOR = "author"
@@ -160,6 +180,48 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         const val KEY_DEEP_LINK = "deep_link"
 
         private const val NOTIFICATION_ID_FCM = 2002
+
+        /**
+         * Resolves the localized (title, body) pair from a trilingual backend cron FCM payload
+         * for English, Hindi (Devanagari), or Odia scripts.
+         */
+        fun resolveLocalizedFcmContent(
+            data: Map<String, String>,
+            notificationTitle: String?,
+            notificationBody: String?,
+            fallbackTitle: String,
+            activeLocale: UiLocale
+        ): Pair<String, String> {
+            val localizedTitle = when (activeLocale) {
+                UiLocale.HINDI -> data[KEY_TITLE_HI]?.takeIf { it.isNotBlank() }
+                UiLocale.ODIA -> data[KEY_TITLE_OR]?.takeIf { it.isNotBlank() }
+                UiLocale.ENGLISH -> data[KEY_TITLE_EN]?.takeIf { it.isNotBlank() }
+            } ?: data[KEY_TITLE]?.takeIf { it.isNotBlank() }
+                ?: notificationTitle?.takeIf { it.isNotBlank() }
+                ?: fallbackTitle
+
+            val rawBody = data[KEY_BODY]?.takeIf { it.isNotBlank() }
+                ?: data[KEY_LINES]?.takeIf { it.isNotBlank() }
+                ?: notificationBody?.takeIf { it.isNotBlank() }
+                ?: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले"
+
+            val localizedBody = when (activeLocale) {
+                UiLocale.HINDI -> data[KEY_TRANSLATION_HI]?.takeIf { it.isNotBlank() } ?: rawBody
+                UiLocale.ODIA -> data[KEY_TRANSLATION_OR]?.takeIf { it.isNotBlank() } ?: rawBody
+                UiLocale.ENGLISH -> data[KEY_TRANSLATION_EN]?.takeIf { it.isNotBlank() } ?: rawBody
+            }
+            return localizedTitle to localizedBody
+        }
+
+        private fun isDuplicateBatchPush(context: Context, signature: String): Boolean {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getString(PREF_KEY_LAST_BATCH_PUSH, null) == signature
+        }
+
+        private fun markBatchPushDelivered(context: Context, signature: String) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().putString(PREF_KEY_LAST_BATCH_PUSH, signature).apply()
+        }
 
         fun saveTokenToPreferences(context: Context, token: String) {
             val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -5,11 +5,15 @@
 # Avoid broad package-level `-keep class ...** { *; }` rules so R8 Full Mode can
 # tree-shake unused classes, strip dead reflection metadata, and minimize bundle size.
 
+# Fast tree-shaking mode: strip unused library/icon classes to keep the AAB small
+# without multi-minute optimization/obfuscation passes that can trigger bundle timeouts.
+-dontoptimize
+-dontobfuscate
+
 # ---------------------------------------------------------------------------
-# 1. Crash Reporting & Deobfuscation (Google Play Console)
+# 1. Crash Reporting & Stack Traces (Google Play Console)
 # ---------------------------------------------------------------------------
 -keepattributes SourceFile,LineNumberTable
--renamesourcefileattribute SourceFile
 
 # Preserve generic signatures & runtime annotations needed by Firestore / Moshi
 -keepattributes Signature,RuntimeVisibleAnnotations

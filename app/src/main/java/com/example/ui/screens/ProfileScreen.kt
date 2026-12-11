@@ -628,7 +628,12 @@ fun ProfileScreen(
                                 label = {
                                     Text(
                                         text = localeOption.nativeLabel,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = com.example.ui.theme.resolveScriptFontFamily(
+                                                localeOption.code,
+                                                "sans"
+                                            )
+                                        ),
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1
                                     )

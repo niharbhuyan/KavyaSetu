@@ -896,6 +896,11 @@ fun AccountPreferencesSection(
                             label = {
                                 Text(
                                     text = localeOption.nativeLabel,
+                                    fontFamily = com.example.ui.theme.resolveScriptFontFamily(
+                                        localeOption.code,
+                                        "sans"
+                                    ),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 12.sp,
                                     maxLines = 1
                                 )
@@ -909,6 +914,37 @@ fun AccountPreferencesSection(
                                 .testTag("profile_lang_chip_${localeOption.code}")
                         )
                     }
+                }
+
+                // Live Bundled Script Rendering Preview (Latin • Devanagari • Odia)
+                val previewSample = when (activeUiLocale) {
+                    com.example.util.UiLocale.HINDI -> "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले"
+                    com.example.util.UiLocale.ODIA -> "ତୁମ ଆଖିର ଗଭୀର ନୀରବତାରେ ଲୁଚିଛି ମୋ ହୃଦୟର କବିତା"
+                    com.example.util.UiLocale.ENGLISH -> "A thousand desires, each worth dying for"
+                }
+                val previewLineHeightSp = 15f * com.example.ui.theme.resolveScriptLineHeightMultiplier(
+                    activeUiLocale.code,
+                    1.45f
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_script_preview_card")
+                ) {
+                    Text(
+                        text = "“$previewSample”",
+                        fontFamily = com.example.ui.theme.resolveScriptFontFamily(
+                            activeUiLocale.code,
+                            "serif"
+                        ),
+                        fontSize = 15.sp,
+                        lineHeight = previewLineHeightSp.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
                 }
 
                 Row(
@@ -948,7 +984,7 @@ fun AccountPreferencesSection(
                     com.example.util.UiLocale.ENGLISH -> com.example.util.localizedStringResource(com.example.R.string.script_typography_active_en)
                 }
                 Text(
-                    text = "✦ $scriptStatus • FCM Topic: ${activeUiLocale.fcmTopicName}",
+                    text = "✦ $scriptStatus • FCM: ${activeUiLocale.fcmTopicName} + daily_morning_shayari (8:00 AM IST Cron)",
                     fontSize = 11.sp,
                     color = Color(0xFF81C784)
                 )

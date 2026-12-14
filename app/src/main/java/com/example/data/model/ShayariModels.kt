@@ -93,14 +93,70 @@ enum class Emotion(
     val odiaLabel: String,
     val code: String,
     val emoji: String,
-    val subtitle: String = ""
+    val subtitle: String = "",
+    val hindiSubtitle: String = "",
+    val odiaSubtitle: String = ""
 ) {
-    ISHQ("Love", "इश्क़", "ପ୍ରେମ", "ishq", "❤️", "Romance & Devotion"),
-    DARD("Sad", "दर्द", "ବିରହ", "dard", "🥀", "Heartbreak & Melancholy"),
-    HAUSLA("Inspirational", "हौसला", "ପ୍ରେରଣା", "hausla", "🦅", "Courage & Resilience"),
-    DOSTI("Friendship", "दोस्ती", "ମିତ୍ରତା", "dosti", "🤝", "Bonds & Camaraderie"),
-    SUFI("Mystic", "रूहानी", "ଆଧ୍ୟାତ୍ମିକ", "sufi", "🕊️", "Spiritual Peace"),
-    YAADEIN("Nostalgia", "यादें", "ସ୍ମୃତି", "yaadein", "🌙", "Memories & Solitude");
+    ISHQ(
+        englishLabel = "Love",
+        hindiLabel = "इश्क़",
+        odiaLabel = "ପ୍ରେମ",
+        code = "ishq",
+        emoji = "❤️",
+        subtitle = "Romance & Devotion",
+        hindiSubtitle = "प्रेम और समर्पण",
+        odiaSubtitle = "ପ୍ରେମ ଓ ଭକ୍ତି"
+    ),
+    DARD(
+        englishLabel = "Sadness",
+        hindiLabel = "दर्द",
+        odiaLabel = "ବିରହ",
+        code = "dard",
+        emoji = "🥀",
+        subtitle = "Heartbreak & Melancholy",
+        hindiSubtitle = "दुःख और तन्हाई",
+        odiaSubtitle = "ଦୁଃଖ ଓ ବିରହ"
+    ),
+    HAUSLA(
+        englishLabel = "Motivation",
+        hindiLabel = "हौसला",
+        odiaLabel = "ପ୍ରେରଣା",
+        code = "hausla",
+        emoji = "🦅",
+        subtitle = "Courage & Resilience",
+        hindiSubtitle = "प्रेरणा और साहस",
+        odiaSubtitle = "ସାହସ ଓ ଉତ୍ସାହ"
+    ),
+    DOSTI(
+        englishLabel = "Friendship",
+        hindiLabel = "दोस्ती",
+        odiaLabel = "ମିତ୍ରତା",
+        code = "dosti",
+        emoji = "🤝",
+        subtitle = "Bonds & Camaraderie",
+        hindiSubtitle = "यारी और साथ",
+        odiaSubtitle = "ବନ୍ଧୁତା ଓ ସାଥୀ"
+    ),
+    SUFI(
+        englishLabel = "Mystic",
+        hindiLabel = "रूहानी",
+        odiaLabel = "ଆଧ୍ୟାତ୍ମିକ",
+        code = "sufi",
+        emoji = "🕊️",
+        subtitle = "Spiritual Peace",
+        hindiSubtitle = "आध्यात्मिक शांति",
+        odiaSubtitle = "ଆତ୍ମିକ ଶାନ୍ତି"
+    ),
+    YAADEIN(
+        englishLabel = "Nostalgia",
+        hindiLabel = "यादें",
+        odiaLabel = "ସ୍ମୃତି",
+        code = "yaadein",
+        emoji = "🌙",
+        subtitle = "Memories & Solitude",
+        hindiSubtitle = "स्मृतियाँ और एकांत",
+        odiaSubtitle = "ପୁରୁଣା ସ୍ମୃତି"
+    );
 
     fun getDisplayName(lang: Language): String = when (lang) {
         Language.HINDI -> "$hindiLabel $emoji"
@@ -117,19 +173,29 @@ enum class Emotion(
         return if (includeEmoji) "$base $emoji" else base
     }
 
+    fun getLocalizedSubtitle(locale: UiLocale): String = when (locale) {
+        UiLocale.HINDI -> hindiSubtitle.ifBlank { subtitle }
+        UiLocale.ODIA -> odiaSubtitle.ifBlank { subtitle }
+        UiLocale.ENGLISH -> subtitle
+    }
+
+    fun trilingualLabel(): String = "$englishLabel • $hindiLabel • $odiaLabel"
+
     companion object {
         fun fromCode(code: String): Emotion {
             val normalized = code.lowercase().trim()
             return when (normalized) {
-                "ishq", "love", "romance", "prem" -> ISHQ
-                "dard", "sad", "heartbreak", "gam", "biraha" -> DARD
-                "hausla", "inspirational", "inspiration", "courage", "motivation", "prerana" -> HAUSLA
-                "dosti", "friendship", "yaari", "mitrata" -> DOSTI
-                "sufi", "mystic", "spiritual", "roohani", "adhyatmika" -> SUFI
-                "yaadein", "nostalgia", "memories", "yaad", "smruti" -> YAADEIN
+                "ishq", "love", "romance", "prem", "mohabbat", "इश्क़", "प्रेम", "ପ୍ରେମ" -> ISHQ
+                "dard", "sad", "sadness", "sorrow", "heartbreak", "gam", "biraha", "दर्द", "दुःख", "गम", "ବିରହ", "ଦୁଃଖ" -> DARD
+                "hausla", "inspirational", "inspiration", "courage", "motivation", "prerana", "हौसला", "प्रेरणा", "ପ୍ରେରଣା" -> HAUSLA
+                "dosti", "friendship", "yaari", "mitrata", "दोस्ती", "ମିତ୍ରତା", "ବନ୍ଧୁତା" -> DOSTI
+                "sufi", "mystic", "spiritual", "roohani", "adhyatmika", "रूहानी", "सूफ़ी", "ଆଧ୍ୟାତ୍ମିକ" -> SUFI
+                "yaadein", "nostalgia", "memories", "yaad", "smruti", "यादें", "ସ୍ମୃତି" -> YAADEIN
                 else -> entries.find {
                     it.code.equals(code, ignoreCase = true) ||
-                    it.englishLabel.equals(code, ignoreCase = true)
+                    it.englishLabel.equals(code, ignoreCase = true) ||
+                    it.hindiLabel == code.trim() ||
+                    it.odiaLabel == code.trim()
                 } ?: ISHQ
             }
         }

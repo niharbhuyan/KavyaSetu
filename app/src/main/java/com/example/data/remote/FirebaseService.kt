@@ -6,6 +6,8 @@ import com.example.R
 import com.example.data.model.PoeticRubricResult
 import com.example.data.model.Shayari
 import com.example.data.model.UserProfile
+import com.example.firebase.DailyTrendingBatchSnapshot
+import com.example.firebase.FirestoreDailyTrendingBatch
 import com.example.firebase.FirestoreMehfilRoom
 import com.example.firebase.FirestorePoeticEvaluation
 import com.example.firebase.FirestoreSemanticSearchLog
@@ -401,6 +403,53 @@ class FirebaseService(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.LIST, path)
             emptyList()
+        }
+    }
+
+    /**
+     * Fetches the nightly-refreshed daily trending batch snapshot written by the backend
+     * scheduler at `/daily_trending_batches/{docId}` (default `latest`).
+     */
+    suspend fun fetchLatestDailyTrendingBatch(
+        docId: String = "latest"
+    ): DailyTrendingBatchSnapshot? = withContext(Dispatchers.IO) {
+        if (auth.currentUser?.uid.isNullOrBlank()) return@withContext null
+        val safeDocId = sanitizeDocId(docId)
+        val docRef = firestore.collection("daily_trending_batches").document(safeDocId)
+        val path = docRef.path
+        try {
+            val snap = docRef.get().await()
+            if (!snap.exists()) return@withContext null
+            val dto = snap.toObject(
+                FirestoreDailyTrendingBatch::class.java,
+                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+            ) ?: return@withContext null
+            if (dto.topTrendingId.isBlank() || dto.topTrendingLines.isBlank()) return@withContext null
+
+            DailyTrendingBatchSnapshot(
+                batchDate = dto.batchDate,
+                topTrendingId = dto.topTrendingId,
+                topTrendingEnglishId = dto.topTrendingEnglishId.ifBlank { dto.topTrendingId },
+                topTrendingHindiId = dto.topTrendingHindiId.ifBlank { dto.topTrendingId },
+                topTrendingOdiaId = dto.topTrendingOdiaId.ifBlank { dto.topTrendingId },
+                topTrendingAuthor = dto.topTrendingAuthor.ifBlank { "Classical Master" },
+                topTrendingLanguage = normalizeLanguage(dto.topTrendingLanguage),
+                topTrendingEmotion = dto.topTrendingEmotion.ifBlank { "ishq" },
+                topTrendingCategory = dto.topTrendingCategory.ifBlank { "love" },
+                topTrendingLines = dto.topTrendingLines,
+                translationEnglish = dto.translationEnglish,
+                translationHindi = dto.translationHindi,
+                translationOdia = dto.translationOdia,
+                likesCount = dto.likesCount.toInt().coerceAtLeast(0),
+                batchShayariIds = dto.batchShayariIds.filter { it.isNotBlank() },
+                morningPushSent = dto.morningPushSent,
+                refreshedAtMillis = dto.refreshedAt?.toDate()?.time ?: System.currentTimeMillis()
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, path)
+            null
         }
     }
 

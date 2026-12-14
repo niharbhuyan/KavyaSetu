@@ -1,13 +1,24 @@
-name: Daily Morning Trending Shayari FCM Cron
+name: Daily Automated Trending Shayari Refresh & Morning FCM Push
 
 on:
   schedule:
-    # Runs every morning at 8:00 AM IST (02:30 UTC)
+    # Phase 1: Nightly Trending Shayari Refresh at 12:05 AM IST (18:35 UTC)
+    - cron: '35 18 * * *'
+    # Phase 2: Morning Top Trending FCM Push at 8:00 AM IST (02:30 UTC)
     - cron: '30 2 * * *'
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'Job phase to execute'
+        type: choice
+        required: false
+        default: full
+        options:
+          - nightly-refresh
+          - morning-push
+          - full
       dry_run:
-        description: 'Run without sending live FCM pushes'
+        description: 'Run without writing to Firestore or sending live FCM pushes'
         type: boolean
         required: false
         default: false
@@ -25,7 +36,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  fetch-and-broadcast-morning-shayari:
+  nightly-refresh-and-morning-push:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -36,17 +47,29 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Fetch Daily Trending Shayari & Broadcast Morning FCM Push
+      - name: Execute Daily Trending Shayari Backend Job
         env:
           FIREBASE_PROJECT_ID: kavya-setu
           FIRESTORE_DATABASE_ID: ai-studio-android-kavyaset-7f3cb3d2-ff50-4d3e-8cb8-86951308ad4b
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
         run: |
-          ARGS=""
+          MODE="full"
+          if [ "$SCHEDULE_CRON" = "35 18 * * *" ]; then
+            MODE="nightly-refresh"
+          elif [ "$SCHEDULE_CRON" = "30 2 * * *" ]; then
+            MODE="morning-push"
+          elif [ -n "$INPUT_MODE" ]; then
+            MODE="$INPUT_MODE"
+          fi
+
+          ARGS="--mode=$MODE"
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS="$ARGS --dry-run"
           fi
           if [ -n "${{ inputs.date_override }}" ]; then
             ARGS="$ARGS --date=${{ inputs.date_override }}"
           fi
+          echo "Running backend job with args: $ARGS"
           node backend/daily_trending_fcm_cron.mjs $ARGS

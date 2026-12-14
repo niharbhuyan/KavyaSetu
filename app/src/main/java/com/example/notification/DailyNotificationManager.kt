@@ -54,6 +54,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
 
 object DailyNotificationManager {
     const val CHANNEL_ID = "daily_shayari_channel"
+    const val FCM_BACKEND_CHANNEL_ID = "shayari_daily_channel"
     private const val NOTIFICATION_ID = 1001
 
     fun createNotificationChannel(context: Context) {
@@ -69,14 +70,20 @@ object DailyNotificationManager {
                 R.string.daily_notification_channel_desc,
                 activeLocale
             )
-            val importance = NotificationManager.IMPORTANCE_HIGH
-            val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
-                description = descriptionText
-                enableVibration(true)
-            }
             val notificationManager: NotificationManager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.createNotificationChannel(channel)
+
+            listOf(FCM_BACKEND_CHANNEL_ID, CHANNEL_ID).distinct().forEach { channelId ->
+                val channel = NotificationChannel(
+                    channelId,
+                    name,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = descriptionText
+                    enableVibration(true)
+                }
+                notificationManager.createNotificationChannel(channel)
+            }
         }
     }
 

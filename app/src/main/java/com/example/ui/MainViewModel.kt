@@ -45,18 +45,30 @@ import com.example.util.UiLocale
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+
+data class LocalizedCatalogSyncState(
+    val localeCode: String = UiLocale.ENGLISH.code,
+    val isFetching: Boolean = false,
+    val nativeCount: Int = 0,
+    val cachedTranslationCount: Int = 0,
+    val remoteSyncedCount: Int = 0,
+    val sourceLabel: String = "Room Local DB",
+    val lastSyncedMillis: Long = 0L
+)
 
 class MainViewModel(
     private val repository: ShayariRepository,
@@ -275,6 +287,13 @@ class MainViewModel(
     val translatingCardKeys = MutableStateFlow<Set<String>>(emptySet())
     val activeCardLanguageOverride = MutableStateFlow<Map<String, String>>(emptyMap())
 
+    private val _localizedCatalogState = MutableStateFlow(
+        LocalizedCatalogSyncState(localeCode = AppLocaleManager.currentLocale.value.code)
+    )
+    val localizedCatalogState: StateFlow<LocalizedCatalogSyncState> = _localizedCatalogState.asStateFlow()
+    private var catalogFetchJob: Job? = null
+    private var lastSyncedCatalogKey: String? = null
+
     @Suppress("UNCHECKED_CAST")
     val displayedShayaris: StateFlow<List<Shayari>> = combine(
         repository.allShayaris,
@@ -443,39 +462,87 @@ class MainViewModel(
     init {
         viewModelScope.launch {
             repository.initializeSeedDataIfNeeded()
+            refreshLocalizedCatalogFromDb(
+                locale = AppLocaleManager.currentLocale.value,
+                category = selectedCategory.value.id,
+                force = true
+            )
         }
         // Reactively sync localized content whenever the user switches UI language from any screen
         viewModelScope.launch {
-            AppLocaleManager.currentLocale.drop(1).collect { locale ->
-                // Clear per-card overrides so every verse card immediately reflects the new language
-                activeCardLanguageOverride.value = emptyMap()
-                if (isSignedInWithGoogle) {
-                    runCatching {
-                        repository.syncLanguageCategorizedCatalog(
-                            preferredLang = locale.contentLanguage.code,
-                            category = selectedCategory.value.id
-                        )
-                    }
+            AppLocaleManager.currentLocale
+                .drop(1)
+                .distinctUntilChanged()
+                .collect { locale ->
+                    // Clear per-card overrides so every verse card immediately reflects the new language
+                    activeCardLanguageOverride.value = emptyMap()
+                    refreshLocalizedCatalogFromDb(
+                        locale = locale,
+                        category = selectedCategory.value.id,
+                        force = false
+                    )
                 }
-                val seedTargets = (morningBatchShayaris.value + displayedShayaris.value.take(10))
-                    .distinctBy { it.id }
-                if (seedTargets.isNotEmpty()) {
-                    runCatching { repository.seedMultiLanguageTranslationsTable(seedTargets) }
-                }
+        }
+    }
+
+    fun refreshLocalizedCatalogFromDb(
+        locale: UiLocale = AppLocaleManager.currentLocale.value,
+        category: String = selectedCategory.value.id,
+        force: Boolean = false
+    ) {
+        val syncKey = "${locale.code}:${category.lowercase()}"
+        if (!force && lastSyncedCatalogKey == syncKey && catalogFetchJob?.isActive == true) {
+            return
+        }
+        lastSyncedCatalogKey = syncKey
+        catalogFetchJob?.cancel()
+        catalogFetchJob = viewModelScope.launch {
+            _localizedCatalogState.value = _localizedCatalogState.value.copy(
+                localeCode = locale.code,
+                isFetching = true
+            )
+            val result = runCatching {
+                repository.fetchLocalizedShayariCatalog(locale = locale, category = category)
+            }.getOrNull()
+
+            val seedTargets = (morningBatchShayaris.value + displayedShayaris.value.take(10))
+                .distinctBy { it.id }
+            if (seedTargets.isNotEmpty()) {
+                runCatching { repository.seedMultiLanguageTranslationsTable(seedTargets) }
+            }
+
+            if (result != null) {
+                _localizedCatalogState.value = LocalizedCatalogSyncState(
+                    localeCode = result.localeCode,
+                    isFetching = false,
+                    nativeCount = result.nativeShayaris.size,
+                    cachedTranslationCount = result.translatedCount,
+                    remoteSyncedCount = result.remoteSyncedCount,
+                    sourceLabel = result.sourceLabel,
+                    lastSyncedMillis = result.fetchedAtMillis
+                )
+            } else {
+                _localizedCatalogState.value = _localizedCatalogState.value.copy(
+                    localeCode = locale.code,
+                    isFetching = false
+                )
             }
         }
     }
 
     fun onLanguageSelected(lang: Language) {
         selectedLanguage.value = lang
-        if (isSignedInWithGoogle && lang != Language.ALL) {
-            viewModelScope.launch {
-                repository.syncLanguageCategorizedCatalog(
-                    preferredLang = lang.code,
-                    category = selectedCategory.value.id
-                )
-            }
+        val targetLocale = when (lang) {
+            Language.HINDI -> UiLocale.HINDI
+            Language.ODIA -> UiLocale.ODIA
+            Language.ENGLISH -> UiLocale.ENGLISH
+            else -> AppLocaleManager.currentLocale.value
         }
+        refreshLocalizedCatalogFromDb(
+            locale = targetLocale,
+            category = selectedCategory.value.id,
+            force = true
+        )
     }
 
     /**
@@ -1204,6 +1271,7 @@ class MainViewModel(
     }
 
     fun setAppUiLocale(context: Context, locale: com.example.util.UiLocale) {
+        val wasSameLocale = com.example.util.AppLocaleManager.currentLocale.value == locale
         com.example.util.AppLocaleManager.setUiLocale(context, locale)
         activeCardLanguageOverride.value = emptyMap()
         // Persist user's preferred language in UserProfile (Room + Firestore) and refresh localized catalog
@@ -1213,18 +1281,12 @@ class MainViewModel(
             runCatching { repository.saveUserProfile(updatedProfile) }
 
             com.example.sync.DailyTrendingBatchManager.prioritizeBatchForLocale(context, locale)
-            if (isSignedInWithGoogle) {
-                runCatching {
-                    repository.syncLanguageCategorizedCatalog(
-                        preferredLang = locale.contentLanguage.code,
-                        category = selectedCategory.value.id
-                    )
-                }
-            }
-            val topBatch = (morningBatchShayaris.value + displayedShayaris.value.take(8))
-                .distinctBy { it.id }
-            if (topBatch.isNotEmpty()) {
-                repository.seedMultiLanguageTranslationsTable(topBatch)
+            if (wasSameLocale) {
+                refreshLocalizedCatalogFromDb(
+                    locale = locale,
+                    category = selectedCategory.value.id,
+                    force = true
+                )
             }
         }
     }

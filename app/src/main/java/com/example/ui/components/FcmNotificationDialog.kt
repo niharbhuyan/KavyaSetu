@@ -305,15 +305,18 @@ fun FcmNotificationDialog(
                             modifier = Modifier.size(20.dp)
                         )
                         Column {
+                            val localeFont = com.example.ui.theme.resolveScriptFontFamily(activeLocale.code, "sans")
                             Text(
                                 text = localizedStringResource(R.string.fcm_topics_label),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                fontFamily = localeFont,
                                 color = EmeraldSage
                             )
                             Text(
-                                text = "• ${ShayariFirebaseMessagingService.TOPIC_DAILY_SHAYARI} (All Users)\n• ${activeLocale.fcmTopicName} (${activeLocale.nativeLabel})\n• Backend Cron: Daily 8:00 AM IST (FCM HTTP v1)",
+                                text = "• ${ShayariFirebaseMessagingService.TOPIC_DAILY_SHAYARI} (All Users)\n• ${activeLocale.fcmTopicName} (${activeLocale.nativeLabel})\n• ${localizedStringResource(R.string.backend_nightly_refresh_label)}",
                                 fontSize = 11.sp,
+                                fontFamily = localeFont,
                                 color = Color.White.copy(alpha = 0.78f),
                                 lineHeight = 16.sp
                             )

@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.util.UiLocale
@@ -78,6 +79,7 @@ val NotoSansOriyaFontFamily = FontFamily(
 fun detectScriptCode(text: String, fallbackLanguage: String? = null): String {
     var hasDevanagari = false
     var hasOdia = false
+    var hasArabicUrdu = false
     for (ch in text) {
         val code = ch.code
         if (code in 0x0B00..0x0B7F) {
@@ -87,14 +89,31 @@ fun detectScriptCode(text: String, fallbackLanguage: String? = null): String {
         if (code in 0x0900..0x097F) {
             hasDevanagari = true
         }
+        if (code in 0x0600..0x06FF || code in 0x0750..0x077F || code in 0xFB50..0xFDFF || code in 0xFE70..0xFEFF) {
+            hasArabicUrdu = true
+        }
     }
     if (hasOdia) return "or"
     if (hasDevanagari) return "hi"
+    if (hasArabicUrdu) return "ur"
     return when (fallbackLanguage?.trim()?.lowercase()) {
         "hi", "hindi", "deva", "devanagari" -> "hi"
         "or", "odia", "oriya", "orya" -> "or"
+        "ur", "urdu", "ar", "arabic", "arab" -> "ur"
         else -> "en"
     }
+}
+
+/**
+ * Dynamically determines the reading [TextDirection] for rendered poetry or UI copy:
+ * RTL for Perso-Arabic/Urdu script lines, and LTR for English, Hindi (Devanagari), and Odia scripts.
+ */
+fun resolveScriptTextDirection(
+    text: String,
+    fallbackLanguage: String? = null
+): TextDirection {
+    val script = detectScriptCode(text, fallbackLanguage)
+    return if (script == "ur") TextDirection.Rtl else TextDirection.Ltr
 }
 
 /**

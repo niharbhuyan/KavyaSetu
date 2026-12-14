@@ -171,4 +171,49 @@
     <string name="author_reach_breakdown">Language Reach &amp; Published Works</string>
     <string name="author_works_heading">Published Couplets &amp; Nazms</string>
     <string name="author_view_all_poets">All Verified Poets</string>
+    <!-- Emotion Categorization & Nightly Refresh -->
+    <string name="emotion_categories_title">Browse by Emotion</string>
+    <string name="emotion_all_moods">All Emotions</string>
+    <string name="explore_filter_emotion_title">Filter by Emotion</string>
+    <string name="ai_select_language">Select Language</string>
+    <string name="ai_select_emotion">Select Emotion</string>
+    <string name="ai_select_poetry_style">Select Poetry Style</string>
+    <string name="detail_nazm_reader">Nazm Reader</string>
+    <string name="detail_shayari_details">Shayari Details</string>
+    <string name="detail_couplet_subtitle">Trilingual View • Couplet of the Day</string>
+    <string name="backend_nightly_refresh_label">Nightly Refresh: 12:05 AM IST → Morning Push: 8:00 AM IST</string>
+    <!-- Display Settings Presets & Themes -->
+    <string name="settings_preset_compact">Compact</string>
+    <string name="settings_preset_standard">Standard</string>
+    <string name="settings_preset_comfortable">Comfortable</string>
+    <string name="settings_preset_large">Large</string>
+    <string name="settings_color_theme_label">Reading Color Theme</string>
+    <string name="settings_theme_dark">🌙 Luxury Dark</string>
+    <string name="settings_theme_light">☀️ Parchment Light</string>
+    <string name="settings_circadian_title">Circadian Sanctuary Atmosphere</string>
+    <string name="settings_mode_auto">Auto</string>
+    <string name="settings_mode_manual">Manual</string>
+    <string name="settings_spacing_normal">Normal</string>
+    <string name="settings_spacing_relaxed">Relaxed</string>
+    <string name="settings_spacing_spacious">Spacious</string>
+    <string name="settings_style_serif">Classical Serif</string>
+    <string name="settings_style_sans">Modern Sans</string>
+    <string name="settings_style_mono">Monospace</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_view">View</string>
+    <!-- Database Language Fetch Status & Remaining Labels -->
+    <string name="db_sync_fetching">Fetching %1$s verses from database…</string>
+    <string name="db_sync_ready">DB: %1$d %2$s • %3$d cached</string>
+    <string name="feed_streak_completed_today">Today\'s verse logged! Streak secured.</string>
+    <string name="feed_streak_pending_today">Read or compose today to grow your streak.</string>
+    <string name="offline_draft_label">Offline Vault Draft Scratchpad</string>
+    <string name="offline_draft_placeholder">Compose offline couplets &amp; snapshot revisions before syncing…</string>
+    <string name="offline_clear_dialog_title">Clear Offline Storage?</string>
+    <string name="offline_clear_all">Clear All</string>
+    <string name="offline_mode_active_title">Offline Mode Active (Simulated)</string>
+    <string name="offline_mode_active_sub">Restricted to local Room database</string>
+    <string name="offline_online_mode_title">Online Mode (Full Network)</string>
+    <string name="offline_online_mode_sub">Toggle to test offline access behavior</string>
+    <string name="profile_guest_badge">Guest Poet • Local Sanctuary</string>
+    <string name="profile_saved_all">All (%1$d)</string>
 </resources>

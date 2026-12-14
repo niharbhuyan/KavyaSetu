@@ -334,12 +334,19 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth().testTag("language_filter_chips_row")
                 ) {
+                    val uiScriptFont = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
                     items(Language.entries) { lang ->
                         val isSelected = selectedSearchLanguage.equals(lang.code, ignoreCase = true)
                         FilterChip(
                             selected = isSelected,
                             onClick = { viewModel.onSearchLanguageSelected(lang.code) },
-                            label = { Text("${lang.scriptSample} ${lang.getLocalizedName(activeUiLocale)}", fontSize = 12.sp) },
+                            label = {
+                                Text(
+                                    "${lang.scriptSample} ${lang.getLocalizedName(activeUiLocale)}",
+                                    fontSize = 12.sp,
+                                    fontFamily = uiScriptFont
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = VelvetRose.copy(alpha = 0.25f),
                                 selectedLabelColor = VelvetRose
@@ -350,6 +357,95 @@ fun ExploreScreen(
                                 selectedBorderColor = VelvetRose
                             ),
                             modifier = Modifier.testTag("lang_chip_${lang.code}")
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2b. Multilingual Emotion Categorization Filter Chips (Love, Sadness, Motivation, Friendship, Mystic, Nostalgia)
+        item {
+            val uiScriptFont = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "🎭 ${localizedStringResource(com.example.R.string.explore_filter_emotion_title)}",
+                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = uiScriptFont),
+                        fontWeight = FontWeight.Bold,
+                        color = VelvetRose
+                    )
+                    if (selectedEmotion != null) {
+                        TextButton(
+                            onClick = { viewModel.onEmotionSelected(null) },
+                            modifier = Modifier.testTag("reset_emotion_filter_btn")
+                        ) {
+                            Text(
+                                localizedStringResource(com.example.R.string.action_reset_short),
+                                color = VelvetRose,
+                                fontSize = 11.sp,
+                                fontFamily = uiScriptFont
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("explore_emotion_filter_chips_row")
+                ) {
+                    item {
+                        FilterChip(
+                            selected = selectedEmotion == null,
+                            onClick = { viewModel.onEmotionSelected(null) },
+                            label = {
+                                Text(
+                                    "✨ ${localizedStringResource(com.example.R.string.emotion_all_moods)}",
+                                    fontSize = 12.sp,
+                                    fontFamily = uiScriptFont
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = VelvetRose.copy(alpha = 0.25f),
+                                selectedLabelColor = VelvetRose
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selectedEmotion == null,
+                                selectedBorderColor = VelvetRose
+                            ),
+                            modifier = Modifier.testTag("explore_emotion_chip_all")
+                        )
+                    }
+                    items(com.example.data.model.Emotion.entries) { emotion ->
+                        val isSelected = selectedEmotion == emotion
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                viewModel.onEmotionSelected(if (isSelected) null else emotion)
+                            },
+                            label = {
+                                Text(
+                                    "${emotion.emoji} ${emotion.getLocalizedName(activeUiLocale)}",
+                                    fontSize = 12.sp,
+                                    fontFamily = uiScriptFont
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = VelvetRose.copy(alpha = 0.25f),
+                                selectedLabelColor = VelvetRose
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                selectedBorderColor = VelvetRose
+                            ),
+                            modifier = Modifier.testTag("explore_emotion_chip_${emotion.code}")
                         )
                     }
                 }

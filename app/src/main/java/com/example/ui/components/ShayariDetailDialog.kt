@@ -215,17 +215,28 @@ fun ShayariDetailDialog(
                                     )
                                 }
                             }
+                            val detailUiFont = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
                             Column {
                                 Text(
-                                    text = if (readingMetrics.isLongNazmOrGhazal) "Nazm Reader • ନଜ଼୍ମ ପାଠ" else "Shayari Details • ବିବରଣୀ",
+                                    text = if (readingMetrics.isLongNazmOrGhazal) {
+                                        com.example.util.localizedStringResource(com.example.R.string.detail_nazm_reader)
+                                    } else {
+                                        com.example.util.localizedStringResource(com.example.R.string.detail_shayari_details)
+                                    },
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
+                                    fontFamily = detailUiFont,
                                     color = AntiqueGold
                                 )
                                 Text(
-                                    text = if (readingMetrics.isLongNazmOrGhazal) "Long Poem • ${readingMetrics.coupletCount} Ash'aar • ${readingMetrics.formattedReadTime}" else "Deep Link View • Couplet of the Day",
+                                    text = if (readingMetrics.isLongNazmOrGhazal) {
+                                        "${readingMetrics.coupletCount} Ash'aar • ${readingMetrics.formattedReadTime}"
+                                    } else {
+                                        com.example.util.localizedStringResource(com.example.R.string.detail_couplet_subtitle)
+                                    },
                                     fontSize = 11.sp,
-                                    color = Color.White.copy(alpha = 0.6f)
+                                    fontFamily = detailUiFont,
+                                    color = Color.White.copy(alpha = 0.65f)
                                 )
                             }
                         }
@@ -295,6 +306,7 @@ fun ShayariDetailDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val badgeFont = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
                     val category = shayari.getCategoryEnum()
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -302,9 +314,10 @@ fun ShayariDetailDialog(
                         border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.4f))
                     ) {
                         Text(
-                            text = "${category.emoji} ${category.displayName}",
+                            text = "${category.emoji} ${category.getLocalizedName(activeUiLocale)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
+                            fontFamily = badgeFont,
                             color = AntiqueGold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -316,9 +329,10 @@ fun ShayariDetailDialog(
                         border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.4f))
                     ) {
                         Text(
-                            text = "${lang.scriptSample} ${lang.displayName}",
+                            text = "${lang.scriptSample} ${lang.getLocalizedName(activeUiLocale)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
+                            fontFamily = badgeFont,
                             color = AntiqueGold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -330,9 +344,10 @@ fun ShayariDetailDialog(
                         border = BorderStroke(1.dp, VelvetRose.copy(alpha = 0.4f))
                     ) {
                         Text(
-                            text = "${emotion.emoji} ${emotion.englishLabel}",
+                            text = "${emotion.emoji} ${emotion.getLocalizedName(activeUiLocale)} • ${emotion.getLocalizedSubtitle(activeUiLocale)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
+                            fontFamily = badgeFont,
                             color = VelvetRose,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )

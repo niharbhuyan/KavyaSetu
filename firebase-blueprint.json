@@ -110,6 +110,32 @@
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
       },
       "required": ["hostUid", "hostName", "title", "language", "currentVerse", "currentPoet", "wahWahCount", "irshadCount", "mukarrarCount", "speakerQueue", "live", "createdAt", "updatedAt"]
+    },
+    "DailyTrendingBatch": {
+      "title": "DailyTrendingBatch",
+      "description": "Nightly-refreshed top trending shayari batch written by the backend cron/Cloud Function and read by authenticated clients.",
+      "type": "object",
+      "properties": {
+        "batchDate": { "type": "string", "description": "IST batch date formatted as YYYY-MM-DD." },
+        "topTrendingId": { "type": "string", "description": "Document ID of today's overall #1 Top Trending Shayari." },
+        "topTrendingEnglishId": { "type": "string", "description": "Document ID of today's fresh English #1 Top Trending Shayari." },
+        "topTrendingHindiId": { "type": "string", "description": "Document ID of today's fresh Hindi #1 Top Trending Shayari." },
+        "topTrendingOdiaId": { "type": "string", "description": "Document ID of today's fresh Odia #1 Top Trending Shayari." },
+        "topTrendingAuthor": { "type": "string", "description": "Poet name of the #1 Top Trending Shayari." },
+        "topTrendingLanguage": { "type": "string", "enum": ["urdu", "hindi", "odia", "english"] },
+        "topTrendingEmotion": { "type": "string", "description": "Emotion code (ishq, dard, hausla, dosti, sufi, yaadein)." },
+        "topTrendingCategory": { "type": "string", "description": "Canonical poem category." },
+        "topTrendingLines": { "type": "string", "description": "Original verse lines." },
+        "translationEnglish": { "type": "string", "description": "English translation lines." },
+        "translationHindi": { "type": "string", "description": "Hindi Devanagari translation lines." },
+        "translationOdia": { "type": "string", "description": "Odia script translation lines." },
+        "likesCount": { "type": "integer", "description": "Likes count at nightly snapshot time." },
+        "batchShayariIds": { "type": "array", "items": { "type": "string" }, "description": "Ordered 5-shayari daily trending batch IDs." },
+        "morningPushSent": { "type": "boolean", "description": "Whether the 8:00 AM IST morning FCM push was sent for this batch." },
+        "refreshedAt": { "type": "string", "format": "date-time", "description": "Nightly refresh server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp." }
+      },
+      "required": ["batchDate", "topTrendingId", "topTrendingAuthor", "topTrendingLanguage", "topTrendingEmotion", "topTrendingLines", "batchShayariIds", "morningPushSent", "refreshedAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -136,6 +162,10 @@
     "/mehfil_rooms/{roomId}": {
       "schema": { "$ref": "#/entities/MehfilRoom" },
       "description": "Live interactive Mehfil rooms with real-time applause, couplets, and speaker queue."
+    },
+    "/daily_trending_batches/{batchId}": {
+      "schema": { "$ref": "#/entities/DailyTrendingBatch" },
+      "description": "Nightly-refreshed daily trending shayari snapshot (read-only for authenticated clients; written by backend scheduler)."
     }
   }
 }

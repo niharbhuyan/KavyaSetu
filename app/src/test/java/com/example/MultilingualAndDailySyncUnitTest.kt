@@ -24,6 +24,8 @@ import com.example.ui.components.resolvePoetryCardStaggeredEntrySpec
 import com.example.ui.components.resolveStaggeredEntryTransform
 import com.example.ui.components.resolveVerifiedBadgeAnimatedValues
 import com.example.ui.components.resolveVerifiedBadgePulseSpec
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.example.ui.theme.NotoSansDevanagariFontFamily
 import com.example.ui.theme.NotoSansOriyaFontFamily
 import com.example.ui.theme.NotoSerifDevanagariFontFamily
@@ -31,7 +33,9 @@ import com.example.ui.theme.NotoSerifOriyaFontFamily
 import com.example.ui.theme.detectScriptCode
 import com.example.ui.theme.resolveScriptFontFamily
 import com.example.ui.theme.resolveScriptLineHeightMultiplier
+import com.example.ui.theme.resolveScriptTextDirection
 import com.example.util.UiLocale
+import com.example.util.resolveLayoutDirectionForCode
 import com.example.widget.ShayariDailyWidgetProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -521,5 +525,120 @@ class MultilingualAndDailySyncUnitTest {
         )
         assertEquals("🌅 ଆଜିର ଶ୍ରେଷ୍ଠ ଟ୍ରେଣ୍ଡିଂ ଶାୟରୀ", orTitle)
         assertEquals("ହଜାରେ ଇଚ୍ଛା ଏମିତି ଯେ ପ୍ରତି ଇଚ୍ଛାରେ ପ୍ରାଣ ଯାଏ", orBody)
+    }
+
+    @Test
+    fun fcmNotificationChannelMatchesBackendCronAndScriptFontsMatchAuthors() {
+        assertEquals(
+            "shayari_daily_channel",
+            com.example.notification.DailyNotificationManager.FCM_BACKEND_CHANNEL_ID
+        )
+        val kabisurya = AuthorDirectory.resolveAuthorProfile("Kabisurya Pratibha")
+        val hiName = kabisurya.localizedDisplayName(UiLocale.HINDI)
+        val orName = kabisurya.localizedDisplayName(UiLocale.ODIA)
+        assertEquals("hi", detectScriptCode(hiName, "en"))
+        assertEquals("or", detectScriptCode(orName, "en"))
+        assertEquals(
+            NotoSerifDevanagariFontFamily,
+            resolveScriptFontFamily(detectScriptCode(hiName), "serif", isDisplayHeading = true)
+        )
+        assertEquals(
+            NotoSerifOriyaFontFamily,
+            resolveScriptFontFamily(detectScriptCode(orName), "serif", isDisplayHeading = true)
+        )
+    }
+
+    @Test
+    fun emotionCategorizationSupportsLoveSadnessAndMotivationInAllThreeScripts() {
+        // Love, Sadness, Motivation in English, Hindi (Devanagari), and Odia
+        assertEquals("Love", Emotion.ISHQ.getLocalizedName(UiLocale.ENGLISH))
+        assertEquals("इश्क़", Emotion.ISHQ.getLocalizedName(UiLocale.HINDI))
+        assertEquals("ପ୍ରେମ", Emotion.ISHQ.getLocalizedName(UiLocale.ODIA))
+
+        assertEquals("Sadness", Emotion.DARD.getLocalizedName(UiLocale.ENGLISH))
+        assertEquals("दर्द", Emotion.DARD.getLocalizedName(UiLocale.HINDI))
+        assertEquals("ବିରହ", Emotion.DARD.getLocalizedName(UiLocale.ODIA))
+
+        assertEquals("Motivation", Emotion.HAUSLA.getLocalizedName(UiLocale.ENGLISH))
+        assertEquals("हौसला", Emotion.HAUSLA.getLocalizedName(UiLocale.HINDI))
+        assertEquals("ପ୍ରେରଣା", Emotion.HAUSLA.getLocalizedName(UiLocale.ODIA))
+
+        // Trilingual script alias resolution
+        assertEquals(Emotion.ISHQ, Emotion.fromCode("प्रेम"))
+        assertEquals(Emotion.ISHQ, Emotion.fromCode("ପ୍ରେମ"))
+        assertEquals(Emotion.DARD, Emotion.fromCode("sadness"))
+        assertEquals(Emotion.DARD, Emotion.fromCode("दुःख"))
+        assertEquals(Emotion.DARD, Emotion.fromCode("ବିରହ"))
+        assertEquals(Emotion.HAUSLA, Emotion.fromCode("motivation"))
+        assertEquals(Emotion.HAUSLA, Emotion.fromCode("प्रेरणा"))
+        assertEquals(Emotion.HAUSLA, Emotion.fromCode("ପ୍ରେରଣା"))
+
+        // Localized subtitles render in the proper scripts
+        assertEquals("hi", detectScriptCode(Emotion.HAUSLA.getLocalizedSubtitle(UiLocale.HINDI)))
+        assertEquals("or", detectScriptCode(Emotion.DARD.getLocalizedSubtitle(UiLocale.ODIA)))
+        assertTrue(Emotion.ISHQ.trilingualLabel().contains("Love"))
+        assertTrue(Emotion.ISHQ.trilingualLabel().contains("इश्क़"))
+        assertTrue(Emotion.ISHQ.trilingualLabel().contains("ପ୍ରେମ"))
+    }
+
+    @Test
+    fun dynamicLayoutDirectionAndScriptTextDirectionWorkAcrossScripts() {
+        // Supported UI locales (English, Hindi, Odia) resolve to LTR
+        assertEquals(LayoutDirection.Ltr, resolveLayoutDirectionForCode("en"))
+        assertEquals(LayoutDirection.Ltr, resolveLayoutDirectionForCode("hi"))
+        assertEquals(LayoutDirection.Ltr, resolveLayoutDirectionForCode("or"))
+        assertEquals(LayoutDirection.Ltr, UiLocale.ENGLISH.layoutDirection)
+        assertEquals(LayoutDirection.Ltr, UiLocale.HINDI.layoutDirection)
+        assertEquals(LayoutDirection.Ltr, UiLocale.ODIA.layoutDirection)
+
+        // RTL language codes resolve to RTL
+        assertEquals(LayoutDirection.Rtl, resolveLayoutDirectionForCode("ur"))
+        assertEquals(LayoutDirection.Rtl, resolveLayoutDirectionForCode("ar"))
+        assertEquals(LayoutDirection.Rtl, resolveLayoutDirectionForCode("fa"))
+
+        // Script-aware TextDirection resolves LTR for English, Devanagari, Odia and RTL for Urdu/Arabic
+        assertEquals(TextDirection.Ltr, resolveScriptTextDirection("A thousand desires", "english"))
+        assertEquals(TextDirection.Ltr, resolveScriptTextDirection("हज़ारों ख़्वाहिशें ऐसी", "hindi"))
+        assertEquals(TextDirection.Ltr, resolveScriptTextDirection("ହଜାରେ ଇଚ୍ଛା ଏମିତି", "odia"))
+        assertEquals("ur", detectScriptCode("ہزاروں خواہشیں ایسی کہ ہر خواہش پہ دم نکلے", "english"))
+        assertEquals(TextDirection.Rtl, resolveScriptTextDirection("ہزاروں خواہشیں ایسی", "english"))
+        assertEquals(TextDirection.Rtl, resolveScriptTextDirection("Hazaaron khwahishein", "ur"))
+    }
+
+    @Test
+    fun morningWorkerPeriodicPolicyPreservesExistingScheduleOnColdStart() {
+        assertEquals(
+            androidx.work.ExistingPeriodicWorkPolicy.KEEP,
+            com.example.sync.DailyTrendingBatchManager.resolvePeriodicWorkPolicy(forceReschedule = false)
+        )
+        assertEquals(
+            androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
+            com.example.sync.DailyTrendingBatchManager.resolvePeriodicWorkPolicy(forceReschedule = true)
+        )
+
+        val defaultState = DailyTrendingBatchState()
+        assertEquals(0L, defaultState.lastWorkerRunMillis)
+        assertEquals("", defaultState.lastWorkerStatus)
+    }
+
+    @Test
+    fun localizedCatalogSyncStateTracksLocaleAndCounts() {
+        val initial = com.example.ui.LocalizedCatalogSyncState()
+        assertEquals("en", initial.localeCode)
+        assertEquals(false, initial.isFetching)
+        assertEquals("Room Local DB", initial.sourceLabel)
+
+        val updated = initial.copy(
+            localeCode = "or",
+            isFetching = false,
+            nativeCount = 5,
+            cachedTranslationCount = 12,
+            remoteSyncedCount = 2,
+            sourceLabel = "Firestore + Room DB"
+        )
+        assertEquals("or", updated.localeCode)
+        assertEquals(5, updated.nativeCount)
+        assertEquals(12, updated.cachedTranslationCount)
+        assertEquals("Firestore + Room DB", updated.sourceLabel)
     }
 }

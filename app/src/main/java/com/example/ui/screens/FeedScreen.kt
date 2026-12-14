@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -134,6 +135,7 @@ fun FeedScreen(
 ) {
     val context = LocalContext.current
     val shayaris by viewModel.displayedShayaris.collectAsStateWithLifecycle()
+    val allApprovedShayaris by viewModel.allShayaris.collectAsStateWithLifecycle()
     val dailyPick by viewModel.dailyPick.collectAsStateWithLifecycle()
     val morningBatchState by viewModel.morningBatchState.collectAsStateWithLifecycle()
     val morningBatchShayaris by viewModel.morningBatchShayaris.collectAsStateWithLifecycle()
@@ -145,6 +147,7 @@ fun FeedScreen(
     val cachedTranslationsMap by viewModel.cachedTranslationsMap.collectAsStateWithLifecycle()
     val activeCardLangOverrides by viewModel.activeCardLanguageOverride.collectAsStateWithLifecycle()
     val translatingCardKeys by viewModel.translatingCardKeys.collectAsStateWithLifecycle()
+    val localizedCatalogState by viewModel.localizedCatalogState.collectAsStateWithLifecycle()
     val activeUiLocale by AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
     val poetryFontSizeSp by viewModel.poetryFontSizeSp.collectAsStateWithLifecycle()
     val poetryLineHeightMult by viewModel.poetryLineHeightMult.collectAsStateWithLifecycle()
@@ -845,7 +848,7 @@ fun FeedScreen(
                                     color = AntiqueGold.copy(alpha = 0.92f)
                                 ) {
                                     Text(
-                                        text = "MEHFIL • v1.5",
+                                        text = "MEHFIL • v1.6",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = DeepMidnight,
@@ -1024,6 +1027,119 @@ fun FeedScreen(
                                 Text("Update", style = MaterialTheme.typography.labelMedium, color = DeepMidnight)
                             }
                         }
+                    }
+                }
+            }
+
+            // 2.2 Easy Multilingual Language Switcher (English • हिन्दी • ଓଡ଼ିଆ) + Morning Push Trigger
+            item(key = "feed_quick_language_toggle_bar") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.35f)),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("feed_quick_language_toggle_bar")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🌐 " + com.example.util.localizedStringResource(R.string.ui_language_label),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans"),
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = brandAccent
+                            )
+                            Surface(
+                                onClick = onOpenFcmDialog,
+                                shape = RoundedCornerShape(999.dp),
+                                color = VelvetRose.copy(alpha = 0.14f),
+                                border = BorderStroke(0.8.dp, VelvetRose.copy(alpha = 0.45f)),
+                                modifier = Modifier.testTag("feed_quick_fcm_schedule_pill")
+                            ) {
+                                Text(
+                                    text = "🌅 ${morningBatchState.formattedDeliveryTime} • FCM",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = VelvetRose,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            UiLocale.entries.forEach { localeOption ->
+                                val isSelected = activeUiLocale == localeOption
+                                Surface(
+                                    onClick = {
+                                        viewModel.setAppUiLocale(context, localeOption)
+                                        viewModel.showToast(
+                                            message = "${localeOption.nativeLabel} (${localeOption.code.uppercase()})",
+                                            subtitle = "FCM Topic: ${localeOption.fcmTopicName}",
+                                            tone = com.example.ui.components.KavyaToastTone.INFO
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) brandAccent else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.3.dp else 0.9.dp,
+                                        color = if (isSelected) brandAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("feed_quick_locale_${localeOption.code}")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = localeOption.nativeLabel,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontFamily = com.example.ui.theme.resolveScriptFontFamily(localeOption.code, "sans"),
+                                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                fontSize = 13.sp
+                                            ),
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = if (localizedCatalogState.isFetching) {
+                                com.example.util.localizedStringResource(
+                                    R.string.db_sync_fetching,
+                                    activeUiLocale.nativeLabel
+                                )
+                            } else {
+                                com.example.util.localizedStringResource(
+                                    R.string.db_sync_ready,
+                                    localizedCatalogState.nativeCount,
+                                    activeUiLocale.nativeLabel,
+                                    localizedCatalogState.cachedTranslationCount
+                                ) + " • ${localizedCatalogState.sourceLabel}"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("feed_db_sync_status")
+                        )
                     }
                 }
             }
@@ -1258,10 +1374,16 @@ fun FeedScreen(
                                     color = Color(0xFFFFFDF8)
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
+                                val pickLanguageLabel = Language.fromCode(pick.language).getLocalizedName(activeUiLocale)
+                                val pickAuthorScript = com.example.ui.theme.detectScriptCode(pick.author, pick.language)
                                 Text(
-                                    text = "— ${pick.author} • ${pick.language.replaceFirstChar { it.uppercase() }}",
+                                    text = "— ${pick.author} • $pickLanguageLabel",
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontStyle = FontStyle.Italic
+                                        fontFamily = com.example.ui.theme.resolveScriptFontFamily(
+                                            pickAuthorScript,
+                                            "sans"
+                                        ),
+                                        fontStyle = if (pickAuthorScript == "en") FontStyle.Italic else FontStyle.Normal
                                     ),
                                     color = AntiqueGold
                                 )
@@ -1682,7 +1804,10 @@ fun FeedScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (streakState.isCompletedToday) "Today's verse logged! Streak secured." else "Read or compose today to grow your streak.",
+                                    text = com.example.util.localizedStringResource(
+                                        if (streakState.isCompletedToday) R.string.feed_streak_completed_today
+                                        else R.string.feed_streak_pending_today
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (streakState.isCompletedToday) com.example.ui.theme.EmeraldSage else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1694,7 +1819,7 @@ fun FeedScreen(
                             border = BorderStroke(0.8.dp, VelvetRose.copy(alpha = 0.5f))
                         ) {
                             Text(
-                                text = "View",
+                                text = com.example.util.localizedStringResource(R.string.action_view),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = VelvetRose,
@@ -1889,11 +2014,18 @@ fun FeedScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(text = lang.scriptSample, fontSize = 12.sp)
+                                    Text(
+                                        text = lang.scriptSample,
+                                        fontSize = 12.sp,
+                                        fontFamily = com.example.ui.theme.resolveScriptFontFamily(lang.code, "sans"),
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else brandAccent
+                                    )
                                     val localizedLangLabel = lang.getLocalizedName(activeUiLocale)
                                     Text(
                                         text = if (countForBucket > 0) "$localizedLangLabel ($countForBucket)" else localizedLangLabel,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
+                                        ),
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
@@ -1905,6 +2037,7 @@ fun FeedScreen(
 
             // Canonical Category Filter Row
             item(key = "canonical_category_filter_row") {
+                val uiScriptFont = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1925,7 +2058,12 @@ fun FeedScreen(
                                     if (isSelected && category != PoemCategory.ALL) PoemCategory.ALL else category
                                 )
                             },
-                            label = { Text(localizedCategoryLabel, style = MaterialTheme.typography.labelMedium) },
+                            label = {
+                                Text(
+                                    localizedCategoryLabel,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = uiScriptFont)
+                                )
+                            },
                             shape = RoundedCornerShape(999.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = brandAccent.copy(alpha = 0.2f),
@@ -1942,56 +2080,116 @@ fun FeedScreen(
                 }
             }
 
-            // Emotion Filter Chips
+            // Multilingual Emotion Categorization Row (Love, Sadness, Motivation, Friendship, Mystic, Nostalgia)
             item(key = "emotion_filter_row") {
-                val effectiveDisplayLanguage = if (selectedLanguage != Language.ALL) {
-                    selectedLanguage
-                } else {
-                    activeUiLocale.contentLanguage
+                val effectiveScriptCode = when {
+                    selectedLanguage == Language.HINDI -> "hi"
+                    selectedLanguage == Language.ODIA -> "or"
+                    selectedLanguage == Language.ENGLISH -> "en"
+                    else -> activeUiLocale.code
                 }
-                Row(
+                val emotionChipFont = com.example.ui.theme.resolveScriptFontFamily(effectiveScriptCode, "sans")
+                val uiScriptFont = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
+                val emotionLocale = when (selectedLanguage) {
+                    Language.HINDI -> UiLocale.HINDI
+                    Language.ODIA -> UiLocale.ODIA
+                    Language.ENGLISH -> UiLocale.ENGLISH
+                    else -> activeUiLocale
+                }
+                val emotionCounts = remember(allApprovedShayaris, selectedLanguage) {
+                    val scoped = if (selectedLanguage == Language.ALL) {
+                        allApprovedShayaris
+                    } else {
+                        allApprovedShayaris.filter { it.language.equals(selectedLanguage.code, ignoreCase = true) }
+                    }
+                    Emotion.entries.associateWith { emo ->
+                        scoped.count { Emotion.fromCode(it.emotion) == emo }
+                    }
+                }
+
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .testTag("feed_emotion_categories_section"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FilterChip(
-                        selected = selectedEmotion == null,
-                        onClick = { viewModel.onEmotionSelected(null) },
-                        shape = RoundedCornerShape(999.dp),
-                        label = {
-                            Text(
-                                when (activeUiLocale) {
-                                    UiLocale.HINDI -> "✨ सभी भावनाएँ"
-                                    UiLocale.ODIA -> "✨ ସମସ୍ତ ଭାବନା"
-                                    UiLocale.ENGLISH -> "✨ All Moods"
-                                },
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = VelvetRose.copy(alpha = 0.18f),
-                            selectedLabelColor = VelvetRose
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "🎭 ${com.example.util.localizedStringResource(R.string.emotion_categories_title)}",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = uiScriptFont,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = VelvetRose
                         )
-                    )
+                        if (selectedEmotion != null) {
+                            Text(
+                                text = "${selectedEmotion!!.emoji} ${selectedEmotion!!.getLocalizedSubtitle(activeUiLocale)}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = uiScriptFont),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                    }
 
-                    Emotion.entries.forEach { emotion ->
-                        val isSelected = selectedEmotion == emotion
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.onEmotionSelected(if (isSelected) null else emotion) },
+                            selected = selectedEmotion == null,
+                            onClick = { viewModel.onEmotionSelected(null) },
                             shape = RoundedCornerShape(999.dp),
                             label = {
                                 Text(
-                                    emotion.getDisplayName(effectiveDisplayLanguage),
-                                    style = MaterialTheme.typography.labelMedium
+                                    text = "✨ ${com.example.util.localizedStringResource(R.string.emotion_all_moods)}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = uiScriptFont)
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = VelvetRose.copy(alpha = 0.18f),
                                 selectedLabelColor = VelvetRose
-                            )
+                            ),
+                            modifier = Modifier.testTag("emotion_chip_all")
                         )
+
+                        Emotion.entries.forEach { emotion ->
+                            val isSelected = selectedEmotion == emotion
+                            val count = emotionCounts[emotion] ?: 0
+                            val chipLabel = if (count > 0) {
+                                "${emotion.emoji} ${emotion.getLocalizedName(emotionLocale)} ($count)"
+                            } else {
+                                "${emotion.emoji} ${emotion.getLocalizedName(emotionLocale)}"
+                            }
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { viewModel.onEmotionSelected(if (isSelected) null else emotion) },
+                                shape = RoundedCornerShape(999.dp),
+                                label = {
+                                    Text(
+                                        text = chipLabel,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = emotionChipFont)
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = VelvetRose.copy(alpha = 0.22f),
+                                    selectedLabelColor = VelvetRose
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSelected,
+                                    selectedBorderColor = VelvetRose
+                                ),
+                                modifier = Modifier.testTag("emotion_chip_${emotion.code}")
+                            )
+                        }
                     }
                 }
             }

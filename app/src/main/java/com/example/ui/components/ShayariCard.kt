@@ -455,8 +455,10 @@ fun ShayariCard(
                         border = BorderStroke(0.75.dp, emotionAccent.copy(alpha = 0.35f))
                     ) {
                         Text(
-                            text = "${emotion.emoji} ${emotion.englishLabel}",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "${emotion.emoji} ${emotion.getLocalizedName(activeUiLocale)}",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -515,8 +517,10 @@ fun ShayariCard(
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                 ) {
                     Text(
-                        text = "${lang.scriptSample} ${lang.displayName}",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "${lang.scriptSample} ${lang.getLocalizedName(activeUiLocale)}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
+                        ),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -629,14 +633,21 @@ fun ShayariCard(
                         tint = primaryAccent.copy(alpha = 0.4f),
                         modifier = Modifier.size(22.dp)
                     )
+                    val resolvedTextDirection = remember(displayedText, activeLangOverride, shayari.language) {
+                        com.example.ui.theme.resolveScriptTextDirection(
+                            text = displayedText,
+                            fallbackLanguage = activeLangOverride ?: shayari.language
+                        )
+                    }
                     Text(
                         text = displayedText,
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontSize = (poetryFontSizeSp + 1f).sp,
                             lineHeight = ((poetryFontSizeSp + 1f) * scriptAwareLineHeightMult).sp,
-                            letterSpacing = 0.35.sp,
+                            letterSpacing = if (detectedScript == "en") 0.35.sp else 0.15.sp,
                             fontFamily = resolvedFontFamily,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            textDirection = resolvedTextDirection
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Start,
@@ -693,11 +704,20 @@ fun ShayariCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
+                        val localizedAuthorName = resolvedAuthor.localizedDisplayName(activeUiLocale)
+                        val authorScript = com.example.ui.theme.detectScriptCode(
+                            localizedAuthorName,
+                            activeUiLocale.code
+                        )
                         Text(
-                            text = "— ${shayari.author}${if (shayari.penName.isNotBlank()) " '${shayari.penName}'" else ""}",
+                            text = "— $localizedAuthorName${if (shayari.penName.isNotBlank() && !localizedAuthorName.contains(shayari.penName, ignoreCase = true)) " '${shayari.penName}'" else ""}",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = PlayfairDisplayFontFamily,
-                                fontStyle = FontStyle.Italic,
+                                fontFamily = com.example.ui.theme.resolveScriptFontFamily(
+                                    authorScript,
+                                    "serif",
+                                    isDisplayHeading = true
+                                ),
+                                fontStyle = if (authorScript == "en") FontStyle.Italic else FontStyle.Normal,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             ),
@@ -771,7 +791,12 @@ fun ShayariCard(
                                 }
                                 Text(
                                     text = if (isCached && code != "orig") "$badge ✓" else badge,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = com.example.ui.theme.resolveScriptFontFamily(
+                                            if (code == "orig") "en" else code,
+                                            "sans"
+                                        )
+                                    ),
                                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                 )
@@ -979,21 +1004,30 @@ fun ShayariCard(
                         if (shayari.translationEnglish.isNotBlank()) {
                             Text(
                                 text = "🇬🇧 English: ${shayari.translationEnglish}",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = PlusJakartaSansFontFamily,
+                                    lineHeight = 19.sp
+                                ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         if (shayari.translationHindi.isNotBlank()) {
                             Text(
-                                text = "🇮🇳 हिंदी: ${shayari.translationHindi}",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "🇮🇳 हिन्दी: ${shayari.translationHindi}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = com.example.ui.theme.NotoSerifDevanagariFontFamily,
+                                    lineHeight = 22.sp
+                                ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         if (shayari.translationOdia.isNotBlank()) {
                             Text(
                                 text = "🇮🇳 ଓଡ଼ିଆ: ${shayari.translationOdia}",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = com.example.ui.theme.NotoSerifOriyaFontFamily,
+                                    lineHeight = 24.sp
+                                ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -1092,7 +1126,7 @@ fun ShayariCard(
                             modifier = Modifier.size(17.dp)
                         )
                         Text(
-                            text = "Recite",
+                            text = com.example.util.localizedStringResource(com.example.R.string.action_recite),
                             style = MaterialTheme.typography.labelMedium,
                             color = primaryAccent
                         )
@@ -1169,7 +1203,7 @@ fun ShayariCard(
 
                 ShayariUtilityPill(
                     icon = Icons.Default.ContentCopy,
-                    label = "Copy",
+                    label = com.example.util.localizedStringResource(com.example.R.string.action_copy),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

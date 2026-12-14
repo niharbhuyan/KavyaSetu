@@ -436,37 +436,88 @@ fun MainAppContainer(
                     },
                     actions = {
                         val activeUiLocale by AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
-                        // Compact 1-Tap UI Locale Pill
-                        Surface(
-                            onClick = {
-                                val next = AppLocaleManager.cycleNextLocale(context)
-                                viewModel.setAppUiLocale(context, next)
-                                viewModel.showToast(
-                                    message = "${next.nativeLabel} (${next.code.uppercase()})",
-                                    subtitle = "FCM Topic: ${next.fcmTopicName}",
-                                    tone = KavyaToastTone.INFO,
-                                    primaryAction = KavyaToastAction("Next") {
-                                        val cycled = AppLocaleManager.cycleNextLocale(context)
-                                        viewModel.setAppUiLocale(context, cycled)
-                                        viewModel.showToast(
-                                            message = "${cycled.nativeLabel} (${cycled.code.uppercase()})",
-                                            subtitle = "FCM Topic: ${cycled.fcmTopicName}",
-                                            tone = KavyaToastTone.INFO
-                                        )
-                                    }
-                                )
-                            },
-                            shape = RoundedCornerShape(999.dp),
-                            color = brandAccent.copy(alpha = 0.13f),
-                            border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.5f)),
-                            modifier = Modifier.testTag("appbar_ui_locale_switcher")
-                        ) {
-                            Text(
-                                text = activeUiLocale.shortBadge,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = brandAccent,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                            )
+                        var showLocaleMenu by remember { mutableStateOf(false) }
+                        // Instant 1-Tap UI Locale Switcher (English / हिन्दी / ଓଡ଼ିଆ) accessible on every screen
+                        Box {
+                            Surface(
+                                onClick = { showLocaleMenu = true },
+                                shape = RoundedCornerShape(999.dp),
+                                color = brandAccent.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, brandAccent.copy(alpha = 0.55f)),
+                                modifier = Modifier.testTag("appbar_ui_locale_switcher")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "🌐 ${activeUiLocale.shortBadge}",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = com.example.ui.theme.resolveScriptFontFamily(
+                                                activeUiLocale.code,
+                                                "sans"
+                                            )
+                                        ),
+                                        color = brandAccent
+                                    )
+                                }
+                            }
+
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = showLocaleMenu,
+                                onDismissRequest = { showLocaleMenu = false },
+                                modifier = Modifier.testTag("appbar_locale_dropdown_menu")
+                            ) {
+                                UiLocale.entries.forEach { localeOption ->
+                                    val isSelected = localeOption == activeUiLocale
+                                    val optionFont = com.example.ui.theme.resolveScriptFontFamily(
+                                        localeOption.code,
+                                        "sans"
+                                    )
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = localeOption.nativeLabel,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontFamily = optionFont,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                    ),
+                                                    color = if (isSelected) brandAccent else MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "(${localeOption.code.uppercase()})",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        },
+                                        trailingIcon = if (isSelected) {
+                                            {
+                                                Text(
+                                                    text = "✓",
+                                                    color = brandAccent,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        } else null,
+                                        onClick = {
+                                            showLocaleMenu = false
+                                            viewModel.setAppUiLocale(context, localeOption)
+                                            viewModel.showToast(
+                                                message = "${localeOption.nativeLabel} (${localeOption.code.uppercase()})",
+                                                subtitle = "FCM Topic: ${localeOption.fcmTopicName}",
+                                                tone = KavyaToastTone.INFO
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("appbar_locale_option_${localeOption.code}")
+                                    )
+                                }
+                            }
                         }
 
                         // Dark / Light Theme Toggle
@@ -889,6 +940,12 @@ fun MainAppContainer(
                     initialFontFamily = poetryFontFamilyType,
                     isDarkTheme = isDarkTheme,
                     onToggleTheme = onToggleDarkTheme,
+                    onSelectUiLocale = { locale ->
+                        viewModel.setAppUiLocale(context, locale)
+                    },
+                    onSetAutoAdaptContent = { enabled ->
+                        viewModel.setAutoAdaptContentToLocale(context, enabled)
+                    },
                     onDismiss = { showSettingsDialog = false },
                     onApplySettings = { newSize, newMult, newFont ->
                         viewModel.updatePoetryDisplaySettings(context, newSize, newMult, newFont)

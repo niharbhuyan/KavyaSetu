@@ -123,3 +123,46 @@ data class MehfilRoom(
     val updatedAtMillis: Long
 )
 
+@Keep
+@IgnoreExtraProperties
+data class FirestoreDailyTrendingBatch(
+    @DocumentId val id: String = "",
+    val batchDate: String = "",
+    val topTrendingId: String = "",
+    val topTrendingEnglishId: String = "",
+    val topTrendingHindiId: String = "",
+    val topTrendingOdiaId: String = "",
+    val topTrendingAuthor: String = "",
+    val topTrendingLanguage: String = "hindi",
+    val topTrendingEmotion: String = "ishq",
+    val topTrendingCategory: String = "love",
+    val topTrendingLines: String = "",
+    val translationEnglish: String = "",
+    val translationHindi: String = "",
+    val translationOdia: String = "",
+    val likesCount: Long = 0L,
+    val batchShayariIds: List<String> = emptyList(),
+    val morningPushSent: Boolean = false,
+    @ServerTimestamp val refreshedAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+data class DailyTrendingBatchSnapshot(
+    val batchDate: String,
+    val topTrendingId: String,
+    val topTrendingEnglishId: String = "",
+    val topTrendingHindiId: String = "",
+    val topTrendingOdiaId: String = "",
+    val topTrendingAuthor: String,
+    val topTrendingLanguage: String,
+    val topTrendingEmotion: String,
+    val topTrendingCategory: String,
+    val topTrendingLines: String,
+    val translationEnglish: String,
+    val translationHindi: String,
+    val translationOdia: String,
+    val likesCount: Int,
+    val batchShayariIds: List<String>,
+    val morningPushSent: Boolean,
+    val refreshedAtMillis: Long
+)

@@ -10,11 +10,24 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.LayoutDirection
 import com.example.data.model.Language
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
+
+/**
+ * Resolves the UI [LayoutDirection] for any language or script code.
+ * English (`en`), Hindi (`hi`), and Odia (`or`) are strictly Left-to-Right (`Ltr`),
+ * while Urdu (`ur`), Arabic (`ar`), Persian (`fa`), and Hebrew (`he`) resolve to Right-to-Left (`Rtl`).
+ */
+fun resolveLayoutDirectionForCode(code: String?): LayoutDirection {
+    return when (code?.trim()?.lowercase()) {
+        "ur", "urdu", "ar", "arabic", "fa", "persian", "he", "iw", "arab" -> LayoutDirection.Rtl
+        else -> LayoutDirection.Ltr
+    }
+}
 
 /**
  * Supported UI and content primary languages (`en`, `hi`, `or`) with script metadata
@@ -56,6 +69,9 @@ enum class UiLocale(
         contentLanguage = Language.ODIA,
         fcmTopicName = "daily_trending_or"
     );
+
+    val layoutDirection: LayoutDirection
+        get() = resolveLayoutDirectionForCode(code)
 
     companion object {
         fun fromCode(code: String?): UiLocale {
@@ -152,6 +168,7 @@ object AppLocaleManager {
         val javaLocale = Locale.forLanguageTag(locale.code)
         val config = Configuration(baseContext.resources.configuration)
         config.setLocale(javaLocale)
+        config.setLayoutDirection(javaLocale)
         return baseContext.createConfigurationContext(config)
     }
 

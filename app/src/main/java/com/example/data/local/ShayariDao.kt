@@ -194,6 +194,18 @@ interface ShayariDao {
     fun getShayarisByLanguageAndCategory(lang: String, category: String): Flow<List<ShayariEntity>>
 
     @Query("""
+        SELECT * FROM shayari_posts
+        WHERE moderationStatus = 'APPROVED'
+        AND (:lang = 'all' OR LOWER(language) = LOWER(:lang))
+        AND (:category = 'all' OR LOWER(category) = LOWER(:category) OR LOWER(tags) LIKE '%' || LOWER(:category) || '%')
+        ORDER BY isDailyPick DESC, isTrending DESC, timestamp DESC
+    """)
+    suspend fun getShayarisByLanguageAndCategoryOnce(lang: String, category: String = "all"): List<ShayariEntity>
+
+    @Query("SELECT * FROM content_translations WHERE languageCode = :languageCode ORDER BY updatedAt DESC")
+    suspend fun getTranslationsByLanguageOnce(languageCode: String): List<ContentTranslationEntity>
+
+    @Query("""
         SELECT LOWER(language) AS language, COUNT(*) AS count
         FROM shayari_posts
         WHERE moderationStatus = 'APPROVED'

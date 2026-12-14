@@ -171,4 +171,49 @@
     <string name="author_reach_breakdown">भाषा के अनुसार प्रकाशन एवं फ़ॉलोअर्स</string>
     <string name="author_works_heading">प्रकाशित रचनाएँ और ग़ज़लें</string>
     <string name="author_view_all_poets">सभी सत्यापित शायर</string>
+    <!-- Emotion Categorization & Nightly Refresh -->
+    <string name="emotion_categories_title">भावना के अनुसार चुनें</string>
+    <string name="emotion_all_moods">सभी भावनाएँ</string>
+    <string name="explore_filter_emotion_title">भावना के अनुसार फ़िल्टर करें</string>
+    <string name="ai_select_language">भाषा चुनें</string>
+    <string name="ai_select_emotion">भावना चुनें</string>
+    <string name="ai_select_poetry_style">काव्य विधा चुनें</string>
+    <string name="detail_nazm_reader">नज़्म पाठ</string>
+    <string name="detail_shayari_details">शायरी विवरण</string>
+    <string name="detail_couplet_subtitle">त्रिभाषी दृश्य • आज का शेर</string>
+    <string name="backend_nightly_refresh_label">रात्रि अपडेट: 12:05 AM IST → सुबह पुश: 8:00 AM IST</string>
+    <!-- Display Settings Presets & Themes -->
+    <string name="settings_preset_compact">सघन</string>
+    <string name="settings_preset_standard">मानक</string>
+    <string name="settings_preset_comfortable">आरामदेह</string>
+    <string name="settings_preset_large">बड़ा</string>
+    <string name="settings_color_theme_label">पठन रंग थीम</string>
+    <string name="settings_theme_dark">🌙 रात्रि डार्क</string>
+    <string name="settings_theme_light">☀️ चर्मपत्र लाइट</string>
+    <string name="settings_circadian_title">दैनिक वातावरण थीम</string>
+    <string name="settings_mode_auto">स्वतः</string>
+    <string name="settings_mode_manual">मैन्युअल</string>
+    <string name="settings_spacing_normal">सामान्य</string>
+    <string name="settings_spacing_relaxed">सुगम</string>
+    <string name="settings_spacing_spacious">विस्तृत</string>
+    <string name="settings_style_serif">शास्त्रीय सेरिफ़</string>
+    <string name="settings_style_sans">आधुनिक सैन्स</string>
+    <string name="settings_style_mono">मोनोस्पेस</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_view">देखें</string>
+    <!-- Database Language Fetch Status & Remaining Labels -->
+    <string name="db_sync_fetching">डेटाबेस से %1$s शायरी लोड हो रही हैं…</string>
+    <string name="db_sync_ready">डेटाबेस: %1$d %2$s • %3$d कैश</string>
+    <string name="feed_streak_completed_today">आज का शेर पूरा हुआ! आपकी स्ट्रीक सुरक्षित है।</string>
+    <string name="feed_streak_pending_today">अपनी स्ट्रीक बढ़ाने के लिए आज पढ़ें या रचें।</string>
+    <string name="offline_draft_label">ऑफ़लाइन वॉल्ट ड्राफ़्ट नोटबुक</string>
+    <string name="offline_draft_placeholder">सिंक करने से पहले ऑफ़लाइन शेर लिखें और सहेजें…</string>
+    <string name="offline_clear_dialog_title">ऑफ़लाइन संग्रह साफ़ करें?</string>
+    <string name="offline_clear_all">सब साफ़ करें</string>
+    <string name="offline_mode_active_title">ऑफ़लाइन मोड सक्रिय (सिमुलेटेड)</string>
+    <string name="offline_mode_active_sub">केवल स्थानीय Room डेटाबेस तक सीमित</string>
+    <string name="offline_online_mode_title">ऑनलाइन मोड (पूर्ण नेटवर्क)</string>
+    <string name="offline_online_mode_sub">ऑफ़लाइन व्यवहार जांचने के लिए बदलें</string>
+    <string name="profile_guest_badge">अतिथि शायर • स्थानीय संग्रह</string>
+    <string name="profile_saved_all">सभी (%1$d)</string>
 </resources>

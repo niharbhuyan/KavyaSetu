@@ -390,3 +390,53 @@ test("Live Mehfil rooms: filtered live list succeeds, unfiltered fails, applause
     })
   );
 });
+
+test("Daily trending batches: signed-in get succeeds; unauth read, list, and all client writes fail", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+
+  // Seed nightly batch using admin security-rules-disabled context (mirrors backend scheduler)
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("daily_trending_batches").doc("latest").set({
+      batchDate: "2026-12-12",
+      topTrendingId: "s1",
+      topTrendingAuthor: "Mirza Ghalib",
+      topTrendingLanguage: "hindi",
+      topTrendingEmotion: "ishq",
+      topTrendingCategory: "love",
+      topTrendingLines: "हज़ारों ख़्वाहिशें ऐसी",
+      translationEnglish: "A thousand desires",
+      translationHindi: "हज़ारों ख़्वाहिशें ऐसी",
+      translationOdia: "ହଜାରେ ଇଚ୍ଛା ଏମିତି",
+      likesCount: 412,
+      batchShayariIds: ["s1", "s_odia_1", "s_eng_1"],
+      morningPushSent: false,
+      refreshedAt: new Date(Date.now() - 5000),
+      updatedAt: new Date(Date.now() - 5000),
+    });
+  });
+
+  // Signed-in client can fetch `latest` by document ID
+  await assertSucceeds(aliceDb.collection("daily_trending_batches").doc("latest").get());
+
+  // Unauthenticated client cannot read
+  await assertFails(unauthDb.collection("daily_trending_batches").doc("latest").get());
+
+  // Unfiltered collection list is denied
+  await assertFails(aliceDb.collection("daily_trending_batches").get());
+
+  // Clients cannot tamper with backend-managed nightly trending batches
+  await assertFails(
+    aliceDb.collection("daily_trending_batches").doc("latest").set({
+      batchDate: "2026-12-12",
+      topTrendingId: "spoof",
+    })
+  );
+  await assertFails(
+    aliceDb.collection("daily_trending_batches").doc("latest").update({
+      morningPushSent: true,
+    })
+  );
+  await assertFails(aliceDb.collection("daily_trending_batches").doc("latest").delete());
+});
+

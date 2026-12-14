@@ -414,7 +414,11 @@ fun ProfileScreen(
                                         tint = if (profile.isGuest) profileAccent else VelvetRose
                                     )
                                     Text(
-                                        text = if (profile.isGuest) "Guest Poet • Local Sanctuary" else (profile.email ?: "Verified Poet"),
+                                        text = if (profile.isGuest) {
+                                            com.example.util.localizedStringResource(com.example.R.string.profile_guest_badge)
+                                        } else {
+                                            profile.email ?: "Verified Poet"
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (profile.isGuest) profileAccent else VelvetRose
                                     )
@@ -987,7 +991,7 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            "all" to "All (${savedShayaris.size})",
+                            "all" to com.example.util.localizedStringResource(com.example.R.string.profile_saved_all, savedShayaris.size),
                             "hindi" to "हिंदी (${savedShayaris.count { it.language == "hindi" }})",
                             "odia" to "ଓଡ଼ିଆ (${savedShayaris.count { it.language == "odia" }})",
                             "english" to "English (${savedShayaris.count { it.language == "english" }})"

@@ -25,6 +25,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Firebase Cloud Messaging Service for daily morning Top Trending Shayari push notifications.
@@ -125,14 +127,16 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                 likesCount = data["likes"]?.toIntOrNull() ?: 120,
                 timestamp = System.currentTimeMillis()
             )
-            CoroutineScope(Dispatchers.IO).launch {
-                runCatching {
-                    DailyTrendingBatchManager.recordIncomingFcmTrendingShayari(
-                        context = applicationContext,
-                        incoming = incomingShayari
-                    )
-                }.onFailure { e ->
-                    Log.w(TAG, "Failed persisting incoming FCM shayari: ${e.message}")
+            runBlocking(Dispatchers.IO) {
+                withTimeoutOrNull(4500L) {
+                    runCatching {
+                        DailyTrendingBatchManager.recordIncomingFcmTrendingShayari(
+                            context = applicationContext,
+                            incoming = incomingShayari
+                        )
+                    }.onFailure { e ->
+                        Log.w(TAG, "Failed persisting incoming FCM shayari: ${e.message}")
+                    }
                 }
             }
         }
@@ -383,7 +387,10 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                 body
             }
 
-            val notification = NotificationCompat.Builder(context, DailyNotificationManager.CHANNEL_ID)
+            val notification = NotificationCompat.Builder(
+                context,
+                DailyNotificationManager.FCM_BACKEND_CHANNEL_ID
+            )
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
                 .setContentTitle(title)
                 .setContentText(body.lines().firstOrNull() ?: body)

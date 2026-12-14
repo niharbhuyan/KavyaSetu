@@ -40,7 +40,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -119,9 +121,17 @@ fun MorningTrendingBatchCard(
     val autoAdapt by AppLocaleManager.autoAdaptContentToLocale.collectAsState()
     val primaryAccent = MaterialTheme.colorScheme.primary
 
-    val topTrending = batchShayaris.firstOrNull()
-    val remainingBatch = remember(batchShayaris) {
-        if (batchShayaris.size > 1) batchShayaris.drop(1) else emptyList()
+    var selectedSpotlightLocale by remember(activeLocale) { mutableStateOf(activeLocale) }
+    val topTrending = remember(batchShayaris, batchState.topTrendingByLanguage, selectedSpotlightLocale) {
+        val preferredId = batchState.topTrendingByLanguage[selectedSpotlightLocale.code]
+        batchShayaris.firstOrNull { preferredId != null && it.id == preferredId }
+            ?: batchShayaris.firstOrNull {
+                it.language.equals(selectedSpotlightLocale.contentLanguage.code, ignoreCase = true)
+            }
+            ?: batchShayaris.firstOrNull()
+    }
+    val remainingBatch = remember(batchShayaris, topTrending) {
+        if (topTrending != null) batchShayaris.filter { it.id != topTrending.id } else emptyList()
     }
 
     Card(
@@ -277,11 +287,52 @@ fun MorningTrendingBatchCard(
                 }
             }
 
+            // Per-Language Daily Trending Spotlight Selector (English / हिन्दी / ଓଡ଼ିଆ)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("morning_batch_language_picks_row"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                UiLocale.entries.forEach { localeChip ->
+                    val isSelected = selectedSpotlightLocale == localeChip
+                    val chipFont = resolveScriptFontFamily(localeChip.code, "sans")
+                    Surface(
+                        onClick = { selectedSpotlightLocale = localeChip },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isSelected) primaryAccent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(
+                            width = if (isSelected) 1.2.dp else 0.8.dp,
+                            color = if (isSelected) primaryAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("morning_spotlight_lang_${localeChip.code}")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = localeChip.nativeLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = chipFont,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (isSelected) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
             // #1 Top Trending Spotlight
             if (topTrending != null) {
                 val topTranslations = translationsByShayari[topTrending.id].orEmpty()
-                val adaptedTopText = remember(topTrending, activeLocale, autoAdapt, topTranslations) {
-                    resolveAdaptedShayariText(topTrending, activeLocale, autoAdapt, topTranslations)
+                val adaptedTopText = remember(topTrending, selectedSpotlightLocale, autoAdapt, topTranslations) {
+                    resolveAdaptedShayariText(topTrending, selectedSpotlightLocale, autoAdapt, topTranslations)
                 }
                 val topScriptCode = remember(adaptedTopText, topTrending.language) {
                     detectScriptCode(adaptedTopText, topTrending.language)
@@ -291,6 +342,9 @@ fun MorningTrendingBatchCard(
                 }
                 val topLineMult = remember(topScriptCode) {
                     resolveScriptLineHeightMultiplier(topScriptCode, 1.5f)
+                }
+                val topTextDirection = remember(adaptedTopText, topTrending.language) {
+                    com.example.ui.theme.resolveScriptTextDirection(adaptedTopText, topTrending.language)
                 }
 
                 Surface(
@@ -316,8 +370,11 @@ fun MorningTrendingBatchCard(
                                 color = VelvetRose
                             ) {
                                 Text(
-                                    text = "🔥 ${localizedStringResource(R.string.morning_batch_top_badge)}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    text = "🔥 ${localizedStringResource(R.string.morning_batch_top_badge)} • ${selectedSpotlightLocale.shortBadge}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = resolveScriptFontFamily(activeLocale.code, "sans")
+                                    ),
                                     color = Color.White,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
@@ -335,7 +392,8 @@ fun MorningTrendingBatchCard(
                                 fontFamily = topFontFamily,
                                 fontSize = 18.sp,
                                 lineHeight = (18f * topLineMult).sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                textDirection = topTextDirection
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 4,
@@ -347,9 +405,13 @@ fun MorningTrendingBatchCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val topAuthorScript = detectScriptCode(topTrending.author, topTrending.language)
                             Text(
                                 text = "— ${topTrending.author}",
-                                style = MaterialTheme.typography.titleSmall.copy(fontStyle = FontStyle.Italic),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = resolveScriptFontFamily(topAuthorScript, "sans"),
+                                    fontStyle = if (topAuthorScript == "en") FontStyle.Italic else FontStyle.Normal
+                                ),
                                 color = primaryAccent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -424,9 +486,14 @@ fun MorningTrendingBatchCard(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    val itemLangLabel = com.example.data.model.Language.fromCode(item.language)
+                                        .getLocalizedName(activeLocale)
                                     Text(
-                                        text = "#${idx + 2} • ${item.language.replaceFirstChar { it.uppercase() }}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        text = "#${idx + 2} • $itemLangLabel",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = resolveScriptFontFamily(activeLocale.code, "sans")
+                                        ),
                                         color = primaryAccent
                                     )
                                     Text(
@@ -446,9 +513,13 @@ fun MorningTrendingBatchCard(
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                val itemAuthorScript = detectScriptCode(item.author, item.language)
                                 Text(
                                     text = "— ${item.author}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontStyle = FontStyle.Italic),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = resolveScriptFontFamily(itemAuthorScript, "sans"),
+                                        fontStyle = if (itemAuthorScript == "en") FontStyle.Italic else FontStyle.Normal
+                                    ),
                                     color = primaryAccent,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

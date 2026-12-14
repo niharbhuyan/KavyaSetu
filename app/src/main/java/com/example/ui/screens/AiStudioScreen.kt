@@ -566,27 +566,51 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            val activeUiLocale by com.example.util.AppLocaleManager.currentLocale.collectAsStateWithLifecycle()
+            val uiScriptFont = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
+
             // Language Selector
-            Text("Select Language:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "${com.example.util.localizedStringResource(com.example.R.string.ai_select_language)}:",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = uiScriptFont
+            )
             Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Hindi" to "hindi", "Odia" to "odia", "English" to "english").forEach { (label, code) ->
+                listOf(
+                    Triple(Language.HINDI, "hindi", "hi"),
+                    Triple(Language.ODIA, "odia", "or"),
+                    Triple(Language.ENGLISH, "english", "en")
+                ).forEach { (langEnum, code, scriptCode) ->
+                    val chipFont = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans")
                     FilterChip(
                         selected = selectedLang == code,
                         onClick = { selectedLang = code },
-                        label = { Text(label) },
+                        label = {
+                            Text(
+                                text = langEnum.getLocalizedName(activeUiLocale),
+                                fontFamily = chipFont
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = AntiqueGold,
                             selectedLabelColor = DeepMidnight
-                        )
+                        ),
+                        modifier = Modifier.testTag("ai_lang_chip_$scriptCode")
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Emotion Selector
-            Text("Select Emotion:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            // Emotion Selector (Love, Sadness, Motivation, Friendship, Mystic, Nostalgia)
+            Text(
+                text = "${com.example.util.localizedStringResource(com.example.R.string.ai_select_emotion)}:",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = uiScriptFont
+            )
             Spacer(modifier = Modifier.height(6.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -596,11 +620,17 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                     FilterChip(
                         selected = selectedEmotion == emo.code,
                         onClick = { selectedEmotion = emo.code },
-                        label = { Text("${emo.emoji} ${emo.englishLabel}") },
+                        label = {
+                            Text(
+                                text = "${emo.emoji} ${emo.getLocalizedName(activeUiLocale)}",
+                                fontFamily = uiScriptFont
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = VelvetRose.copy(alpha = 0.2f),
                             selectedLabelColor = VelvetRose
-                        )
+                        ),
+                        modifier = Modifier.testTag("ai_emotion_chip_${emo.code}")
                     )
                 }
             }
@@ -608,7 +638,12 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
             Spacer(modifier = Modifier.height(14.dp))
 
             // Poetry Style Filter Selector (Ghazal, Haiku, Free Verse, etc.)
-            Text("Select Poetry Style / काव्य विधा:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "${com.example.util.localizedStringResource(com.example.R.string.ai_select_poetry_style)}:",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = uiScriptFont
+            )
             Spacer(modifier = Modifier.height(6.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -618,11 +653,17 @@ private fun ComposeTab(viewModel: MainViewModel, audioReciter: AudioReciter) {
                     FilterChip(
                         selected = selectedStyle == style,
                         onClick = { viewModel.selectPoetryStyle(style) },
-                        label = { Text("${style.emoji} ${style.displayName}") },
+                        label = {
+                            Text(
+                                text = "${style.emoji} ${style.getLocalizedName(activeUiLocale)}",
+                                fontFamily = uiScriptFont
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
                             selectedLabelColor = AntiqueGold
-                        )
+                        ),
+                        modifier = Modifier.testTag("ai_style_chip_${style.name.lowercase()}")
                     )
                 }
             }

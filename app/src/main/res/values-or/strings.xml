@@ -171,4 +171,49 @@
     <string name="author_reach_breakdown">ଭାଷା ଅନୁସାରେ ପ୍ରକାଶନ ଓ ଅନୁସରଣକାରୀ</string>
     <string name="author_works_heading">ପ୍ରକାଶିତ ପଂକ୍ତି ଓ କବିତା</string>
     <string name="author_view_all_poets">ସମସ୍ତ ସତ୍ୟାପିତ କବି</string>
+    <!-- Emotion Categorization & Nightly Refresh -->
+    <string name="emotion_categories_title">ଭାବନା ଅନୁସାରେ ବାଛନ୍ତୁ</string>
+    <string name="emotion_all_moods">ସମସ୍ତ ଭାବନା</string>
+    <string name="explore_filter_emotion_title">ଭାବନା ଅନୁସାରେ ଫିଲ୍ଟର୍ କରନ୍ତୁ</string>
+    <string name="ai_select_language">ଭାଷା ବାଛନ୍ତୁ</string>
+    <string name="ai_select_emotion">ଭାବନା ବାଛନ୍ତୁ</string>
+    <string name="ai_select_poetry_style">କବିତା ଶୈଳୀ ବାଛନ୍ତୁ</string>
+    <string name="detail_nazm_reader">ନଜ୍ମ ପାଠ</string>
+    <string name="detail_shayari_details">ଶାୟରୀ ବିବରଣୀ</string>
+    <string name="detail_couplet_subtitle">ତ୍ରିଭାଷୀ ଦୃଶ୍ୟ • ଆଜିର ପଂକ୍ତି</string>
+    <string name="backend_nightly_refresh_label">ରାତ୍ରି ଅପଡେଟ୍: 12:05 AM IST → ସକାଳ ପୁଶ୍: 8:00 AM IST</string>
+    <!-- Display Settings Presets & Themes -->
+    <string name="settings_preset_compact">ସଂକ୍ଷିପ୍ତ</string>
+    <string name="settings_preset_standard">ମାନକ</string>
+    <string name="settings_preset_comfortable">ଆରାମଦାୟକ</string>
+    <string name="settings_preset_large">ବଡ଼</string>
+    <string name="settings_color_theme_label">ପଠନ ରଙ୍ଗ ଥିମ୍</string>
+    <string name="settings_theme_dark">🌙 ରାତ୍ରି ଡାର୍କ</string>
+    <string name="settings_theme_light">☀️ ଚର୍ମପତ୍ର ଲାଇଟ୍</string>
+    <string name="settings_circadian_title">ଦୈନିକ ପରିବେଶ ଥିମ୍</string>
+    <string name="settings_mode_auto">ସ୍ୱୟଂଚାଳିତ</string>
+    <string name="settings_mode_manual">ମାନୁଆଲ୍</string>
+    <string name="settings_spacing_normal">ସାଧାରଣ</string>
+    <string name="settings_spacing_relaxed">ସୁଗମ</string>
+    <string name="settings_spacing_spacious">ବିସ୍ତୃତ</string>
+    <string name="settings_style_serif">ଶାସ୍ତ୍ରୀୟ ସେରିଫ୍</string>
+    <string name="settings_style_sans">ଆଧୁନିକ ସାନ୍ସ</string>
+    <string name="settings_style_mono">ମୋନୋସ୍ପେସ୍</string>
+    <string name="action_cancel">ବାତିଲ୍</string>
+    <string name="action_view">ଦେଖନ୍ତୁ</string>
+    <!-- Database Language Fetch Status & Remaining Labels -->
+    <string name="db_sync_fetching">ଡାଟାବେସ୍‌ରୁ %1$s କବିତା ଆଣୁଛି…</string>
+    <string name="db_sync_ready">ଡାଟାବେସ୍: %1$d %2$s • %3$d କ୍ୟାସ୍</string>
+    <string name="feed_streak_completed_today">ଆଜିର କବିତା ପଠିତ! ଧାରା ସୁରକ୍ଷିତ।</string>
+    <string name="feed_streak_pending_today">ଧାରା ବଢ଼ାଇବା ପାଇଁ ଆଜି ପଢ଼ନ୍ତୁ କିମ୍ବା ଲେଖନ୍ତୁ।</string>
+    <string name="offline_draft_label">ଅଫଲାଇନ୍ ଭଲ୍ଟ ଡ୍ରାଫ୍ଟ ନୋଟବୁକ୍</string>
+    <string name="offline_draft_placeholder">ସିଙ୍କ୍ କରିବା ପୂର୍ବରୁ ଅଫଲାଇନ୍ କବିତା ଲେଖନ୍ତୁ…</string>
+    <string name="offline_clear_dialog_title">ଅଫଲାଇନ୍ ସଂଗ୍ରହ ସଫା କରିବେ?</string>
+    <string name="offline_clear_all">ସବୁ ସଫା କରନ୍ତୁ</string>
+    <string name="offline_mode_active_title">ଅଫଲାଇନ୍ ମୋଡ୍ ସକ୍ରିୟ (ସିମୁଲେଟେଡ୍)</string>
+    <string name="offline_mode_active_sub">କେବଳ ସ୍ଥାନୀୟ Room ଡାଟାବେସ୍ ମଧ୍ୟରେ ସୀମିତ</string>
+    <string name="offline_online_mode_title">ଅନଲାଇନ୍ ମୋଡ୍ (ସମ୍ପୂର୍ଣ୍ଣ ନେଟୱାର୍କ)</string>
+    <string name="offline_online_mode_sub">ଅଫଲାଇନ୍ ବ୍ୟବହାର ପରୀକ୍ଷା ପାଇଁ ବଦଳାନ୍ତୁ</string>
+    <string name="profile_guest_badge">ଅତିଥି କବି • ସ୍ଥାନୀୟ ସଂଗ୍ରହ</string>
+    <string name="profile_saved_all">ସମସ୍ତ (%1$d)</string>
 </resources>

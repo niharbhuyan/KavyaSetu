@@ -177,6 +177,12 @@ fun OfflineScreen(
             initialFontSizeSp = poetryFontSizeSp,
             initialLineHeightMult = poetryLineHeightMult,
             initialFontFamily = poetryFontFamilyType,
+            onSelectUiLocale = { locale ->
+                viewModel.setAppUiLocale(context, locale)
+            },
+            onSetAutoAdaptContent = { enabled ->
+                viewModel.setAutoAdaptContentToLocale(context, enabled)
+            },
             onDismiss = { showSettingsDialog = false },
             onApplySettings = { newSize, newMult, newFont ->
                 viewModel.updatePoetryDisplaySettings(context, newSize, newMult, newFont)
@@ -195,7 +201,7 @@ fun OfflineScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("Clear Offline Storage?") },
+            title = { Text(com.example.util.localizedStringResource(com.example.R.string.offline_clear_dialog_title)) },
             text = {
                 Text(
                     "This will remove ${downloadedShayaris.size} couplets from your local offline cache. They will still remain accessible in the online feed.",
@@ -211,12 +217,15 @@ fun OfflineScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = VelvetRose)
                 ) {
-                    Text("Clear All", color = Color.White)
+                    Text(
+                        com.example.util.localizedStringResource(com.example.R.string.offline_clear_all),
+                        color = Color.White
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text("Cancel")
+                    Text(com.example.util.localizedStringResource(com.example.R.string.action_cancel))
                 }
             }
         )
@@ -381,13 +390,19 @@ fun OfflineScreen(
                                     )
                                     Column {
                                         Text(
-                                            text = if (isOfflineSimulated) "Offline Mode Active (Simulated)" else "Online Mode (Full Network)",
+                                            text = com.example.util.localizedStringResource(
+                                                if (isOfflineSimulated) com.example.R.string.offline_mode_active_title
+                                                else com.example.R.string.offline_online_mode_title
+                                            ),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Color.White
                                         )
                                         Text(
-                                            text = if (isOfflineSimulated) "Restricted to local Room database" else "Toggle to test offline access behavior",
+                                            text = com.example.util.localizedStringResource(
+                                                if (isOfflineSimulated) com.example.R.string.offline_mode_active_sub
+                                                else com.example.R.string.offline_online_mode_sub
+                                            ),
                                             fontSize = 11.sp,
                                             color = Color.White.copy(alpha = 0.6f)
                                         )
@@ -503,8 +518,8 @@ fun OfflineScreen(
                 OutlinedTextField(
                     value = offlineDraftText,
                     onValueChange = { offlineDraftText = it },
-                    label = { Text("Offline Vault Draft Scratchpad") },
-                    placeholder = { Text("Compose offline couplets & snapshot revisions before syncing...") },
+                    label = { Text(com.example.util.localizedStringResource(com.example.R.string.offline_draft_label)) },
+                    placeholder = { Text(com.example.util.localizedStringResource(com.example.R.string.offline_draft_placeholder)) },
                     minLines = 2,
                     maxLines = 4,
                     shape = RoundedCornerShape(14.dp),
@@ -708,7 +723,11 @@ fun OfflineScreen(
                                 tagSearchQuery = ""
                             }
                         ) {
-                            Text("Reset", fontSize = 12.sp, color = AntiqueGold)
+                            Text(
+                                com.example.util.localizedStringResource(com.example.R.string.action_reset_short),
+                                fontSize = 12.sp,
+                                color = AntiqueGold
+                            )
                         }
                     }
                 }

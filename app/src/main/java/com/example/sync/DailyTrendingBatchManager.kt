@@ -50,13 +50,16 @@ data class DailyTrendingBatchState(
     val autoMorningUpdateEnabled: Boolean = true,
     val fcmDailyPushEnabled: Boolean = true,
     val topTrendingId: String = "",
+    val topTrendingByLanguage: Map<String, String> = emptyMap(),
     val batchShayariIds: List<String> = emptyList(),
     val batchSize: Int = 0,
     val sourceLabel: String = "Curated Daily Batch",
     val isRefreshing: Boolean = false,
     val lastDeliveryStatus: String = "Scheduled for morning",
     val fcmTopicSubscribed: String = UiLocale.ENGLISH.fcmTopicName,
-    val lastNotifiedDate: String = ""
+    val lastNotifiedDate: String = "",
+    val lastWorkerRunMillis: Long = 0L,
+    val lastWorkerStatus: String = ""
 ) {
     val formattedDeliveryTime: String
         get() {
@@ -121,15 +124,25 @@ class DailyTrendingBatchWorker(
             }
             val bypassDedupe = inputData.getBoolean(INPUT_BYPASS_DEDUPE, false)
 
-            DailyTrendingBatchManager.refreshMorningTrendingBatch(
+            val syncedBatch = DailyTrendingBatchManager.refreshMorningTrendingBatch(
                 context = applicationContext,
                 triggerPushNotification = triggerPush,
                 forceRefresh = true,
                 bypassDailyNotificationDedupe = bypassDedupe
             )
+            DailyTrendingBatchManager.recordWorkerExecution(
+                context = applicationContext,
+                status = "Worker synced ${syncedBatch.size} trending verses"
+            )
             Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Morning trending batch worker error: ${e.message}", e)
+            runCatching {
+                DailyTrendingBatchManager.recordWorkerExecution(
+                    context = applicationContext,
+                    status = "Worker retry scheduled: ${e.message ?: "error"}"
+                )
+            }
             Result.retry()
         }
     }
@@ -162,14 +175,22 @@ object DailyTrendingBatchManager {
     private const val KEY_AUTO_MORNING_ENABLED = "auto_morning_update_enabled"
     private const val KEY_FCM_DAILY_PUSH_ENABLED = "fcm_daily_push_enabled"
     private const val KEY_TOP_TRENDING_ID = "top_trending_id"
+    private const val KEY_TOP_TRENDING_EN = "top_trending_en"
+    private const val KEY_TOP_TRENDING_HI = "top_trending_hi"
+    private const val KEY_TOP_TRENDING_OR = "top_trending_or"
     private const val KEY_BATCH_IDS = "batch_shayari_ids"
     private const val KEY_SOURCE_LABEL = "source_label"
     private const val KEY_LAST_STATUS = "last_delivery_status"
     private const val KEY_LAST_NOTIFIED_DATE = "last_notified_date"
+    private const val KEY_LAST_WORKER_RUN_MILLIS = "last_worker_run_millis"
+    private const val KEY_LAST_WORKER_STATUS = "last_worker_status"
     private const val BATCH_TARGET_SIZE = 5
 
     private val _batchState = MutableStateFlow(DailyTrendingBatchState())
     val batchState: StateFlow<DailyTrendingBatchState> = _batchState.asStateFlow()
+
+    fun resolvePeriodicWorkPolicy(forceReschedule: Boolean): ExistingPeriodicWorkPolicy =
+        if (forceReschedule) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
 
     /**
      * Prevents duplicate automatic morning push notifications when both WorkManager and
@@ -189,6 +210,11 @@ object DailyTrendingBatchManager {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val idsRaw = prefs.getString(KEY_BATCH_IDS, "") ?: ""
         val ids = idsRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val topByLang = buildMap {
+            prefs.getString(KEY_TOP_TRENDING_EN, null)?.takeIf { it.isNotBlank() }?.let { put("en", it) }
+            prefs.getString(KEY_TOP_TRENDING_HI, null)?.takeIf { it.isNotBlank() }?.let { put("hi", it) }
+            prefs.getString(KEY_TOP_TRENDING_OR, null)?.takeIf { it.isNotBlank() }?.let { put("or", it) }
+        }
         _batchState.value = DailyTrendingBatchState(
             batchDate = prefs.getString(KEY_BATCH_DATE, "") ?: "",
             lastUpdatedMillis = prefs.getLong(KEY_LAST_UPDATED, 0L),
@@ -197,13 +223,16 @@ object DailyTrendingBatchManager {
             autoMorningUpdateEnabled = prefs.getBoolean(KEY_AUTO_MORNING_ENABLED, true),
             fcmDailyPushEnabled = prefs.getBoolean(KEY_FCM_DAILY_PUSH_ENABLED, true),
             topTrendingId = prefs.getString(KEY_TOP_TRENDING_ID, ids.firstOrNull().orEmpty()) ?: "",
+            topTrendingByLanguage = topByLang,
             batchShayariIds = ids,
             batchSize = ids.size,
             sourceLabel = prefs.getString(KEY_SOURCE_LABEL, "Curated Daily Batch") ?: "Curated Daily Batch",
             isRefreshing = false,
             lastDeliveryStatus = prefs.getString(KEY_LAST_STATUS, "Ready for morning delivery") ?: "Ready for morning delivery",
             fcmTopicSubscribed = AppLocaleManager.currentLocale.value.fcmTopicName,
-            lastNotifiedDate = prefs.getString(KEY_LAST_NOTIFIED_DATE, "") ?: ""
+            lastNotifiedDate = prefs.getString(KEY_LAST_NOTIFIED_DATE, "") ?: "",
+            lastWorkerRunMillis = prefs.getLong(KEY_LAST_WORKER_RUN_MILLIS, 0L),
+            lastWorkerStatus = prefs.getString(KEY_LAST_WORKER_STATUS, "") ?: ""
         )
     }
 
@@ -217,11 +246,25 @@ object DailyTrendingBatchManager {
             .putBoolean(KEY_AUTO_MORNING_ENABLED, state.autoMorningUpdateEnabled)
             .putBoolean(KEY_FCM_DAILY_PUSH_ENABLED, state.fcmDailyPushEnabled)
             .putString(KEY_TOP_TRENDING_ID, state.topTrendingId)
+            .putString(KEY_TOP_TRENDING_EN, state.topTrendingByLanguage["en"].orEmpty())
+            .putString(KEY_TOP_TRENDING_HI, state.topTrendingByLanguage["hi"].orEmpty())
+            .putString(KEY_TOP_TRENDING_OR, state.topTrendingByLanguage["or"].orEmpty())
             .putString(KEY_BATCH_IDS, state.batchShayariIds.joinToString(","))
             .putString(KEY_SOURCE_LABEL, state.sourceLabel)
             .putString(KEY_LAST_STATUS, state.lastDeliveryStatus)
             .putString(KEY_LAST_NOTIFIED_DATE, state.lastNotifiedDate)
+            .putLong(KEY_LAST_WORKER_RUN_MILLIS, state.lastWorkerRunMillis)
+            .putString(KEY_LAST_WORKER_STATUS, state.lastWorkerStatus)
             .apply()
+    }
+
+    fun recordWorkerExecution(context: Context, status: String) {
+        val updated = _batchState.value.copy(
+            lastWorkerRunMillis = System.currentTimeMillis(),
+            lastWorkerStatus = status
+        )
+        _batchState.value = updated
+        persistState(context, updated)
     }
 
     fun setDeliveryTime(context: Context, hour: Int, minute: Int) {
@@ -237,7 +280,7 @@ object DailyTrendingBatchManager {
         _batchState.value = updated
         persistState(context, updated)
         if (updated.autoMorningUpdateEnabled) {
-            scheduleMorningUpdate(context)
+            scheduleMorningUpdate(context, forceReschedule = true)
         }
         if (updated.fcmDailyPushEnabled) {
             DailyNotificationManager.scheduleDailyMorningAlarm(context, clampedHour, clampedMinute)
@@ -252,7 +295,7 @@ object DailyTrendingBatchManager {
         _batchState.value = updated
         persistState(context, updated)
         if (enabled) {
-            scheduleMorningUpdate(context)
+            scheduleMorningUpdate(context, forceReschedule = true)
         } else {
             cancelMorningUpdate(context)
         }
@@ -280,7 +323,7 @@ object DailyTrendingBatchManager {
     /**
      * Schedules the daily morning WorkManager task targeting [DailyTrendingBatchState.deliveryHour]:[DailyTrendingBatchState.deliveryMinute].
      */
-    fun scheduleMorningUpdate(context: Context) {
+    fun scheduleMorningUpdate(context: Context, forceReschedule: Boolean = false) {
         val state = _batchState.value
         if (!state.autoMorningUpdateEnabled) {
             cancelMorningUpdate(context)
@@ -301,7 +344,7 @@ object DailyTrendingBatchManager {
         runCatching {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                resolvePeriodicWorkPolicy(forceReschedule),
                 request
             )
             DailyNotificationManager.scheduleDailyMorningAlarm(
@@ -413,19 +456,43 @@ object DailyTrendingBatchManager {
             // Ensure local seed data is available
             repository.initializeSeedDataIfNeeded()
 
-            // Pull fresh remote shayari when authenticated
+            // Pull fresh remote shayaris for EACH language (English, Hindi, Odia) + nightly batch snapshot
+            var nightlySnapshot: com.example.firebase.DailyTrendingBatchSnapshot? = null
             if (firebaseService.currentUser != null) {
                 runCatching {
-                    val activeLocale = AppLocaleManager.currentLocale.value
-                    repository.syncLanguageCategorizedCatalog(
-                        preferredLang = activeLocale.contentLanguage.code,
-                        category = "all"
-                    )
+                    listOf("english", "hindi", "odia").forEach { langCode ->
+                        repository.syncLanguageCategorizedCatalog(
+                            preferredLang = langCode,
+                            category = "all"
+                        )
+                    }
                     val remoteItems = firebaseService.fetchRemoteShayaris()
                     if (remoteItems.isNotEmpty()) {
                         dao.insertShayaris(remoteItems.map { ShayariEntity.fromDomain(it) })
                         repository.seedMultiLanguageTranslationsTable(remoteItems)
-                        sourceLabel = "Firestore Cloud + Daily Trending"
+                        sourceLabel = "Firestore Cloud + Per-Language Trending"
+                    }
+                    nightlySnapshot = firebaseService.fetchLatestDailyTrendingBatch("latest")
+                    nightlySnapshot?.let { snap ->
+                        val backendTop = Shayari(
+                            id = snap.topTrendingId,
+                            lines = snap.topTrendingLines,
+                            author = snap.topTrendingAuthor,
+                            language = snap.topTrendingLanguage,
+                            emotion = snap.topTrendingEmotion,
+                            category = snap.topTrendingCategory,
+                            likesCount = snap.likesCount,
+                            timestamp = snap.refreshedAtMillis,
+                            translationEnglish = snap.translationEnglish,
+                            translationHindi = snap.translationHindi,
+                            translationOdia = snap.translationOdia,
+                            isTrending = true,
+                            isDailyPick = true,
+                            moderationStatus = "APPROVED"
+                        )
+                        dao.insertShayari(ShayariEntity.fromDomain(backendTop))
+                        repository.seedMultiLanguageTranslationsTable(listOf(backendTop))
+                        sourceLabel = "Nightly Cloud Refresh (${snap.batchDate})"
                     }
                 }.onFailure { e ->
                     Log.w(TAG, "Remote trending fetch skipped (offline/auth): ${e.message}")
@@ -449,27 +516,55 @@ object DailyTrendingBatchManager {
             val scored = approved.sortedByDescending { shayari ->
                 computeTrendingScore(shayari, rotationSeed, activeLocale)
             }
+            val approvedById = approved.associateBy { it.id }
 
-            // Pick a balanced fresh batch: #1 top overall + ensure EN/HI/OR representation when available
+            // Compute a dedicated #1 Top Trending Shayari for EACH language (EN, HI, OR)
+            val backendBatch = nightlySnapshot
+            fun resolveTopForLang(localeCode: String, languageName: String, backendId: String?): Shayari {
+                val fromBackend = backendId?.let { approvedById[it] }
+                if (fromBackend != null && fromBackend.language.equals(languageName, ignoreCase = true)) {
+                    return fromBackend
+                }
+                return scored.firstOrNull {
+                    it.language.equals(languageName, ignoreCase = true)
+                } ?: fromBackend ?: scored.first()
+            }
+
+            val topEn = resolveTopForLang("en", "english", backendBatch?.topTrendingEnglishId)
+            val topHi = resolveTopForLang("hi", "hindi", backendBatch?.topTrendingHindiId)
+            val topOr = resolveTopForLang("or", "odia", backendBatch?.topTrendingOdiaId)
+            val topByLangMap = mapOf(
+                "en" to topEn.id,
+                "hi" to topHi.id,
+                "or" to topOr.id
+            )
+
+            // Build balanced 5-verse batch led by the active UI locale's dedicated #1 pick
             val selected = mutableListOf<Shayari>()
             val usedIds = mutableSetOf<String>()
 
-            // Slot 1: #1 Top Trending overall (preferring user's active language if strong candidate exists)
-            val topCandidate = scored.firstOrNull {
-                it.language.equals(activeLocale.contentLanguage.code, ignoreCase = true)
-            } ?: scored.first()
-            selected.add(topCandidate)
-            usedIds.add(topCandidate.id)
+            val activeLocaleTop = when (activeLocale) {
+                UiLocale.HINDI -> topHi
+                UiLocale.ODIA -> topOr
+                UiLocale.ENGLISH -> topEn
+            }
+            selected.add(activeLocaleTop)
+            usedIds.add(activeLocaleTop.id)
 
-            // Ensure Hindi, Odia, and English variety in the morning batch
-            listOf("hindi", "odia", "english").forEach { langCode ->
-                if (selected.size < BATCH_TARGET_SIZE) {
-                    val langPick = scored.firstOrNull {
-                        it.id !in usedIds && it.language.equals(langCode, ignoreCase = true)
-                    }
-                    if (langPick != null) {
-                        selected.add(langPick)
-                        usedIds.add(langPick.id)
+            // Include the other two languages' dedicated #1 picks right after Slot #1
+            listOf(topHi, topOr, topEn).forEach { pick ->
+                if (selected.size < BATCH_TARGET_SIZE && usedIds.add(pick.id)) {
+                    selected.add(pick)
+                }
+            }
+
+            // Include remaining backend nightly batch items if available
+            if (backendBatch != null) {
+                for (id in backendBatch.batchShayariIds) {
+                    if (selected.size >= BATCH_TARGET_SIZE) break
+                    val match = approvedById[id]
+                    if (match != null && usedIds.add(match.id)) {
+                        selected.add(match)
                     }
                 }
             }
@@ -500,11 +595,12 @@ object DailyTrendingBatchManager {
                 batchDate = today,
                 lastUpdatedMillis = now,
                 topTrendingId = topTrending.id,
+                topTrendingByLanguage = topByLangMap,
                 batchShayariIds = selected.map { it.id },
                 batchSize = selected.size,
                 sourceLabel = sourceLabel,
                 isRefreshing = false,
-                lastDeliveryStatus = "Delivered ${selected.size} verses at $formattedTime",
+                lastDeliveryStatus = "Delivered ${selected.size} EN/HI/OR verses at $formattedTime",
                 fcmTopicSubscribed = activeLocale.fcmTopicName
             )
             val shouldNotify = triggerPushNotification &&
@@ -531,7 +627,7 @@ object DailyTrendingBatchManager {
 
     /**
      * Re-orders today's morning trending batch when the user switches app language so the
-     * #1 Top Trending verse matches the newly chosen language whenever available, and keeps
+     * #1 Top Trending verse matches the newly chosen language's dedicated daily pick, and keeps
      * the FCM language topic in sync.
      */
     suspend fun prioritizeBatchForLocale(
@@ -553,11 +649,13 @@ object DailyTrendingBatchManager {
 
         val approved = dao.getAllApprovedShayaris().firstOrNull().orEmpty().map { it.toDomain() }
         val byId = approved.associateBy { it.id }
+        val preferredTopId = current.topTrendingByLanguage[locale.code]
         val batchItems = current.batchShayariIds.mapNotNull { byId[it] }
         if (batchItems.isEmpty()) return@withContext
 
         val reordered = batchItems.sortedByDescending { item ->
             when {
+                preferredTopId != null && item.id == preferredTopId -> 4
                 item.language.equals(locale.contentLanguage.code, ignoreCase = true) -> 2
                 locale == UiLocale.ENGLISH && item.translationEnglish.isNotBlank() -> 1
                 locale == UiLocale.HINDI && item.translationHindi.isNotBlank() -> 1
@@ -589,19 +687,31 @@ object DailyTrendingBatchManager {
     ) = withContext(Dispatchers.IO) {
         val database = AppDatabase.getDatabase(context)
         val dao = database.shayariDao()
-        dao.insertShayari(ShayariEntity.fromDomain(incoming.copy(isTrending = true, isDailyPick = true)))
+        val repository = ShayariRepository(dao, FirebaseService(context))
+        val promoted = incoming.copy(isTrending = true, isDailyPick = true)
+        dao.insertShayari(ShayariEntity.fromDomain(promoted))
+        repository.seedMultiLanguageTranslationsTable(listOf(promoted))
         dao.clearDailyPicks()
-        dao.setDailyPick(incoming.id)
+        dao.setDailyPick(promoted.id)
 
-        val existingIds = _batchState.value.batchShayariIds.filter { it != incoming.id }
-        val mergedIds = (listOf(incoming.id) + existingIds).take(BATCH_TARGET_SIZE)
+        val langKey = when (promoted.language.trim().lowercase()) {
+            "hi", "hindi" -> "hi"
+            "or", "odia", "oriya" -> "or"
+            "en", "english" -> "en"
+            else -> AppLocaleManager.currentLocale.value.code
+        }
+        val updatedTopMap = _batchState.value.topTrendingByLanguage + (langKey to promoted.id)
+
+        val existingIds = _batchState.value.batchShayariIds.filter { it != promoted.id }
+        val mergedIds = (listOf(promoted.id) + existingIds).take(BATCH_TARGET_SIZE)
         val now = System.currentTimeMillis()
         val formattedTime = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(now))
 
         val updated = _batchState.value.copy(
             batchDate = todayDateKey(),
             lastUpdatedMillis = now,
-            topTrendingId = incoming.id,
+            topTrendingId = promoted.id,
+            topTrendingByLanguage = updatedTopMap,
             batchShayariIds = mergedIds,
             batchSize = mergedIds.size,
             sourceLabel = "FCM Live Morning Push",

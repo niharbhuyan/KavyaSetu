@@ -25,6 +25,7 @@ import com.example.data.model.VaultSyncProgressState
 import com.example.data.remote.FirebaseService
 import com.example.data.remote.GeminiClient
 import com.example.firebase.MehfilRoom
+import com.example.util.UiLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+
+data class LocalizedCatalogFetchResult(
+    val localeCode: String,
+    val nativeShayaris: List<Shayari>,
+    val translatedCount: Int,
+    val remoteSyncedCount: Int,
+    val sourceLabel: String,
+    val fetchedAtMillis: Long
+)
 
 class ShayariRepository(
     private val dao: ShayariDao,
@@ -399,6 +409,47 @@ class ShayariRepository(
             Log.w("ShayariRepository", "Language catalog sync note: ${e.message}")
             0
         }
+    }
+
+    /**
+     * Queries both Firestore (when signed in) and the local Room `shayari_posts` +
+     * `content_translations` tables for the user's selected [locale] and [category],
+     * ensuring translation rows are warmed for instant trilingual rendering.
+     */
+    suspend fun fetchLocalizedShayariCatalog(
+        locale: UiLocale,
+        category: String = "all"
+    ): LocalizedCatalogFetchResult = withContext(Dispatchers.IO) {
+        val targetLangName = locale.contentLanguage.code
+        val remoteSynced = if (firebaseService.currentUser != null) {
+            syncLanguageCategorizedCatalog(preferredLang = targetLangName, category = category)
+        } else {
+            0
+        }
+
+        val nativeEntities = dao.getShayarisByLanguageAndCategoryOnce(
+            lang = targetLangName,
+            category = category
+        )
+        val nativeShayaris = nativeEntities.map { it.toDomain() }
+        if (nativeShayaris.isNotEmpty()) {
+            seedMultiLanguageTranslationsTable(nativeShayaris)
+        }
+
+        val cachedTranslations = dao.getTranslationsByLanguageOnce(locale.code)
+        val sourceLabel = if (remoteSynced > 0) {
+            "Firestore + Room DB"
+        } else {
+            "Room Local DB"
+        }
+        LocalizedCatalogFetchResult(
+            localeCode = locale.code,
+            nativeShayaris = nativeShayaris,
+            translatedCount = cachedTranslations.size,
+            remoteSyncedCount = remoteSynced,
+            sourceLabel = sourceLabel,
+            fetchedAtMillis = System.currentTimeMillis()
+        )
     }
 
     suspend fun toggleLike(shayari: Shayari): Shayari = withContext(Dispatchers.IO) {

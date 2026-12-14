@@ -393,5 +393,12 @@ service cloud.firestore {
                        isValidId(roomId) &&
                        (existing().hostUid == request.auth.uid || isAdmin());
     }
+
+    // --- BACKEND NIGHTLY REFRESHED DAILY TRENDING BATCHES (Read-Only for Signed-In Clients) ---
+    match /daily_trending_batches/{batchId} {
+      allow get: if isSignedIn() && isValidId(batchId);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
   }
 }

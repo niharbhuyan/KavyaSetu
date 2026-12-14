@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.util.AppLocaleManager
 import com.example.util.UiLocale
@@ -141,7 +142,8 @@ fun ShayariTheme(
 
     CompositionLocalProvider(
         LocalIsDarkTheme provides isNocturnal,
-        LocalUiLocale provides activeLocale
+        LocalUiLocale provides activeLocale,
+        LocalLayoutDirection provides activeLocale.layoutDirection
     ) {
         MaterialTheme(
             colorScheme = finalColorScheme,

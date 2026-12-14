@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -70,6 +71,8 @@ fun PoetrySettingsDialog(
     initialFontFamily: String,
     isDarkTheme: Boolean = true,
     onToggleTheme: () -> Unit = {},
+    onSelectUiLocale: ((com.example.util.UiLocale) -> Unit)? = null,
+    onSetAutoAdaptContent: ((Boolean) -> Unit)? = null,
     onDismiss: () -> Unit,
     onApplySettings: (fontSizeSp: Float, lineHeightMult: Float, fontFamily: String) -> Unit
 ) {
@@ -216,6 +219,11 @@ fun PoetrySettingsDialog(
                             Text(
                                 text = previewAuthor,
                                 fontSize = 12.sp,
+                                fontFamily = com.example.ui.theme.resolveScriptFontFamily(
+                                    activeUiLocale.code,
+                                    "serif",
+                                    isDisplayHeading = true
+                                ),
                                 fontWeight = FontWeight.Medium,
                                 color = AntiqueGold
                             )
@@ -236,6 +244,7 @@ fun PoetrySettingsDialog(
                         Text(
                             text = "✦ $activeScriptBadge",
                             fontSize = 10.sp,
+                            fontFamily = com.example.ui.theme.resolveScriptFontFamily(activeUiLocale.code, "sans"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -255,7 +264,7 @@ fun PoetrySettingsDialog(
                     ) {
                         Icon(Icons.Default.TextFields, contentDescription = null, tint = AntiqueGold, modifier = Modifier.size(18.dp))
                         Text(
-                            text = "Poetry Font Size",
+                            text = com.example.util.localizedStringResource(com.example.R.string.settings_font_size),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurface
@@ -290,16 +299,16 @@ fun PoetrySettingsDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
-                        "Compact" to 16f,
-                        "Standard" to 20f,
-                        "Comfortable" to 24f,
-                        "Large" to 28f
-                    ).forEach { (label, size) ->
+                        Triple(com.example.util.localizedStringResource(com.example.R.string.settings_preset_compact), 16f, "Compact"),
+                        Triple(com.example.util.localizedStringResource(com.example.R.string.settings_preset_standard), 20f, "Standard"),
+                        Triple(com.example.util.localizedStringResource(com.example.R.string.settings_preset_comfortable), 24f, "Comfortable"),
+                        Triple(com.example.util.localizedStringResource(com.example.R.string.settings_preset_large), 28f, "Large")
+                    ).forEach { (label, size, tagSuffix) ->
                         val isSelected = fontSizeSp == size
                         FilterChip(
                             selected = isSelected,
                             onClick = { fontSizeSp = size },
-                            label = { Text(label, fontSize = 11.sp) },
+                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
                                 selectedLabelColor = AntiqueGold
@@ -311,7 +320,7 @@ fun PoetrySettingsDialog(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("preset_$label")
+                                .testTag("preset_$tagSuffix")
                         )
                     }
                 }
@@ -356,12 +365,18 @@ fun PoetrySettingsDialog(
                         FilterChip(
                             selected = isLocaleSelected,
                             onClick = {
-                                com.example.util.AppLocaleManager.setUiLocale(settingsContext, localeOption)
+                                if (onSelectUiLocale != null) {
+                                    onSelectUiLocale(localeOption)
+                                } else {
+                                    com.example.util.AppLocaleManager.setUiLocale(settingsContext, localeOption)
+                                }
                             },
                             label = {
                                 Text(
                                     text = localeOption.nativeLabel,
                                     fontSize = 12.sp,
+                                    fontFamily = com.example.ui.theme.resolveScriptFontFamily(localeOption.code, "sans"),
+                                    fontWeight = if (isLocaleSelected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1
                                 )
                             },
@@ -376,6 +391,7 @@ fun PoetrySettingsDialog(
                             ),
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .testTag("settings_locale_${localeOption.code}")
                         )
                     }
@@ -403,7 +419,11 @@ fun PoetrySettingsDialog(
                     androidx.compose.material3.Switch(
                         checked = autoAdaptContent,
                         onCheckedChange = { enabled ->
-                            com.example.util.AppLocaleManager.setAutoAdaptContentToLocale(settingsContext, enabled)
+                            if (onSetAutoAdaptContent != null) {
+                                onSetAutoAdaptContent(enabled)
+                            } else {
+                                com.example.util.AppLocaleManager.setAutoAdaptContentToLocale(settingsContext, enabled)
+                            }
                         },
                         colors = androidx.compose.material3.SwitchDefaults.colors(
                             checkedThumbColor = DeepMidnight,
@@ -429,7 +449,7 @@ fun PoetrySettingsDialog(
                     ) {
                         Text(if (isDarkTheme) "🌙" else "☀️", fontSize = 16.sp)
                         Text(
-                            text = "Reading Color Theme",
+                            text = com.example.util.localizedStringResource(com.example.R.string.settings_color_theme_label),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurface
@@ -444,7 +464,12 @@ fun PoetrySettingsDialog(
                     FilterChip(
                         selected = isDarkTheme,
                         onClick = { if (!isDarkTheme) onToggleTheme() },
-                        label = { Text("🌙 Luxury Dark", fontSize = 11.sp) },
+                        label = {
+                            Text(
+                                com.example.util.localizedStringResource(com.example.R.string.settings_theme_dark),
+                                fontSize = 11.sp
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
                             selectedLabelColor = AntiqueGold
@@ -461,7 +486,12 @@ fun PoetrySettingsDialog(
                     FilterChip(
                         selected = !isDarkTheme,
                         onClick = { if (isDarkTheme) onToggleTheme() },
-                        label = { Text("☀️ Parchment Light", fontSize = 11.sp) },
+                        label = {
+                            Text(
+                                com.example.util.localizedStringResource(com.example.R.string.settings_theme_light),
+                                fontSize = 11.sp
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
                             selectedLabelColor = AntiqueGold
@@ -494,7 +524,7 @@ fun PoetrySettingsDialog(
                         Text(circadianState.activePhase.emoji, fontSize = 16.sp)
                         Column {
                             Text(
-                                text = "Circadian Sanctuary Atmosphere",
+                                text = com.example.util.localizedStringResource(com.example.R.string.settings_circadian_title),
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -514,7 +544,14 @@ fun PoetrySettingsDialog(
                                 !circadianState.autoEnabled
                             )
                         },
-                        label = { Text(if (circadianState.autoEnabled) "Auto" else "Manual", fontSize = 10.sp) },
+                        label = {
+                            Text(
+                                text = com.example.util.localizedStringResource(
+                                    if (circadianState.autoEnabled) com.example.R.string.settings_mode_auto else com.example.R.string.settings_mode_manual
+                                ),
+                                fontSize = 10.sp
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
                             selectedLabelColor = AntiqueGold
@@ -571,7 +608,7 @@ fun PoetrySettingsDialog(
                     ) {
                         Icon(Icons.Default.FormatLineSpacing, contentDescription = null, tint = AntiqueGold, modifier = Modifier.size(18.dp))
                         Text(
-                            text = "Line Height & Spacing",
+                            text = com.example.util.localizedStringResource(com.example.R.string.settings_line_spacing),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurface
@@ -584,15 +621,15 @@ fun PoetrySettingsDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
-                        "Normal" to 1.4f,
-                        "Relaxed" to 1.6f,
-                        "Spacious" to 1.9f
+                        com.example.util.localizedStringResource(com.example.R.string.settings_spacing_normal) to 1.4f,
+                        com.example.util.localizedStringResource(com.example.R.string.settings_spacing_relaxed) to 1.6f,
+                        com.example.util.localizedStringResource(com.example.R.string.settings_spacing_spacious) to 1.9f
                     ).forEach { (label, mult) ->
                         val isSelected = lineHeightMult == mult
                         FilterChip(
                             selected = isSelected,
                             onClick = { lineHeightMult = mult },
-                            label = { Text(label, fontSize = 11.sp) },
+                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
                                 selectedLabelColor = AntiqueGold
@@ -613,7 +650,7 @@ fun PoetrySettingsDialog(
                 ) {
                     Icon(Icons.Default.FormatColorText, contentDescription = null, tint = AntiqueGold, modifier = Modifier.size(18.dp))
                     Text(
-                        text = "Poetic Typography Style",
+                        text = com.example.util.localizedStringResource(com.example.R.string.settings_font_style),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurface
@@ -625,15 +662,15 @@ fun PoetrySettingsDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
-                        "serif" to "Classical Serif",
-                        "sans" to "Modern Sans",
-                        "mono" to "Monospace"
+                        "serif" to com.example.util.localizedStringResource(com.example.R.string.settings_style_serif),
+                        "sans" to com.example.util.localizedStringResource(com.example.R.string.settings_style_sans),
+                        "mono" to com.example.util.localizedStringResource(com.example.R.string.settings_style_mono)
                     ).forEach { (familyKey, label) ->
                         val isSelected = fontFamilyType == familyKey
                         FilterChip(
                             selected = isSelected,
                             onClick = { fontFamilyType = familyKey },
-                            label = { Text(label, fontSize = 11.sp) },
+                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = AntiqueGold.copy(alpha = 0.25f),
                                 selectedLabelColor = AntiqueGold
@@ -660,7 +697,7 @@ fun PoetrySettingsDialog(
                     ) {
                         Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Reset", fontSize = 12.sp)
+                        Text(com.example.util.localizedStringResource(com.example.R.string.settings_reset), fontSize = 12.sp)
                     }
 
                     Spacer(modifier = Modifier.weight(1f))
@@ -669,7 +706,7 @@ fun PoetrySettingsDialog(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Cancel")
+                        Text(com.example.util.localizedStringResource(com.example.R.string.action_cancel))
                     }
 
                     Button(
@@ -683,7 +720,11 @@ fun PoetrySettingsDialog(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, tint = DeepMidnight, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Apply", color = DeepMidnight, fontWeight = FontWeight.Bold)
+                        Text(
+                            com.example.util.localizedStringResource(com.example.R.string.settings_apply),
+                            color = DeepMidnight,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

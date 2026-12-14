@@ -1734,16 +1734,16 @@
         <polyline points="9 12 11 14 15 10"></polyline>
       </svg>
       <div>
-        <strong style="font-size: 14px; color: #3fb950;">✅ Google Play Upload Key Registered & Verified:</strong>
-        <div style="margin-top: 4px; font-size: 13px;">Your Google Play Console expects upload key fingerprint:</div>
+        <strong style="font-size: 14px; color: #3fb950;">✅ New Google Play Upload Key &amp; Signed AAB Ready:</strong>
+        <div style="margin-top: 4px; font-size: 13px;">Active upload key fingerprint for Google Play App Signing Reset:</div>
         <div class="cert-fingerprint" style="color: #3fb950; font-weight: 700; background: rgba(0,0,0,0.4); padding: 6px 10px; border-radius: 6px; margin: 4px 0;">
-          SHA1: B0:BE:79:11:81:49:33:29:81:F0:AA:96:AC:68:0C:54:23:AA:EA:F8
+          SHA1: A3:76:00:DA:E3:2E:55:7B:B2:E1:81:F6:A9:3C:8A:69:AF:23:99:92
         </div>
         <div style="font-size: 13px; color: #f0f6fc; margin-top: 8px; background: rgba(239, 68, 68, 0.15); padding: 12px 14px; border-radius: 8px; border-left: 4px solid #ef4444; line-height: 1.6;">
-          <strong style="color: #f87171;">⚠️ IMPORTANT INSTRUCTIONS FOR PHONE UPLOAD:</strong><br>
-          1. In Google Play Console: tap <strong style="color: #fbbf24;">"Discard draft release"</strong> at top-right to clear the failed error state.<br>
+          <strong style="color: #f87171;">⚠️ IMPORTANT INSTRUCTIONS FOR GOOGLE PLAY UPLOAD:</strong><br>
+          1. In Google Play Console: go to <strong>Setup → App integrity → App signing → Request upload key reset</strong> and upload <strong style="color: #4ade80;">release_upload_certificate.pem</strong>.<br>
           2. Tap the <strong>Green Download Button</strong> below. If Chrome displays <em>"File might be harmful"</em>, tap <strong>"Download anyway"</strong>.<br>
-          3. <span style="color: #fbbf24;">⚠️ DO NOT use AI Studio's top menu "Export AAB"</span> — that button signs with AI Studio's generic test key (96:56:AE:2A...). You must download the verified Play-compliant bundle (16.85 MB) directly from this page!<br>
+          3. <span style="color: #fbbf24;">⚠️ DO NOT use AI Studio's top menu "Export AAB"</span> — that button signs with AI Studio's generic key. Download the Play-signed bundle (15.86 MB) directly from this page!<br>
           4. When selecting the file in Play Console, choose <strong style="color: #4ade80;">KavyaSetu-RELEASE-V16-4K-LATEST.aab</strong>.
         </div>
       </div>
@@ -1757,7 +1757,7 @@
         data-version="v1.6.0"
         data-version-code="16"
         data-file-name="KavyaSetu-RELEASE-V16-4K-LATEST.aab"
-        data-size-mb="16.85"
+        data-size-mb="15.86"
         data-channel="resilient_primary"
         class="btn-download"
         style="border: none; cursor: pointer; width: 100%;">
@@ -1766,7 +1766,7 @@
           <polyline points="7 10 12 15 17 10"></polyline>
           <line x1="12" y1="15" x2="12" y2="3"></line>
         </svg>
-        <span id="download-btn-text">Download KavyaSetu-RELEASE-V16-4K-LATEST.aab (16.85 MB)</span>
+        <span id="download-btn-text">Download KavyaSetu-RELEASE-V16-4K-LATEST.aab (15.86 MB)</span>
       </button>
 
       <!-- DOWNLOAD PROGRESS BAR -->
@@ -1778,7 +1778,7 @@
         <div style="background: rgba(255,255,255,0.1); border-radius: 9999px; height: 8px; overflow: hidden; position: relative;">
           <div id="dl-progress-bar" style="background: linear-gradient(90deg, #10b981, #3b82f6); width: 0%; height: 100%; transition: width 0.15s ease;"></div>
         </div>
-        <div id="dl-bytes-label" style="font-size: 11px; color: #8b949e; margin-top: 4px;">0 MB / 16.85 MB</div>
+        <div id="dl-bytes-label" style="font-size: 11px; color: #8b949e; margin-top: 4px;">0 MB / 15.86 MB</div>
       </div>
 
       <!-- SOCIAL SHARE BUTTON (WEB SHARE API) -->
@@ -1800,7 +1800,7 @@
           data-version="v1.6.0"
           data-version-code="16"
           data-file-name="KavyaSetu-RELEASE-V16-4K-LATEST.aab"
-          data-size-mb="16.85"
+          data-size-mb="15.86"
           data-channel="direct_link"
           class="btn-secondary"
           style="flex: 1; text-align: center; justify-content: center;">
@@ -1818,6 +1818,12 @@
           style="flex: 1; text-align: center; justify-content: center; border-color: rgba(46, 160, 67, 0.4);">
           🛡️ Upload Key Cert (.pem)
         </a>
+        <a href="/release-upload-key.jks"
+          download="release-upload-key.jks"
+          class="btn-secondary"
+          style="flex: 1; text-align: center; justify-content: center; border-color: rgba(245, 158, 11, 0.45);">
+          🔑 Download Keystore (.jks)
+        </a>
       </div>
 
       <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
@@ -1828,7 +1834,7 @@
           data-version="v1.6.0"
           data-version-code="16"
           data-file-name="KavyaSetu-RELEASE-V16-4K-LATEST.aab"
-          data-size-mb="16.85"
+          data-size-mb="15.86"
           data-channel="direct_new_tab"
           class="btn-secondary"
           style="flex: 1; text-align: center; justify-content: center;">
@@ -1845,7 +1851,7 @@
           data-version="v1.6.0"
           data-version-code="16"
           data-file-name="app-release.aab"
-          data-size-mb="16.85"
+          data-size-mb="15.86"
           data-channel="direct_mirror"
           class="btn-secondary"
           style="flex: 1; text-align: center; justify-content: center;">
@@ -1900,11 +1906,11 @@
             <span class="sparkline-footer-item" data-spark-idx="2">v1.2.0 (25.3M)</span>
             <span class="sparkline-footer-item" data-spark-idx="4">v1.2.4 (17.7M)</span>
             <span class="sparkline-footer-item" data-spark-idx="6">v1.5.0 (15.8M)</span>
-            <span class="sparkline-footer-item sparkline-current" data-spark-idx="7">v1.6.0 (16.8M) ★</span>
+            <span class="sparkline-footer-item sparkline-current" data-spark-idx="7">v1.6.0 (15.9M) ★</span>
           </div>
           <div id="sparkline-breakdown-drawer" class="spark-breakdown-drawer" aria-live="polite">
             <div class="spark-bd-header">
-              <strong id="spark-bd-title" style="color: #58a6ff;">v1.6.0 (Code 16) • 16.85 MB Breakdown</strong>
+              <strong id="spark-bd-title" style="color: #58a6ff;">v1.6.0 (Code 16) • 15.86 MB Breakdown</strong>
               <span id="spark-bd-delta" style="color: #3fb950;">Tap chart dots to inspect</span>
             </div>
             <div class="spark-bd-stacked" id="spark-bd-stacked"></div>
@@ -1930,7 +1936,7 @@
       </div>
       <div class="info-item">
         <div class="info-label">Signing Key Certificate</div>
-        <div class="info-val">Play Matched (B0:BE:79:11...EA:F8)</div>
+        <div class="info-val">New Key (A3:76:00:DA...99:92)</div>
       </div>
     </div>
 
@@ -1945,7 +1951,7 @@
           <span id="copy-text">Copy SHA-256</span>
         </button>
       </div>
-      <div id="checksum-val" class="checksum-value">2846f58b999cd7758717ad6fdeb1d70c0e657c2b7e766fe55f93a72e213c08a4</div>
+      <div id="checksum-val" class="checksum-value">748ff10adb2a27f68548448e9a8a9622362044eefc48ce890785db85ebb52ada</div>
 
       <div class="verify-section">
         <label for="verify-input" class="verify-label">Verify Checksum Integrity</label>
@@ -2043,9 +2049,9 @@
                   <span style="font-size: 11px; color: #8b949e;">(Build 16)</span>
                 </div>
               </td>
-              <td class="date-cell">2026-12-08 (Latest)</td>
+              <td class="date-cell">2026-12-14 (Latest)</td>
               <td>
-                <span class="size-cell" style="color: #3fb950;">16.85 MB</span>
+                <span class="size-cell" style="color: #3fb950;">15.86 MB</span>
                 <span class="delta-badge delta-down">Play Signed</span>
               </td>
               <td>
@@ -2057,7 +2063,7 @@
                 </span>
               </td>
               <td style="color: #f0f6fc; font-size: 12px;">
-                Smart Circadian Themes, Sher Rhyme Coach, Tap-to-Define Lexicon, Recitation Mixer, Daily Challenges, Chain Ghazals &amp; Play-compliant B0:BE signing
+                Smart Circadian Themes, Multilingual Localization (EN/HI/OR), Daily Morning Worker &amp; FCM, Signed with New Key (A3:76:00:DA)
               </td>
               <td>
                 <a href="/KavyaSetu-RELEASE-V16-4K-LATEST.aab"
@@ -2066,7 +2072,7 @@
                   data-version="v1.6.0"
                   data-version-code="16"
                   data-file-name="KavyaSetu-RELEASE-V16-4K-LATEST.aab"
-                  data-size-mb="16.85"
+                  data-size-mb="15.86"
                   data-channel="version_history_table"
                   class="action-btn-sm primary">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -2624,10 +2630,10 @@
         },
         {
           version: "v1.6.0",
-          size: 16.85,
+          size: 15.86,
           code: 16,
-          note: "Smart Circadian Sanctuary Themes, Sher Rhyme Coach, Tap-to-Define Poetic Lexicon, Recitation Mixer, Daily Challenge, Chain Ghazals & Play-signed v1.6.0.",
-          breakdown: { dex: 4.5, res: 6.1, assets: 3.7, libs: 2.55 }
+          note: "Multilingual EN/HI/OR system, Morning Trending Worker & FCM, signed with new upload key (A3:76:00:DA).",
+          breakdown: { dex: 4.3, res: 5.7, assets: 3.4, libs: 2.46 }
         }
       ];
 
@@ -3311,7 +3317,7 @@
       const versionCode = btn.dataset.versionCode || '16';
       const fileName = btn.dataset.fileName || 'KavyaSetu-RELEASE-V16-4K-LATEST.aab';
       const channel = btn.dataset.channel || 'resilient_primary';
-      const sizeMb = parseFloat(btn.dataset.sizeMb || '16.85') || 16.85;
+      const sizeMb = parseFloat(btn.dataset.sizeMb || '15.86') || 15.86;
       const fileUrl = '/' + fileName;
       const resolvedUrl = new URL(fileUrl, window.location.origin).href;
 
@@ -3775,7 +3781,10 @@
           data-file-name="release_upload_certificate.pem"
           data-size-mb="0.01"
           data-channel="upload_cert_footer"
-          style="display: inline-block; background: #4CAF50; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 1. Active Release AAB Key: release_upload_certificate.pem (SHA-1: B0:BE:79:11...EA:F8)</a>
+          style="display: inline-block; background: #4CAF50; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 1. Active Release AAB Key (.pem): release_upload_certificate.pem (SHA-1: A3:76:00:DA...99:92)</a>
+        <a href="/release-upload-key.jks"
+          download="release-upload-key.jks"
+          style="display: inline-block; background: #d97706; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">🔑 2. Permanent Upload Keystore (.jks): release-upload-key.jks</a>
         <a href="/upload_cert.pem"
           download="upload_cert.pem"
           data-ga-download="true"
@@ -3784,7 +3793,7 @@
           data-file-name="upload_cert.pem"
           data-size-mb="0.01"
           data-channel="upload_cert_v1_footer"
-          style="display: inline-block; background: #2563eb; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 2. Original Version 1 Key: upload_cert.pem (SHA-1: 69:45:7E:CE...29:0C)</a>
+          style="display: inline-block; background: #2563eb; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 3. Original Version 1 Key: upload_cert.pem (SHA-1: 69:45:7E:CE...29:0C)</a>
         <a href="/aistudio_signing_certificate.pem"
           download="aistudio_signing_certificate.pem"
           data-ga-download="true"
@@ -3793,12 +3802,12 @@
           data-file-name="aistudio_signing_certificate.pem"
           data-size-mb="0.01"
           data-channel="upload_cert_aistudio_footer"
-          style="display: inline-block; background: #475569; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 3. AI Studio Default Key: aistudio_signing_certificate.pem (SHA-1: B4:16:AE:CC...B0:3F)</a>
+          style="display: inline-block; background: #475569; color: white; padding: 12px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;">⬇️ 4. AI Studio Default Key: aistudio_signing_certificate.pem (SHA-1: B4:16:AE:CC...B0:3F)</a>
       </div>
       <div style="margin-top: 15px; font-size: 13px; color: #bbb; line-height: 1.6;">
         <b>Active Bundle Upload Key (release_upload_certificate.pem):</b><br/>
-        SHA-1: <code>B0:BE:79:11:81:49:33:29:81:F0:AA:96:AC:68:0C:54:23:AA:EA:F8</code><br/>
-        SHA-256: <code>45:E1:95:9F:73:ED:4D:A5:69:3F:B2:70:78:EC:08:3D:DD:84:95:2D:B7:A2:1A:94:44:3F:0B:D7:22:21:DA:D0</code><br/>
+        SHA-1: <code>A3:76:00:DA:E3:2E:55:7B:B2:E1:81:F6:A9:3C:8A:69:AF:23:99:92</code><br/>
+        SHA-256: <code>CD:EB:32:05:8E:C6:51:0B:C2:10:02:72:28:D7:B4:02:B5:24:DC:5F:D1:C7:4F:1E:AF:00:40:E0:7D:EC:A4:70</code><br/>
         <b>Original Version 1 Key (upload_cert.pem):</b><br/>
         SHA-1: <code>69:45:7E:CE:54:34:DF:75:8D:90:27:D7:4E:78:CF:A4:1A:AF:29:0C</code>
       </div>

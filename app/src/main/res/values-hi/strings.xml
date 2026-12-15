@@ -234,4 +234,18 @@
     <string name="fcm_community_updates_sub">घराना क्लब विषय, दैनिक चुनौती और उत्सव सूचनाएँ</string>
     <string name="fcm_test_community_push">समुदाय अपडेट पुश भेजें</string>
     <string name="fcm_test_reminder_push">दैनिक काव्य रिमाइंडर भेजें</string>
+    <!-- Feed Poetry Card Swipe Actions -->
+    <string name="swipe_hint_bar">दाएँ स्वाइप: पसंद / शेयर  •  बाएँ स्वाइप: सहेजें / छिपाएँ</string>
+    <string name="swipe_restore_hidden">वापस लाएँ (%1$d)</string>
+    <string name="swipe_action_like">पसंद</string>
+    <string name="swipe_action_unlike">पसंद हटाएँ</string>
+    <string name="swipe_action_liked">पसंद किया</string>
+    <string name="swipe_action_release_like">छोड़ें: पसंद करें</string>
+    <string name="swipe_action_release_share">छोड़ें: शेयर करें</string>
+    <string name="swipe_action_save">सहेजें</string>
+    <string name="swipe_action_saved">सहेजा गया</string>
+    <string name="swipe_action_remove_save">हटाएँ</string>
+    <string name="swipe_action_release_save">छोड़ें: सहेजें</string>
+    <string name="swipe_action_release_hide">छोड़ें: छिपाएँ</string>
+    <string name="swipe_action_undo">पूर्ववत</string>
 </resources>

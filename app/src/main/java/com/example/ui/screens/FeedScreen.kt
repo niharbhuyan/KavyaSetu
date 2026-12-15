@@ -156,6 +156,10 @@ fun FeedScreen(
     var cardStudioShayari by remember { mutableStateOf<Shayari?>(null) }
     var mushairaStudioShayari by remember { mutableStateOf<Shayari?>(null) }
     var categorizeShayari by remember { mutableStateOf<Shayari?>(null) }
+    var dismissedShayariIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val visibleFeedShayaris = remember(shayaris, dismissedShayariIds) {
+        if (dismissedShayariIds.isEmpty()) shayaris else shayaris.filterNot { it.id in dismissedShayariIds }
+    }
     val ambientPlayer = remember { AmbientSoundscapePlayer() }
 
     var showVirtualMehfil by remember { mutableStateOf(false) }
@@ -2606,16 +2610,26 @@ fun FeedScreen(
                 }
             }
 
-            // Gesture Cue Pill for Feed Swipe Actions
-            if (shayaris.isNotEmpty()) {
+            // Gesture Cue Pill for Feed Swipe Actions + Hidden Card Restore
+            if (visibleFeedShayaris.isNotEmpty() || dismissedShayariIds.isNotEmpty()) {
                 item(key = "feed_swipe_hint_pill") {
-                    com.example.ui.components.FeedSwipeGestureHintPill()
+                    com.example.ui.components.FeedSwipeGestureHintPill(
+                        hiddenCount = dismissedShayariIds.size,
+                        onRestoreHidden = {
+                            val restoredCount = dismissedShayariIds.size
+                            dismissedShayariIds = emptySet()
+                            viewModel.showToast(
+                                message = "Restored $restoredCount hidden verse${if (restoredCount == 1) "" else "s"}",
+                                tone = com.example.ui.components.KavyaToastTone.SUCCESS
+                            )
+                        }
+                    )
                 }
             }
 
-            // 7. Shayari Folio Cards List (with Spring-Based Staggered Entry, Swipe Gestures & Placement Animations)
+            // 7. Shayari Folio Cards List (with Spring Enter/Exit, Two-Stage Swipe Actions & Placement Animations)
             itemsIndexed(
-                items = shayaris,
+                items = visibleFeedShayaris,
                 key = { _, item -> item.id }
             ) { index, shayari ->
                 val cardTranslations = cachedTranslationsMap[shayari.id].orEmpty()
@@ -2626,9 +2640,13 @@ fun FeedScreen(
                 val filterStaggerKey = remember(selectedLanguage, selectedCategory, selectedEmotion, activeUiLocale) {
                     "${selectedLanguage.code}_${selectedCategory.id}_${selectedEmotion?.code ?: "all"}_${activeUiLocale.code}"
                 }
+                val undoLabel = com.example.util.localizedStringResource(R.string.swipe_action_undo)
                 Column(
                     modifier = Modifier.animateItem(
-                        fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        fadeInSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
                         placementSpec = spring(
                             dampingRatio = Spring.DampingRatioLowBouncy,
                             stiffness = Spring.StiffnessMediumLow
@@ -2653,6 +2671,41 @@ fun FeedScreen(
                             viewModel.showToast(
                                 message = if (shayari.isSaved) "Removed from Vault" else "🔖 Saved verse to Vault",
                                 tone = com.example.ui.components.KavyaToastTone.INFO
+                            )
+                        },
+                        onSwipeShare = {
+                            val shareText = buildString {
+                                append(shayari.lines)
+                                append("\n\n— ")
+                                append(shayari.author)
+                                append("\nShared via Kavya Setu")
+                            }
+                            val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                            }
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent.createChooser(shareIntent, "Share Verse")
+                                )
+                            }
+                            viewModel.showToast(
+                                message = "↗ Sharing verse by ${shayari.author}",
+                                tone = com.example.ui.components.KavyaToastTone.SUCCESS
+                            )
+                        },
+                        onSwipeDismiss = {
+                            dismissedShayariIds = dismissedShayariIds + shayari.id
+                            viewModel.showToast(
+                                message = "Hidden verse by ${shayari.author}",
+                                subtitle = "Tap Undo to bring it back to your feed",
+                                tone = com.example.ui.components.KavyaToastTone.INFO,
+                                primaryAction = com.example.ui.components.KavyaToastAction(
+                                    label = undoLabel,
+                                    onClick = {
+                                        dismissedShayariIds = dismissedShayariIds - shayari.id
+                                    }
+                                )
                             )
                         }
                     ) {
@@ -2713,9 +2766,33 @@ fun FeedScreen(
             }
         }
 
-        // Smooth Scroll-to-Top Pill
+        // Smooth Spring Scroll-to-Top Pill
         androidx.compose.animation.AnimatedVisibility(
             visible = showScrollToTop,
+            enter = androidx.compose.animation.fadeIn(spring(stiffness = Spring.StiffnessMedium)) +
+                androidx.compose.animation.slideInVertically(
+                    initialOffsetY = { -it },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                ) +
+                androidx.compose.animation.scaleIn(
+                    initialScale = 0.85f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                ),
+            exit = androidx.compose.animation.fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
+                androidx.compose.animation.slideOutVertically(
+                    targetOffsetY = { -it },
+                    animationSpec = spring(stiffness = Spring.StiffnessMedium)
+                ) +
+                androidx.compose.animation.scaleOut(
+                    targetScale = 0.85f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMedium)
+                ),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 10.dp)

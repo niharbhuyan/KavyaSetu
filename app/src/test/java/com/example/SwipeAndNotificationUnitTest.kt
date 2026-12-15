@@ -200,4 +200,60 @@ class SwipeAndNotificationUnitTest {
         assertFalse(com.example.ads.AdMobManager.shouldUseNativeAdsSdk(isEmulator = true, isRobolectric = false))
         assertFalse(com.example.ads.AdMobManager.shouldUseNativeAdsSdk(isEmulator = false, isRobolectric = true))
     }
+
+    @Test
+    fun twoStageSwipeSpringStateAndVelocityReleaseActions() {
+        val primary = 84f
+        val deep = 164f
+        val max = 216f
+
+        val idle = com.example.ui.components.resolvePoetrySwipeSpringState(0f, primary, deep, max)
+        assertEquals(com.example.ui.components.PoetrySwipeStage.IDLE, idle.stage)
+        assertEquals(1f, idle.dragScale, 0.0001f)
+
+        val preview = com.example.ui.components.resolvePoetrySwipeSpringState(42f, primary, deep, max)
+        assertEquals(com.example.ui.components.PoetrySwipeStage.PREVIEW, preview.stage)
+        assertEquals(0.5f, preview.progress, 0.0001f)
+        assertEquals(0f, preview.deepProgress, 0.0001f)
+
+        val primaryRight = com.example.ui.components.resolvePoetrySwipeSpringState(100f, primary, deep, max)
+        assertEquals(com.example.ui.components.PoetrySwipeStage.PRIMARY_READY, primaryRight.stage)
+        assertEquals(1f, primaryRight.progress, 0.0001f)
+        assertTrue(primaryRight.deepProgress > 0f && primaryRight.deepProgress < 1f)
+
+        val deepLeft = com.example.ui.components.resolvePoetrySwipeSpringState(-180f, primary, deep, max)
+        assertEquals(com.example.ui.components.PoetrySwipeStage.DEEP_READY, deepLeft.stage)
+        assertEquals(1f, deepLeft.deepProgress, 0.0001f)
+        assertTrue(deepLeft.dragScale < 0.98f)
+
+        // Release evaluation: Primary, Deep, and Velocity-based quick flicks
+        assertEquals(
+            com.example.ui.components.PoetrySwipeAction.NONE,
+            com.example.ui.components.evaluateSwipeReleaseAction(20f, 100f, primary, deep)
+        )
+        assertEquals(
+            com.example.ui.components.PoetrySwipeAction.LIKE,
+            com.example.ui.components.evaluateSwipeReleaseAction(95f, 0f, primary, deep)
+        )
+        assertEquals(
+            com.example.ui.components.PoetrySwipeAction.LIKE,
+            com.example.ui.components.evaluateSwipeReleaseAction(40f, 1100f, primary, deep)
+        )
+        assertEquals(
+            com.example.ui.components.PoetrySwipeAction.SHARE,
+            com.example.ui.components.evaluateSwipeReleaseAction(175f, 0f, primary, deep)
+        )
+        assertEquals(
+            com.example.ui.components.PoetrySwipeAction.SAVE,
+            com.example.ui.components.evaluateSwipeReleaseAction(-95f, 0f, primary, deep)
+        )
+        assertEquals(
+            com.example.ui.components.PoetrySwipeAction.SAVE,
+            com.example.ui.components.evaluateSwipeReleaseAction(-40f, -1100f, primary, deep)
+        )
+        assertEquals(
+            com.example.ui.components.PoetrySwipeAction.DISMISS,
+            com.example.ui.components.evaluateSwipeReleaseAction(-175f, 0f, primary, deep)
+        )
+    }
 }

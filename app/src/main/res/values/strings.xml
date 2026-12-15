@@ -236,4 +236,18 @@
     <string name="fcm_community_updates_sub">Gharana prompts, daily challenges, and Utsav cultural digests</string>
     <string name="fcm_test_community_push">Send Community Digest Push</string>
     <string name="fcm_test_reminder_push">Send Daily Poetry Reminder</string>
+    <!-- Feed Poetry Card Swipe Actions -->
+    <string name="swipe_hint_bar">Swipe Right: Like / Share  •  Swipe Left: Save / Hide</string>
+    <string name="swipe_restore_hidden">Restore (%1$d)</string>
+    <string name="swipe_action_like">Like</string>
+    <string name="swipe_action_unlike">Unlike</string>
+    <string name="swipe_action_liked">Liked</string>
+    <string name="swipe_action_release_like">Release to Like</string>
+    <string name="swipe_action_release_share">Release to Share</string>
+    <string name="swipe_action_save">Save</string>
+    <string name="swipe_action_saved">Saved</string>
+    <string name="swipe_action_remove_save">Remove Save</string>
+    <string name="swipe_action_release_save">Release to Save</string>
+    <string name="swipe_action_release_hide">Release to Hide</string>
+    <string name="swipe_action_undo">Undo</string>
 </resources>

@@ -234,4 +234,18 @@
     <string name="fcm_community_updates_sub">ଘରାନା ବିଷୟ, ଦୈନିକ ଚ୍ୟାଲେଞ୍ଜ ଓ ଉତ୍ସବ ସୂଚନା</string>
     <string name="fcm_test_community_push">ସମ୍ପ୍ରଦାୟ ଅପଡେଟ୍ ପୁଶ୍ ପଠାନ୍ତୁ</string>
     <string name="fcm_test_reminder_push">ଦୈନିକ କବିତା ରିମାଇଣ୍ଡର ପଠାନ୍ତୁ</string>
+    <!-- Feed Poetry Card Swipe Actions -->
+    <string name="swipe_hint_bar">ଡାହାଣ ସ୍ୱାଇପ୍: ପସନ୍ଦ / ସେୟାର  •  ବାମ ସ୍ୱାଇପ୍: ସଞ୍ଚୟ / ଲୁଚାନ୍ତୁ</string>
+    <string name="swipe_restore_hidden">ଫେରାନ୍ତୁ (%1$d)</string>
+    <string name="swipe_action_like">ପସନ୍ଦ</string>
+    <string name="swipe_action_unlike">ପସନ୍ଦ ହଟାନ୍ତୁ</string>
+    <string name="swipe_action_liked">ପସନ୍ଦିତ</string>
+    <string name="swipe_action_release_like">ଛାଡ଼ନ୍ତୁ: ପସନ୍ଦ</string>
+    <string name="swipe_action_release_share">ଛାଡ଼ନ୍ତୁ: ସେୟାର</string>
+    <string name="swipe_action_save">ସଞ୍ଚୟ</string>
+    <string name="swipe_action_saved">ସଞ୍ଚିତ</string>
+    <string name="swipe_action_remove_save">ସଞ୍ଚୟ ହଟାନ୍ତୁ</string>
+    <string name="swipe_action_release_save">ଛାଡ଼ନ୍ତୁ: ସଞ୍ଚୟ</string>
+    <string name="swipe_action_release_hide">ଛାଡ଼ନ୍ତୁ: ଲୁଚାନ୍ତୁ</string>
+    <string name="swipe_action_undo">ପୂର୍ବବତ୍</string>
 </resources>

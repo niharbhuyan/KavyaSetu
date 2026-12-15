@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
@@ -121,6 +122,7 @@ fun ExploreScreen(
     var categorizeShayari by remember { mutableStateOf<Shayari?>(null) }
     var showKaviDarbar by remember { mutableStateOf(false) }
     var showKavyaJugalbandi by remember { mutableStateOf(false) }
+    var showVoiceSearch by remember { mutableStateOf(false) }
     var jugalbandiPersona by remember { mutableStateOf("Mirza Ghalib") }
     var jugalbandiLang by remember { mutableStateOf("hindi") }
     val focusManager = LocalFocusManager.current
@@ -181,6 +183,20 @@ fun ExploreScreen(
         )
     }
 
+    if (showVoiceSearch) {
+        com.example.ui.components.VoiceSearchDialog(
+            shayariPool = shayaris,
+            audioReciter = audioReciter,
+            onSelectAndOpen = { chosen ->
+                showVoiceSearch = false
+                viewModel.onSearchQueryChanged(chosen.author)
+                viewModel.openShayariDetail(chosen)
+                audioReciter.speak(chosen.lines, chosen.language)
+            },
+            onDismiss = { showVoiceSearch = false }
+        )
+    }
+
     val isFilterActive = searchQuery.isNotBlank() ||
             selectedSearchPoet != null ||
             selectedSearchLanguage != "all" ||
@@ -223,14 +239,26 @@ fun ExploreScreen(
                         )
                     },
                     trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
-                                onClick = {
-                                    viewModel.onSearchQueryChanged("")
-                                },
-                                modifier = Modifier.testTag("clear_search_query_btn")
+                                onClick = { showVoiceSearch = true },
+                                modifier = Modifier.testTag("explore_voice_search_btn")
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear Search", tint = VelvetRose)
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = "Voice Search",
+                                    tint = AntiqueGold
+                                )
+                            }
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        viewModel.onSearchQueryChanged("")
+                                    },
+                                    modifier = Modifier.testTag("clear_search_query_btn")
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear Search", tint = VelvetRose)
+                                }
                             }
                         }
                     },

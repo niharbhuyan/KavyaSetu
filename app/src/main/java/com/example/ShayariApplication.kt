@@ -43,12 +43,20 @@ class ShayariApplication : Application() {
 
         // Initialize feature managers defensively
         runCatching { com.example.data.local.PoeticStreakManager.initialize(this) }
-        runCatching { com.example.notification.StreakReminderScheduler.scheduleDailyReminder(this) }
+        runCatching {
+            if (com.example.notification.ShayariFirebaseMessagingService.isDailyRemindersEnabled(this) &&
+                com.example.data.local.PoeticStreakManager.isReminderEnabled(this)
+            ) {
+                com.example.notification.StreakReminderScheduler.scheduleDailyReminder(this)
+            }
+        }
+        runCatching { com.example.notification.CommunityUpdateScheduler.scheduleCommunityDigest(this) }
         runCatching { com.example.data.local.TakhallusSealManager.initialize(this) }
         runCatching { com.example.data.local.TarhiMushairaManager.initialize(this) }
         runCatching { com.example.data.local.RiyazJournalManager.initialize(this) }
         runCatching { com.example.data.local.RaatMehfilManager.initialize(this) }
         runCatching { com.example.data.model.FollowedPoetsManager.initialize(this) }
+        runCatching { com.example.sync.AutoFeaturesSyncManager.initialize(this) }
 
         database = AppDatabase.getDatabase(this)
         firebaseService = FirebaseService(this)
@@ -65,6 +73,11 @@ class ShayariApplication : Application() {
                     forceRefresh = false
                 )
                 com.example.data.repository.ShayariOfTheDayManager.resolveDailyPick(this@ShayariApplication, database)
+                com.example.sync.AutoFeaturesSyncManager.syncAll(
+                    context = this@ShayariApplication,
+                    database = database,
+                    force = false
+                )
             }.onFailure { e ->
                 Log.w(TAG, "Background seed initialization note: ${e.message}")
             }

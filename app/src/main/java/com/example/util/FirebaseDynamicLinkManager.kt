@@ -215,6 +215,34 @@ object FirebaseDynamicLinkManager {
     }
 
     /**
+     * Extracts an encoded Time-Locked Poetic Letter ("Khat") payload from incoming deep links.
+     */
+    fun extractKhatPayload(intent: Intent?): String? {
+        val uri = intent?.data ?: return null
+        val nestedLink = uri.getQueryParameter("link")
+        if (!nestedLink.isNullOrBlank()) {
+            runCatching {
+                Uri.parse(nestedLink).getQueryParameter("khat")
+            }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return uri.getQueryParameter("khat")?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * Extracts an encoded Paired Jawab-Nama couplet payload from incoming deep links.
+     */
+    fun extractJawabPayload(intent: Intent?): String? {
+        val uri = intent?.data ?: return null
+        val nestedLink = uri.getQueryParameter("link")
+        if (!nestedLink.isNullOrBlank()) {
+            runCatching {
+                Uri.parse(nestedLink).getQueryParameter("jawab")
+            }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return uri.getQueryParameter("jawab")?.takeIf { it.isNotBlank() }
+    }
+
+    /**
      * Shares a poem with its generated Firebase Dynamic Link via the standard Android share sheet.
      */
     fun sharePoemWithDynamicLink(

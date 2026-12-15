@@ -149,6 +149,8 @@ object HourlySyncManager {
                 database = database,
                 force = false
             )
+            com.example.sync.AutoFeaturesSyncManager.initialize(context)
+            com.example.sync.AutoFeaturesSyncManager.syncAll(context, database, force = false)
             Log.d(TAG, "Feature state refreshed (ritu=${currentRitu.id}, autoWallpaperSet=$wallpaperSet)")
         } catch (e: Exception) {
             Log.w(TAG, "Feature state refresh error: ${e.message}")

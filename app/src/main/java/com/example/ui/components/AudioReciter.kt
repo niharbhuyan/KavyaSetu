@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,16 @@ class AudioReciter(context: Context) : TextToSpeech.OnInitListener {
     private val _sleepTimerMinutesRemaining = MutableStateFlow<Int?>(null)
     val sleepTimerMinutesRemaining: StateFlow<Int?> = _sleepTimerMinutesRemaining.asStateFlow()
 
+    private val _isSpeaking = MutableStateFlow(false)
+    val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
+
+    private val _activeWordIndex = MutableStateFlow(-1)
+    val activeWordIndex: StateFlow<Int> = _activeWordIndex.asStateFlow()
+
     private var sleepTimerJob: Job? = null
+    private var karaokeFallbackJob: Job? = null
+    private var activeWordsList: List<String> = emptyList()
+    private var wordRanges: List<IntRange> = emptyList()
     private val timerScope = CoroutineScope(Dispatchers.Main)
 
     override fun onInit(status: Int) {
@@ -37,6 +47,35 @@ class AudioReciter(context: Context) : TextToSpeech.OnInitListener {
             isReady = true
             tts?.setPitch(_pitch.value)
             tts?.setSpeechRate(_speechRate.value)
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    _isSpeaking.value = true
+                }
+
+                override fun onDone(utteranceId: String?) {
+                    _isSpeaking.value = false
+                    _activeWordIndex.value = -1
+                    karaokeFallbackJob?.cancel()
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    _isSpeaking.value = false
+                    _activeWordIndex.value = -1
+                    karaokeFallbackJob?.cancel()
+                }
+
+                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                    if (wordRanges.isEmpty()) return
+                    val matchedIdx = wordRanges.indexOfFirst { range ->
+                        start in range || end in range
+                    }
+                    if (matchedIdx >= 0) {
+                        karaokeFallbackJob?.cancel()
+                        _activeWordIndex.value = matchedIdx
+                    }
+                }
+            })
         } else {
             Log.w("AudioReciter", "TTS init failed with status: $status")
         }
@@ -84,6 +123,35 @@ class AudioReciter(context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun speak(text: String, languageCode: String) {
+        speakWithKaraoke(text, languageCode)
+    }
+
+    fun speakWithKaraoke(text: String, languageCode: String) {
+        karaokeFallbackJob?.cancel()
+        val computedRanges = mutableListOf<IntRange>()
+        val computedWords = mutableListOf<String>()
+        Regex("\\S+").findAll(text).forEach { m ->
+            computedWords.add(m.value)
+            computedRanges.add(m.range)
+        }
+        activeWordsList = computedWords
+        wordRanges = computedRanges
+        _activeWordIndex.value = if (computedWords.isNotEmpty()) 0 else -1
+        _isSpeaking.value = computedWords.isNotEmpty()
+
+        // Smooth cadence fallback so karaoke works seamlessly across all TTS engines
+        if (computedWords.isNotEmpty()) {
+            val msPerWord = (460f / _speechRate.value.coerceAtLeast(0.5f)).toLong().coerceIn(220L, 760L)
+            karaokeFallbackJob = timerScope.launch {
+                for (idx in computedWords.indices) {
+                    _activeWordIndex.value = idx
+                    delay(msPerWord)
+                }
+                _isSpeaking.value = false
+                _activeWordIndex.value = -1
+            }
+        }
+
         if (!isReady || tts == null) return
         val locale = when (languageCode.lowercase()) {
             "hindi" -> Locale.forLanguageTag("hi-IN")
@@ -101,11 +169,17 @@ class AudioReciter(context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun stop() {
+        karaokeFallbackJob?.cancel()
+        _isSpeaking.value = false
+        _activeWordIndex.value = -1
         tts?.stop()
     }
 
     fun shutdown() {
         sleepTimerJob?.cancel()
+        karaokeFallbackJob?.cancel()
+        _isSpeaking.value = false
+        _activeWordIndex.value = -1
         tts?.stop()
         tts?.shutdown()
         tts = null

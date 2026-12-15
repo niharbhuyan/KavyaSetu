@@ -216,4 +216,22 @@
     <string name="offline_online_mode_sub">ऑफ़लाइन व्यवहार जांचने के लिए बदलें</string>
     <string name="profile_guest_badge">अतिथि शायर • स्थानीय संग्रह</string>
     <string name="profile_saved_all">सभी (%1$d)</string>
+    <string name="qs_tile_label">काव्य शेर</string>
+    <!-- Community Updates & Daily Poetry Reminders -->
+    <string name="community_notification_channel_name">समुदाय और महफ़िल अपडेट</string>
+    <string name="community_notification_channel_desc">साप्ताहिक घराना विषय, दैनिक प्रतियोगिताएँ, उत्सव संग्रह और जवाब-नामा</string>
+    <string name="reminder_notification_channel_name">दैनिक काव्य रिमाइंडर</string>
+    <string name="reminder_notification_channel_desc">दैनिक पठन रिमाइंडर और काव्य स्ट्रीक सूचनाएँ</string>
+    <string name="notif_community_action">महफ़िल खोलें</string>
+    <string name="notif_community_summary">काव्य सेतु • समुदाय अपडेट</string>
+    <string name="notif_community_default_title">काव्य समुदाय सारांश</string>
+    <string name="notif_reminder_action">शेर पढ़ें</string>
+    <string name="notif_reminder_summary">काव्य सेतु • दैनिक काव्य रिमाइंडर</string>
+    <string name="notif_reminder_default_title">आपका दैनिक काव्य समय</string>
+    <string name="fcm_daily_reminders_title">दैनिक काव्य रिमाइंडर (FCM + शेड्यूल)</string>
+    <string name="fcm_daily_reminders_sub">नियमित पठन और स्ट्रीक बनाए रखने के रिमाइंडर</string>
+    <string name="fcm_community_updates_title">समुदाय और महफ़िल अपडेट</string>
+    <string name="fcm_community_updates_sub">घराना क्लब विषय, दैनिक चुनौती और उत्सव सूचनाएँ</string>
+    <string name="fcm_test_community_push">समुदाय अपडेट पुश भेजें</string>
+    <string name="fcm_test_reminder_push">दैनिक काव्य रिमाइंडर भेजें</string>
 </resources>

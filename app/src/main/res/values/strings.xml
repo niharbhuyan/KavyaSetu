@@ -7,6 +7,8 @@
     <string name="widget_title">Kavya Setu • Daily Pick</string>
     <string name="widget_refresh">Refresh</string>
     <string name="widget_open_app">Read in App</string>
+    <string name="jawab_widget_name">Jawab-Nama Coupled Poetry</string>
+    <string name="jawab_widget_description">Exchange daily couplets with a paired friend or partner on your home screen.</string>
     <string name="daily_notification_channel_name">Daily Morning Trending Shayari</string>
     <string name="daily_notification_channel_desc">Automated morning trending batch updates and daily FCM push notifications</string>
     <string name="music_notification_channel_name">Ambient Poetry Audio</string>
@@ -216,4 +218,22 @@
     <string name="offline_online_mode_sub">Toggle to test offline access behavior</string>
     <string name="profile_guest_badge">Guest Poet • Local Sanctuary</string>
     <string name="profile_saved_all">All (%1$d)</string>
+    <string name="qs_tile_label">Kavya Sher</string>
+    <!-- Community Updates & Daily Poetry Reminders -->
+    <string name="community_notification_channel_name">Community &amp; Mehfil Updates</string>
+    <string name="community_notification_channel_desc">Weekly Gharana club prompts, daily contests, Utsav drops, and Jawab-Nama replies</string>
+    <string name="reminder_notification_channel_name">Daily Poetry Reminders</string>
+    <string name="reminder_notification_channel_desc">Scheduled daily couplet reminders and poetic streak nudges</string>
+    <string name="notif_community_action">Open Mehfil</string>
+    <string name="notif_community_summary">Kavya Setu • Community Update</string>
+    <string name="notif_community_default_title">Kavya Community Digest</string>
+    <string name="notif_reminder_action">Read Verse</string>
+    <string name="notif_reminder_summary">Kavya Setu • Daily Poetry Reminder</string>
+    <string name="notif_reminder_default_title">Your Daily Poetry Moment</string>
+    <string name="fcm_daily_reminders_title">Daily Poetry Reminders (FCM + Schedule)</string>
+    <string name="fcm_daily_reminders_sub">Scheduled poetic streak and evening reading reminders</string>
+    <string name="fcm_community_updates_title">Community &amp; Mehfil Updates</string>
+    <string name="fcm_community_updates_sub">Gharana prompts, daily challenges, and Utsav cultural digests</string>
+    <string name="fcm_test_community_push">Send Community Digest Push</string>
+    <string name="fcm_test_reminder_push">Send Daily Poetry Reminder</string>
 </resources>

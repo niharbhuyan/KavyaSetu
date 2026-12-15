@@ -45,9 +45,7 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
 
         AppLocaleManager.initialize(this)
         DailyTrendingBatchManager.initialize(this)
-        if (DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled) {
-            subscribeToDailyTopics(this, AppLocaleManager.currentLocale.value)
-        }
+        syncAllTopicSubscriptions(this)
     }
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
@@ -59,114 +57,171 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         val activeLocale = AppLocaleManager.currentLocale.value
         val data = remoteMessage.data
         val messageType = data[KEY_TYPE] ?: TYPE_DAILY_TRENDING
-        val shayariId = data[KEY_SHAYARI_ID]
-            ?: data["id"]
-            ?: "fcm_${System.currentTimeMillis()}"
 
-        val localizedDefaultTitle = "🌅 " + AppLocaleManager.getString(
-            this,
-            R.string.notif_morning_trending_title,
-            activeLocale
+        val defaultTitle = when (messageType.trim().lowercase()) {
+            TYPE_COMMUNITY_UPDATE -> "🏮 " + AppLocaleManager.getString(
+                this,
+                R.string.notif_community_default_title,
+                activeLocale
+            )
+            TYPE_DAILY_REMINDER -> "🔥 " + AppLocaleManager.getString(
+                this,
+                R.string.notif_reminder_default_title,
+                activeLocale
+            )
+            else -> "🌅 " + AppLocaleManager.getString(
+                this,
+                R.string.notif_morning_trending_title,
+                activeLocale
+            )
+        }
+
+        val parsed = parseFcmPayloadAction(
+            data = data,
+            notificationTitle = remoteMessage.notification?.title,
+            notificationBody = remoteMessage.notification?.body,
+            fallbackTitle = defaultTitle,
+            activeLocale = activeLocale
         )
 
-        val title = resolveLocalizedFcmContent(
-            data = data,
-            notificationTitle = remoteMessage.notification?.title,
-            notificationBody = remoteMessage.notification?.body,
-            fallbackTitle = localizedDefaultTitle,
-            activeLocale = activeLocale
-        ).first
+        when (parsed.kind) {
+            FcmPayloadKind.COMMUNITY_UPDATE -> {
+                if (!isCommunityUpdatesEnabled(this)) {
+                    Log.d(TAG, "Community updates muted by user; skipping notification.")
+                    return
+                }
+                recordLastCommunityMessage(this, "${parsed.title}: ${parsed.body.lines().firstOrNull().orEmpty()}")
+                DailyNotificationManager.showCommunityNotification(
+                    context = this,
+                    title = parsed.title,
+                    body = parsed.body,
+                    routeTarget = parsed.routeTarget
+                )
+                return
+            }
 
-        val author = data[KEY_AUTHOR] ?: "Classical Master"
-        val language = data[KEY_LANGUAGE] ?: activeLocale.contentLanguage.code
-        val category = data[KEY_CATEGORY] ?: "love"
-        val emotion = data[KEY_EMOTION] ?: "ishq"
-        val bodyEn = data[KEY_TRANSLATION_EN].orEmpty()
-        val bodyHi = data[KEY_TRANSLATION_HI].orEmpty()
-        val bodyOr = data[KEY_TRANSLATION_OR].orEmpty()
+            FcmPayloadKind.DAILY_REMINDER -> {
+                if (!isDailyRemindersEnabled(this)) {
+                    Log.d(TAG, "Daily poetry reminders muted by user; skipping notification.")
+                    return
+                }
+                DailyNotificationManager.showDailyReminderNotification(
+                    context = this,
+                    title = parsed.title,
+                    body = parsed.body,
+                    shayariId = parsed.shayariId.takeIf { it.isNotBlank() }
+                )
+                return
+            }
 
-        val rawBody = data[KEY_BODY]
-            ?: data[KEY_LINES]
-            ?: remoteMessage.notification?.body
-            ?: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले"
+            FcmPayloadKind.DAILY_TRENDING -> {
+                val shayariId = parsed.shayariId.ifBlank { "fcm_${System.currentTimeMillis()}" }
+                val author = data[KEY_AUTHOR] ?: "Classical Master"
+                val language = data[KEY_LANGUAGE] ?: activeLocale.contentLanguage.code
+                val category = data[KEY_CATEGORY] ?: "love"
+                val emotion = data[KEY_EMOTION] ?: "ishq"
+                val bodyEn = data[KEY_TRANSLATION_EN].orEmpty()
+                val bodyHi = data[KEY_TRANSLATION_HI].orEmpty()
+                val bodyOr = data[KEY_TRANSLATION_OR].orEmpty()
+                val rawBody = data[KEY_BODY]
+                    ?: data[KEY_LINES]
+                    ?: remoteMessage.notification?.body
+                    ?: parsed.body
 
-        val adaptedBody = resolveLocalizedFcmContent(
-            data = data,
-            notificationTitle = remoteMessage.notification?.title,
-            notificationBody = remoteMessage.notification?.body,
-            fallbackTitle = localizedDefaultTitle,
-            activeLocale = activeLocale
-        ).second
+                val batchDate = data[KEY_BATCH_DATE].orEmpty()
+                val pushSignature = if (batchDate.isNotBlank()) "${batchDate}_$shayariId" else ""
+                if (pushSignature.isNotBlank() && isDuplicateBatchPush(this, pushSignature)) {
+                    Log.d(TAG, "Skipping duplicate morning FCM batch push: $pushSignature")
+                    return
+                }
+                if (pushSignature.isNotBlank()) {
+                    markBatchPushDelivered(this, pushSignature)
+                }
 
-        val batchDate = data[KEY_BATCH_DATE].orEmpty()
-        val pushSignature = if (batchDate.isNotBlank()) "${batchDate}_$shayariId" else ""
-        if (pushSignature.isNotBlank() && isDuplicateBatchPush(this, pushSignature)) {
-            Log.d(TAG, "Skipping duplicate morning FCM batch push: $pushSignature")
-            return
-        }
-        if (pushSignature.isNotBlank()) {
-            markBatchPushDelivered(this, pushSignature)
-        }
-
-        val deepLinkUri = data[KEY_DEEP_LINK] ?: "shayari://detail?id=$shayariId"
-
-        // If the payload carries a fresh trending shayari or daily batch refresh signal, persist it to Room
-        if (messageType == TYPE_DAILY_TRENDING || messageType == TYPE_MORNING_BATCH) {
-            val incomingShayari = Shayari(
-                id = shayariId,
-                lines = rawBody,
-                author = author,
-                language = language,
-                emotion = emotion,
-                category = category,
-                translationEnglish = bodyEn,
-                translationHindi = bodyHi,
-                translationOdia = bodyOr,
-                isTrending = true,
-                isDailyPick = true,
-                likesCount = data["likes"]?.toIntOrNull() ?: 120,
-                timestamp = System.currentTimeMillis()
-            )
-            runBlocking(Dispatchers.IO) {
-                withTimeoutOrNull(4500L) {
-                    runCatching {
-                        DailyTrendingBatchManager.recordIncomingFcmTrendingShayari(
-                            context = applicationContext,
-                            incoming = incomingShayari
-                        )
-                    }.onFailure { e ->
-                        Log.w(TAG, "Failed persisting incoming FCM shayari: ${e.message}")
+                // If the payload carries a fresh trending shayari or daily batch refresh signal, persist it to Room
+                if (messageType == TYPE_DAILY_TRENDING || messageType == TYPE_MORNING_BATCH) {
+                    val incomingShayari = Shayari(
+                        id = shayariId,
+                        lines = rawBody,
+                        author = author,
+                        language = language,
+                        emotion = emotion,
+                        category = category,
+                        translationEnglish = bodyEn,
+                        translationHindi = bodyHi,
+                        translationOdia = bodyOr,
+                        isTrending = true,
+                        isDailyPick = true,
+                        likesCount = data["likes"]?.toIntOrNull() ?: 120,
+                        timestamp = System.currentTimeMillis()
+                    )
+                    runBlocking(Dispatchers.IO) {
+                        withTimeoutOrNull(4500L) {
+                            runCatching {
+                                DailyTrendingBatchManager.recordIncomingFcmTrendingShayari(
+                                    context = applicationContext,
+                                    incoming = incomingShayari
+                                )
+                            }.onFailure { e ->
+                                Log.w(TAG, "Failed persisting incoming FCM shayari: ${e.message}")
+                            }
+                        }
                     }
                 }
+
+                showPushNotification(
+                    context = this,
+                    title = parsed.title,
+                    body = parsed.body,
+                    shayariId = shayariId,
+                    deepLinkUri = parsed.deepLinkUri,
+                    author = author,
+                    language = activeLocale.nativeLabel
+                )
             }
         }
-
-        showPushNotification(
-            context = this,
-            title = title,
-            body = adaptedBody,
-            shayariId = shayariId,
-            deepLinkUri = deepLinkUri,
-            author = author,
-            language = activeLocale.nativeLabel
-        )
     }
+
+    enum class FcmPayloadKind {
+        DAILY_TRENDING,
+        COMMUNITY_UPDATE,
+        DAILY_REMINDER
+    }
+
+    data class ParsedFcmAction(
+        val kind: FcmPayloadKind,
+        val title: String,
+        val body: String,
+        val shayariId: String,
+        val routeTarget: String,
+        val deepLinkUri: String
+    )
 
     companion object {
         private const val TAG = "ShayariFCM"
         const val TOPIC_DAILY_SHAYARI = "daily_morning_shayari"
+        const val TOPIC_COMMUNITY_UPDATES = "kavya_community_updates"
+        const val TOPIC_DAILY_REMINDERS = "kavya_daily_reminders"
+
         const val PREFS_NAME = "shayari_fcm_prefs"
         const val PREF_KEY_TOKEN = "fcm_device_token"
         const val PREF_KEY_ACTIVE_LANG_TOPIC = "fcm_active_lang_topic"
         const val PREF_KEY_LAST_BATCH_PUSH = "fcm_last_batch_push_signature"
+        const val PREF_KEY_COMMUNITY_UPDATES_ENABLED = "fcm_community_updates_enabled"
+        const val PREF_KEY_DAILY_REMINDERS_ENABLED = "fcm_daily_reminders_enabled"
+        const val PREF_KEY_LAST_COMMUNITY_MSG = "fcm_last_community_msg"
 
         const val EXTRA_SHAYARI_ID = "com.example.shayari.EXTRA_SHAYARI_ID"
         const val EXTRA_DEEP_LINK = "com.example.shayari.EXTRA_DEEP_LINK"
+        const val EXTRA_COMMUNITY_ROUTE = "com.example.shayari.EXTRA_COMMUNITY_ROUTE"
 
         const val KEY_TYPE = "type"
         const val KEY_BATCH_DATE = "batch_date"
         const val TYPE_DAILY_TRENDING = "daily_trending"
         const val TYPE_MORNING_BATCH = "daily_trending_batch"
+        const val TYPE_COMMUNITY_UPDATE = "community_update"
+        const val TYPE_DAILY_REMINDER = "daily_reminder"
+        const val KEY_ROUTE_TARGET = "route_target"
         const val KEY_SHAYARI_ID = "shayari_id"
         const val KEY_TITLE = "title"
         const val KEY_TITLE_EN = "title_en"
@@ -184,6 +239,60 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         const val KEY_DEEP_LINK = "deep_link"
 
         private const val NOTIFICATION_ID_FCM = 2002
+
+        /**
+         * Pure helper that classifies an incoming FCM data payload into [FcmPayloadKind]
+         * and resolves localized title/body and deep-link routing targets.
+         */
+        fun parseFcmPayloadAction(
+            data: Map<String, String>,
+            notificationTitle: String?,
+            notificationBody: String?,
+            fallbackTitle: String,
+            activeLocale: UiLocale
+        ): ParsedFcmAction {
+            val rawType = data[KEY_TYPE]?.trim()?.lowercase().orEmpty()
+            val kind = when (rawType) {
+                TYPE_COMMUNITY_UPDATE, "community", "gharana", "challenge" -> FcmPayloadKind.COMMUNITY_UPDATE
+                TYPE_DAILY_REMINDER, "reminder", "streak_reminder" -> FcmPayloadKind.DAILY_REMINDER
+                else -> FcmPayloadKind.DAILY_TRENDING
+            }
+
+            val (title, body) = resolveLocalizedFcmContent(
+                data = data,
+                notificationTitle = notificationTitle,
+                notificationBody = notificationBody,
+                fallbackTitle = fallbackTitle,
+                activeLocale = activeLocale
+            )
+
+            val shayariId = data[KEY_SHAYARI_ID]?.takeIf { it.isNotBlank() }
+                ?: data["id"]?.takeIf { it.isNotBlank() }
+                ?: ""
+
+            val routeTarget = data[KEY_ROUTE_TARGET]?.takeIf { it.isNotBlank() }
+                ?: when (kind) {
+                    FcmPayloadKind.COMMUNITY_UPDATE -> "gharana"
+                    FcmPayloadKind.DAILY_REMINDER -> "streak"
+                    FcmPayloadKind.DAILY_TRENDING -> "detail"
+                }
+
+            val defaultUri = when (kind) {
+                FcmPayloadKind.COMMUNITY_UPDATE -> "shayari://community?target=$routeTarget"
+                FcmPayloadKind.DAILY_REMINDER -> if (shayariId.isNotBlank()) "shayari://detail?id=$shayariId" else "shayari://community?target=streak"
+                FcmPayloadKind.DAILY_TRENDING -> "shayari://detail?id=${shayariId.ifBlank { "daily_pick" }}"
+            }
+            val deepLinkUri = data[KEY_DEEP_LINK]?.takeIf { it.isNotBlank() } ?: defaultUri
+
+            return ParsedFcmAction(
+                kind = kind,
+                title = title,
+                body = body,
+                shayariId = shayariId,
+                routeTarget = routeTarget,
+                deepLinkUri = deepLinkUri
+            )
+        }
 
         /**
          * Resolves the localized (title, body) pair from a trilingual backend cron FCM payload
@@ -300,9 +409,87 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
             }
         }
 
+        fun isCommunityUpdatesEnabled(context: Context): Boolean {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(PREF_KEY_COMMUNITY_UPDATES_ENABLED, true)
+        }
+
+        fun isDailyRemindersEnabled(context: Context): Boolean {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(PREF_KEY_DAILY_REMINDERS_ENABLED, true)
+        }
+
+        private fun recordLastCommunityMessage(context: Context, summary: String) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(PREF_KEY_LAST_COMMUNITY_MSG, summary)
+                .apply()
+        }
+
+        fun setCommunityUpdatesEnabled(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_KEY_COMMUNITY_UPDATES_ENABLED, enabled)
+                .apply()
+            runCatching {
+                val fcm = FirebaseMessaging.getInstance()
+                if (enabled) {
+                    fcm.subscribeToTopic(TOPIC_COMMUNITY_UPDATES)
+                    CommunityUpdateScheduler.scheduleCommunityDigest(context)
+                } else {
+                    fcm.unsubscribeFromTopic(TOPIC_COMMUNITY_UPDATES)
+                    CommunityUpdateScheduler.cancelCommunityDigest(context)
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "setCommunityUpdatesEnabled note: ${e.message}")
+            }
+        }
+
+        fun setDailyRemindersEnabled(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_KEY_DAILY_REMINDERS_ENABLED, enabled)
+                .apply()
+            runCatching {
+                val fcm = FirebaseMessaging.getInstance()
+                if (enabled) {
+                    fcm.subscribeToTopic(TOPIC_DAILY_REMINDERS)
+                    StreakReminderScheduler.scheduleDailyReminder(context)
+                } else {
+                    fcm.unsubscribeFromTopic(TOPIC_DAILY_REMINDERS)
+                    StreakReminderScheduler.cancelDailyReminder(context)
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "setDailyRemindersEnabled note: ${e.message}")
+            }
+        }
+
+        fun syncAllTopicSubscriptions(context: Context) {
+            val activeLocale = AppLocaleManager.currentLocale.value
+            if (DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled) {
+                subscribeToDailyTopics(context, activeLocale)
+            }
+            runCatching {
+                val fcm = FirebaseMessaging.getInstance()
+                if (isCommunityUpdatesEnabled(context)) {
+                    fcm.subscribeToTopic(TOPIC_COMMUNITY_UPDATES)
+                } else {
+                    fcm.unsubscribeFromTopic(TOPIC_COMMUNITY_UPDATES)
+                }
+                if (isDailyRemindersEnabled(context)) {
+                    fcm.subscribeToTopic(TOPIC_DAILY_REMINDERS)
+                } else {
+                    fcm.unsubscribeFromTopic(TOPIC_DAILY_REMINDERS)
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "syncAllTopicSubscriptions note: ${e.message}")
+            }
+        }
+
         /**
-         * Initialize FCM on app startup: ensures notification channel exists,
-         * registers general + language-scoped topic subscriptions, and retrieves the device token.
+         * Initialize FCM on app startup: ensures notification channels exist,
+         * registers general + language-scoped + community/reminder topic subscriptions,
+         * and retrieves the device token.
          */
         fun initialize(context: Context, onTokenRetrieved: ((String) -> Unit)? = null) {
             DailyNotificationManager.createNotificationChannel(context)
@@ -322,9 +509,7 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                         }
                     }
 
-                if (DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled) {
-                    subscribeToDailyTopics(context, AppLocaleManager.currentLocale.value)
-                }
+                syncAllTopicSubscriptions(context)
             } catch (e: Exception) {
                 Log.w(TAG, "FirebaseMessaging initialization fallback: ${e.message}")
             }
@@ -456,6 +641,94 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                         language = activeLocale.nativeLabel
                     )
                 }
+            }
+        }
+
+        /**
+         * Simulates an incoming Community & Mehfil FCM push update localized for EN / HI / OR.
+         */
+        fun simulateCommunityUpdateFcmPush(context: Context) {
+            CoroutineScope(Dispatchers.IO).launch {
+                AppLocaleManager.initialize(context)
+                com.example.data.local.GharanaClubManager.initialize(context)
+                com.example.data.local.PoeticChallengeManager.initialize(context)
+                val activeLocale = AppLocaleManager.currentLocale.value
+                val club = com.example.data.local.GharanaClubManager.clubs.value.firstOrNull()
+                val challenge = com.example.data.local.PoeticChallengeManager.state.value.currentPrompt
+
+                val payload = mapOf(
+                    KEY_TYPE to TYPE_COMMUNITY_UPDATE,
+                    KEY_ROUTE_TARGET to "gharana",
+                    KEY_TITLE_EN to "🏮 Mehfil & Gharana Update",
+                    KEY_TITLE_HI to "🏮 महफ़िल और घराना समुदाय अपडेट",
+                    KEY_TITLE_OR to "🏮 ମେହଫିଲ୍ ଓ ଘରାନା ସମ୍ପ୍ରଦାୟ ଅପଡେଟ୍",
+                    KEY_TRANSLATION_EN to "New prompt in ${club?.name ?: "Gharana Circle"}: ${challenge.title} (Radif: ${challenge.targetRadif}). Join fellow poets!",
+                    KEY_TRANSLATION_HI to "${club?.name ?: "घराना मंडल"} में नया विषय: ${challenge.title} (रदीफ़: ${challenge.targetRadif})। आज की महफ़िल में शामिल हों!",
+                    KEY_TRANSLATION_OR to "${club?.name ?: "ଘରାନା କ୍ଲବ୍"} ରେ ନୂଆ ବିଷୟ: ${challenge.title} (ରଦୀଫ୍: ${challenge.targetRadif})। ଆଜିର ମେହଫିଲରେ ଯୋଗ ଦିଅନ୍ତୁ!"
+                )
+                val parsed = parseFcmPayloadAction(
+                    data = payload,
+                    notificationTitle = null,
+                    notificationBody = null,
+                    fallbackTitle = "🏮 Kavya Community Update",
+                    activeLocale = activeLocale
+                )
+                recordLastCommunityMessage(context, "${parsed.title}: ${parsed.body}")
+                DailyNotificationManager.showCommunityNotification(
+                    context = context,
+                    title = parsed.title,
+                    body = parsed.body,
+                    routeTarget = parsed.routeTarget
+                )
+            }
+        }
+
+        /**
+         * Simulates an incoming Daily Poetry Reminder FCM push localized for EN / HI / OR.
+         */
+        fun simulateDailyReminderFcmPush(context: Context, customShayari: Shayari? = null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                AppLocaleManager.initialize(context)
+                com.example.data.local.PoeticStreakManager.initialize(context)
+                val activeLocale = AppLocaleManager.currentLocale.value
+                val streak = com.example.data.local.PoeticStreakManager.streakState.value.currentStreak
+                val database = AppDatabase.getDatabase(context)
+                val dao = database.shayariDao()
+                val target = customShayari
+                    ?: dao.getDailyPick().firstOrNull()?.toDomain()
+                    ?: dao.getAllApprovedShayaris().firstOrNull()?.firstOrNull()?.toDomain()
+
+                val versePreview = if (target != null) {
+                    DailyTrendingBatchManager.resolveLocalizedLinesForShayari(dao, target, activeLocale)
+                        .lines().firstOrNull().orEmpty()
+                } else {
+                    "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले"
+                }
+
+                val payload = mapOf(
+                    KEY_TYPE to TYPE_DAILY_REMINDER,
+                    KEY_SHAYARI_ID to (target?.id ?: "daily_pick"),
+                    KEY_ROUTE_TARGET to "streak",
+                    KEY_TITLE_EN to "🔥 Daily Poetry Moment (${streak}-Day Streak)",
+                    KEY_TITLE_HI to "🔥 आज का काव्य रिमाइंडर (${streak} दिन की स्ट्रीक)",
+                    KEY_TITLE_OR to "🔥 ଦୈନିକ କବିତା ରିମାଇଣ୍ଡର (${streak} ଦିନର ଧାରା)",
+                    KEY_TRANSLATION_EN to "Take a quiet minute for verse: \"$versePreview\"",
+                    KEY_TRANSLATION_HI to "आज के शेर के लिए एक शांत पल निकालें: \"$versePreview\"",
+                    KEY_TRANSLATION_OR to "ଆଜିର କବିତା ପାଇଁ କିଛି ସମୟ ଦିଅନ୍ତୁ: \"$versePreview\""
+                )
+                val parsed = parseFcmPayloadAction(
+                    data = payload,
+                    notificationTitle = null,
+                    notificationBody = null,
+                    fallbackTitle = "🔥 Daily Poetry Reminder",
+                    activeLocale = activeLocale
+                )
+                DailyNotificationManager.showDailyReminderNotification(
+                    context = context,
+                    title = parsed.title,
+                    body = parsed.body,
+                    shayariId = parsed.shayariId.takeIf { it.isNotBlank() }
+                )
             }
         }
     }

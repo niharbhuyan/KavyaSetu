@@ -55,7 +55,11 @@ class DailyNotificationReceiver : BroadcastReceiver() {
 object DailyNotificationManager {
     const val CHANNEL_ID = "daily_shayari_channel"
     const val FCM_BACKEND_CHANNEL_ID = "shayari_daily_channel"
+    const val CHANNEL_COMMUNITY_ID = "kavya_community_updates_channel"
+    const val CHANNEL_REMINDERS_ID = "kavya_daily_reminders_channel"
     private const val NOTIFICATION_ID = 1001
+    private const val NOTIFICATION_ID_COMMUNITY = 2003
+    private const val NOTIFICATION_ID_REMINDER = 2004
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -84,6 +88,26 @@ object DailyNotificationManager {
                 }
                 notificationManager.createNotificationChannel(channel)
             }
+
+            val communityChannel = NotificationChannel(
+                CHANNEL_COMMUNITY_ID,
+                context.getString(R.string.community_notification_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.community_notification_channel_desc)
+                enableVibration(true)
+            }
+            notificationManager.createNotificationChannel(communityChannel)
+
+            val remindersChannel = NotificationChannel(
+                CHANNEL_REMINDERS_ID,
+                context.getString(R.string.reminder_notification_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = context.getString(R.string.reminder_notification_channel_desc)
+                enableVibration(true)
+            }
+            notificationManager.createNotificationChannel(remindersChannel)
         }
     }
 
@@ -234,5 +258,149 @@ object DailyNotificationManager {
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(1002, notification)
+    }
+
+    fun showCommunityNotification(
+        context: Context,
+        title: String,
+        body: String,
+        routeTarget: String = "community",
+        notificationId: Int = NOTIFICATION_ID_COMMUNITY
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+        }
+
+        createNotificationChannel(context)
+        val activeLocale = AppLocaleManager.currentLocale.value
+        val openLabel = AppLocaleManager.getString(
+            context,
+            R.string.notif_community_action,
+            activeLocale
+        )
+        val summaryText = AppLocaleManager.getString(
+            context,
+            R.string.notif_community_summary,
+            activeLocale
+        )
+
+        val safeTarget = routeTarget.ifBlank { "community" }
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = android.net.Uri.parse("shayari://community?target=$safeTarget")
+            putExtra(ShayariFirebaseMessagingService.EXTRA_COMMUNITY_ROUTE, safeTarget)
+            putExtra(ShayariFirebaseMessagingService.EXTRA_DEEP_LINK, "shayari://community?target=$safeTarget")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            ("community_$safeTarget").hashCode(),
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_COMMUNITY_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body.lines().firstOrNull() ?: body)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .bigText(body)
+                    .setSummaryText(summaryText)
+            )
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .addAction(
+                android.R.drawable.ic_menu_compass,
+                openLabel,
+                pendingIntent
+            )
+            .build()
+
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.notify(notificationId, notification)
+    }
+
+    fun showDailyReminderNotification(
+        context: Context,
+        title: String,
+        body: String,
+        shayariId: String? = null
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+        }
+
+        createNotificationChannel(context)
+        val activeLocale = AppLocaleManager.currentLocale.value
+        val openLabel = AppLocaleManager.getString(
+            context,
+            R.string.notif_reminder_action,
+            activeLocale
+        )
+        val summaryText = AppLocaleManager.getString(
+            context,
+            R.string.notif_reminder_summary,
+            activeLocale
+        )
+
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            putExtra(ShayariFirebaseMessagingService.EXTRA_COMMUNITY_ROUTE, "streak")
+            putExtra(DailyPoeticStreakReminderWorker.EXTRA_OPEN_STREAK, true)
+            if (!shayariId.isNullOrBlank()) {
+                data = android.net.Uri.parse("shayari://detail?id=$shayariId")
+                putExtra(ShayariFirebaseMessagingService.EXTRA_SHAYARI_ID, shayariId)
+                putExtra(ShayariFirebaseMessagingService.EXTRA_DEEP_LINK, "shayari://detail?id=$shayariId")
+            } else {
+                data = android.net.Uri.parse("shayari://community?target=streak")
+            }
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            ("reminder_${shayariId ?: "streak"}").hashCode(),
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body.lines().firstOrNull() ?: body)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .bigText(body)
+                    .setSummaryText(summaryText)
+            )
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .addAction(
+                android.R.drawable.ic_menu_view,
+                openLabel,
+                pendingIntent
+            )
+            .build()
+
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.notify(NOTIFICATION_ID_REMINDER, notification)
     }
 }

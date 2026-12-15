@@ -4,19 +4,29 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -194,7 +204,7 @@ fun resolveStaggeredEntryTransform(
     return Triple(alpha, translationYDp, scale)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ShayariCard(
     shayari: Shayari,
@@ -219,6 +229,7 @@ fun ShayariCard(
     staggerIndex: Int = 0,
     entryAnimationKey: Any = shayari.id,
     enableStaggeredEntry: Boolean = true,
+    onDoubleTapLike: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -234,6 +245,14 @@ fun ShayariCard(
     var isTransliterating by remember(shayari.id) { mutableStateOf(false) }
     var showTapToDefineWords by remember(shayari.id) { mutableStateOf(false) }
     var selectedLookupWord by remember(shayari.id) { mutableStateOf<String?>(null) }
+    var showDoubleTapHeartBurst by remember(shayari.id) { mutableStateOf(false) }
+
+    LaunchedEffect(showDoubleTapHeartBurst) {
+        if (showDoubleTapHeartBurst) {
+            delay(650L)
+            showDoubleTapHeartBurst = false
+        }
+    }
 
     val emotion = Emotion.fromCode(shayari.emotion)
     val lang = Language.fromCode(shayari.language)
@@ -258,6 +277,17 @@ fun ShayariCard(
             stiffness = Spring.StiffnessMedium
         ),
         label = "save_bounce"
+    )
+
+    val likePillBgColor by animateColorAsState(
+        targetValue = if (shayari.isLiked) VelvetRose.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+        animationSpec = tween(200),
+        label = "like_pill_bg"
+    )
+    val likePillBorderColor by animateColorAsState(
+        targetValue = if (shayari.isLiked) VelvetRose.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+        animationSpec = tween(200),
+        label = "like_pill_border"
     )
 
     val cardInteractionSource = remember { MutableInteractionSource() }
@@ -349,7 +379,17 @@ fun ShayariCard(
                 }
             }
             .then(
-                if (onCardClick != null) {
+                if (onDoubleTapLike != null && onCardClick != null) {
+                    Modifier.combinedClickable(
+                        interactionSource = cardInteractionSource,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = { onCardClick() },
+                        onDoubleClick = {
+                            showDoubleTapHeartBurst = true
+                            onDoubleTapLike()
+                        }
+                    )
+                } else if (onCardClick != null) {
                     Modifier.clickable(
                         interactionSource = cardInteractionSource,
                         indication = androidx.compose.material3.ripple(),
@@ -639,23 +679,63 @@ fun ShayariCard(
                             fallbackLanguage = activeLangOverride ?: shayari.language
                         )
                     }
-                    Text(
-                        text = displayedText,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = (poetryFontSizeSp + 1f).sp,
-                            lineHeight = ((poetryFontSizeSp + 1f) * scriptAwareLineHeightMult).sp,
-                            letterSpacing = if (detectedScript == "en") 0.35.sp else 0.15.sp,
-                            fontFamily = resolvedFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            textDirection = resolvedTextDirection
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 6.dp)
-                            .testTag("shayari_lines_text")
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        AnimatedContent(
+                            targetState = displayedText,
+                            transitionSpec = {
+                                (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 8 })
+                                    .togetherWith(fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 8 })
+                            },
+                            label = "verse_text_transition"
+                        ) { animatedVerseText ->
+                            Text(
+                                text = animatedVerseText,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = (poetryFontSizeSp + 1f).sp,
+                                    lineHeight = ((poetryFontSizeSp + 1f) * scriptAwareLineHeightMult).sp,
+                                    letterSpacing = if (detectedScript == "en") 0.35.sp else 0.15.sp,
+                                    fontFamily = resolvedFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    textDirection = resolvedTextDirection
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Start,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 2.dp, bottom = 6.dp)
+                                    .testTag("shayari_lines_text")
+                            )
+                        }
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showDoubleTapHeartBurst,
+                            enter = fadeIn(tween(120)) + scaleIn(
+                                initialScale = 0.4f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            ),
+                            exit = fadeOut(tween(220)) + scaleOut(targetScale = 1.35f),
+                            modifier = Modifier.align(Alignment.Center)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = VelvetRose.copy(alpha = 0.22f),
+                                border = BorderStroke(1.5.dp, VelvetRose.copy(alpha = 0.7f)),
+                                modifier = Modifier.size(64.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Favorite,
+                                        contentDescription = "Double-tap Liked",
+                                        tint = VelvetRose,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1074,15 +1154,12 @@ fun ShayariCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Like Pill with spring bounce
+                // Like Pill with spring bounce & rolling counter
                 Surface(
                     onClick = onLikeClick,
                     shape = RoundedCornerShape(999.dp),
-                    color = if (shayari.isLiked) VelvetRose.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (shayari.isLiked) VelvetRose.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    ),
+                    color = likePillBgColor,
+                    border = BorderStroke(1.dp, likePillBorderColor),
                     modifier = Modifier.testTag("like_button_${shayari.id}")
                 ) {
                     Row(
@@ -1098,11 +1175,20 @@ fun ShayariCard(
                                 .size(18.dp)
                                 .scale(likeScale)
                         )
-                        Text(
-                            text = "${shayari.likesCount}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (shayari.isLiked) VelvetRose else MaterialTheme.colorScheme.onSurface
-                        )
+                        AnimatedContent(
+                            targetState = shayari.likesCount,
+                            transitionSpec = {
+                                (fadeIn(tween(150)) + slideInVertically(tween(150)) { -it / 2 })
+                                    .togetherWith(fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 })
+                            },
+                            label = "like_count_roll"
+                        ) { count ->
+                            Text(
+                                text = "$count",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (shayari.isLiked) VelvetRose else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 

@@ -13,8 +13,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -132,8 +138,13 @@ import com.google.firebase.auth.auth
 class MainActivity : ComponentActivity() {
     private var audioReciter: AudioReciter? = null
     private val pendingDeepLinkShayariId = mutableStateOf<String?>(null)
+    private val pendingKhatPayload = mutableStateOf<String?>(null)
+    private val pendingJawabPayload = mutableStateOf<String?>(null)
     private val pendingOpenStreak = mutableStateOf(false)
     private val pendingAutoReciteWidget = mutableStateOf(false)
+    private val pendingOpenQuickSher = mutableStateOf(false)
+    private val pendingOpenJawabNama = mutableStateOf(false)
+    private val pendingCommunityRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,6 +159,16 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra(com.example.widget.ShayariDailyWidgetProvider.EXTRA_AUTO_RECITE, false) == true) {
             pendingAutoReciteWidget.value = true
+        }
+        if (intent?.getBooleanExtra(com.example.tile.KavyaQuickTileService.EXTRA_OPEN_QUICK_SHER, false) == true) {
+            pendingOpenQuickSher.value = true
+        }
+        if (intent?.getBooleanExtra(com.example.widget.JawabNamaWidgetProvider.EXTRA_OPEN_JAWAB_NAMA, false) == true) {
+            pendingOpenJawabNama.value = true
+        }
+        val communityRoute = intent?.getStringExtra(com.example.notification.ShayariFirebaseMessagingService.EXTRA_COMMUNITY_ROUTE)
+        if (!communityRoute.isNullOrBlank()) {
+            pendingCommunityRoute.value = communityRoute
         }
 
         setContent {
@@ -179,8 +200,13 @@ class MainActivity : ComponentActivity() {
                         currentUserId = activeUserId,
                         audioReciter = audioReciter!!,
                         incomingDeepLinkId = pendingDeepLinkShayariId.value,
+                        incomingKhatPayload = pendingKhatPayload.value,
+                        incomingJawabPayload = pendingJawabPayload.value,
                         incomingOpenStreak = pendingOpenStreak.value,
                         incomingAutoRecite = pendingAutoReciteWidget.value,
+                        incomingOpenQuickSher = pendingOpenQuickSher.value,
+                        incomingOpenJawabNama = pendingOpenJawabNama.value,
+                        incomingCommunityRoute = pendingCommunityRoute.value,
                         isDarkTheme = isDarkTheme,
                         onToggleDarkTheme = {
                             val newMode = !isDarkTheme
@@ -189,8 +215,13 @@ class MainActivity : ComponentActivity() {
                             prefs.edit().putBoolean("is_dark_theme", newMode).apply()
                         },
                         onDeepLinkConsumed = { pendingDeepLinkShayariId.value = null },
+                        onKhatPayloadConsumed = { pendingKhatPayload.value = null },
+                        onJawabPayloadConsumed = { pendingJawabPayload.value = null },
                         onOpenStreakConsumed = { pendingOpenStreak.value = false },
-                        onAutoReciteConsumed = { pendingAutoReciteWidget.value = false }
+                        onAutoReciteConsumed = { pendingAutoReciteWidget.value = false },
+                        onQuickSherConsumed = { pendingOpenQuickSher.value = false },
+                        onOpenJawabConsumed = { pendingOpenJawabNama.value = false },
+                        onCommunityRouteConsumed = { pendingCommunityRoute.value = null }
                     )
                 }
             }
@@ -207,10 +238,36 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(com.example.widget.ShayariDailyWidgetProvider.EXTRA_AUTO_RECITE, false)) {
             pendingAutoReciteWidget.value = true
         }
+        if (intent.getBooleanExtra(com.example.tile.KavyaQuickTileService.EXTRA_OPEN_QUICK_SHER, false)) {
+            pendingOpenQuickSher.value = true
+        }
+        if (intent.getBooleanExtra(com.example.widget.JawabNamaWidgetProvider.EXTRA_OPEN_JAWAB_NAMA, false)) {
+            pendingOpenJawabNama.value = true
+        }
+        val communityRoute = intent.getStringExtra(com.example.notification.ShayariFirebaseMessagingService.EXTRA_COMMUNITY_ROUTE)
+        if (!communityRoute.isNullOrBlank()) {
+            pendingCommunityRoute.value = communityRoute
+        }
     }
 
     private fun handleDeepLinkIntent(intent: Intent?) {
         if (intent == null) return
+        val uri = intent.data
+        if (uri != null && uri.scheme == "shayari" && uri.host == "community") {
+            val target = uri.getQueryParameter("target") ?: "gharana"
+            pendingCommunityRoute.value = target
+            return
+        }
+        val khatPayload = FirebaseDynamicLinkManager.extractKhatPayload(intent)
+        if (!khatPayload.isNullOrBlank()) {
+            pendingKhatPayload.value = khatPayload
+            return
+        }
+        val jawabPayload = FirebaseDynamicLinkManager.extractJawabPayload(intent)
+        if (!jawabPayload.isNullOrBlank()) {
+            pendingJawabPayload.value = jawabPayload
+            return
+        }
         FirebaseDynamicLinkManager.processIncomingIntent(this, intent) { resolvedPoemId ->
             if (resolvedPoemId.isNotBlank()) {
                 pendingDeepLinkShayariId.value = resolvedPoemId
@@ -230,13 +287,23 @@ fun MainAppContainer(
     currentUserId: String,
     audioReciter: AudioReciter,
     incomingDeepLinkId: String? = null,
+    incomingKhatPayload: String? = null,
+    incomingJawabPayload: String? = null,
     incomingOpenStreak: Boolean = false,
     incomingAutoRecite: Boolean = false,
+    incomingOpenQuickSher: Boolean = false,
+    incomingOpenJawabNama: Boolean = false,
+    incomingCommunityRoute: String? = null,
     isDarkTheme: Boolean = true,
     onToggleDarkTheme: () -> Unit = {},
     onDeepLinkConsumed: () -> Unit = {},
+    onKhatPayloadConsumed: () -> Unit = {},
+    onJawabPayloadConsumed: () -> Unit = {},
     onOpenStreakConsumed: () -> Unit = {},
-    onAutoReciteConsumed: () -> Unit = {}
+    onAutoReciteConsumed: () -> Unit = {},
+    onQuickSherConsumed: () -> Unit = {},
+    onOpenJawabConsumed: () -> Unit = {},
+    onCommunityRouteConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as ShayariApplication
@@ -251,9 +318,17 @@ fun MainAppContainer(
     var showMehfil3D by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var detailCardStudioShayari by remember { mutableStateOf<Shayari?>(null) }
+    var incomingKhatIdToOpen by remember { mutableStateOf<String?>(null) }
+    var showQuickTileDialog by remember { mutableStateOf(false) }
+    var showJawabNamaDialog by remember { mutableStateOf(false) }
+    var showGharanaClubDialog by remember { mutableStateOf(false) }
+    var showDailyChallengeDialog by remember { mutableStateOf(false) }
 
     val selectedDetail by viewModel.selectedDetailShayari.collectAsStateWithLifecycle()
     val fcmToken by viewModel.fcmToken.collectAsStateWithLifecycle()
+    val communityUpdatesEnabled by viewModel.communityUpdatesEnabled.collectAsStateWithLifecycle()
+    val dailyRemindersEnabled by viewModel.dailyRemindersEnabled.collectAsStateWithLifecycle()
+    val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val isAnalyzingWithHighThinking by viewModel.isAnalyzingWithHighThinking.collectAsStateWithLifecycle()
     val poetryFontSizeSp by viewModel.poetryFontSizeSp.collectAsStateWithLifecycle()
     val poetryLineHeightMult by viewModel.poetryLineHeightMult.collectAsStateWithLifecycle()
@@ -270,6 +345,7 @@ fun MainAppContainer(
         viewModel.initManagers(context)
         viewModel.loadDisplayPreferences(context)
         viewModel.triggerHourlySyncNow(context)
+        com.example.ads.AdMobManager.preloadInterstitial(context)
     }
 
     // Process incoming open streak trigger from WorkManager notification
@@ -280,11 +356,75 @@ fun MainAppContainer(
         }
     }
 
+    // Process incoming Community & Reminder notification routes
+    LaunchedEffect(incomingCommunityRoute) {
+        val route = incomingCommunityRoute?.trim()?.lowercase()
+        if (!route.isNullOrBlank()) {
+            when (route) {
+                "gharana", "community" -> {
+                    com.example.data.local.GharanaClubManager.initialize(context)
+                    showGharanaClubDialog = true
+                }
+                "challenge" -> {
+                    com.example.data.local.PoeticChallengeManager.initialize(context)
+                    showDailyChallengeDialog = true
+                }
+                "jawab" -> {
+                    com.example.data.local.JawabNamaManager.initialize(context)
+                    showJawabNamaDialog = true
+                }
+                "streak" -> {
+                    viewModel.openDailyStreakDialog()
+                }
+                else -> {
+                    com.example.data.local.GharanaClubManager.initialize(context)
+                    showGharanaClubDialog = true
+                }
+            }
+            onCommunityRouteConsumed()
+        }
+    }
+
     // Process incoming deep link from FCM push notification or deep link URL
     LaunchedEffect(incomingDeepLinkId) {
         if (!incomingDeepLinkId.isNullOrBlank()) {
             viewModel.openShayariDetailById(incomingDeepLinkId)
             onDeepLinkConsumed()
+        }
+    }
+
+    // Process incoming Time-Locked Khat letter deep link
+    LaunchedEffect(incomingKhatPayload) {
+        if (!incomingKhatPayload.isNullOrBlank()) {
+            com.example.data.local.KhatLetterManager.initialize(context)
+            val imported = com.example.data.local.KhatLetterManager.importSharedKhatFromPayload(
+                context = context,
+                encodedPayload = incomingKhatPayload
+            )
+            incomingKhatIdToOpen = imported?.id ?: ""
+            onKhatPayloadConsumed()
+        }
+    }
+
+    // Process Android Quick Settings Tile ("Kavya Sher") launch
+    LaunchedEffect(incomingOpenQuickSher) {
+        if (incomingOpenQuickSher) {
+            showQuickTileDialog = true
+            onQuickSherConsumed()
+        }
+    }
+
+    // Process incoming Paired Jawab-Nama deep link or widget tap
+    LaunchedEffect(incomingJawabPayload, incomingOpenJawabNama) {
+        if (!incomingJawabPayload.isNullOrBlank()) {
+            com.example.data.local.JawabNamaManager.initialize(context)
+            com.example.data.local.JawabNamaManager.importFromPayload(context, incomingJawabPayload)
+            showJawabNamaDialog = true
+            onJawabPayloadConsumed()
+        } else if (incomingOpenJawabNama) {
+            com.example.data.local.JawabNamaManager.initialize(context)
+            showJawabNamaDialog = true
+            onOpenJawabConsumed()
         }
     }
 
@@ -801,10 +941,14 @@ fun MainAppContainer(
                 .sanctuaryAtmosphere(isDarkTheme)
                 .padding(innerPadding)
         ) {
-            Crossfade(
+            AnimatedContent(
                 targetState = currentNavigationTab,
-                animationSpec = tween(durationMillis = 220),
-                label = "main_tab_crossfade"
+                transitionSpec = {
+                    val direction = if (targetState >= initialState) 1 else -1
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { width -> direction * (width / 10) })
+                        .togetherWith(fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { width -> -direction * (width / 12) })
+                },
+                label = "main_tab_animated_content"
             ) { tab ->
                 when (tab) {
                     0 -> FeedScreen(
@@ -843,7 +987,12 @@ fun MainAppContainer(
                 val detail = selectedDetail!!
                 ShayariDetailDialog(
                     shayari = detail,
-                    onDismiss = { viewModel.closeShayariDetail() },
+                    onDismiss = {
+                        viewModel.closeShayariDetail()
+                        (context as? android.app.Activity)?.let { hostActivity ->
+                            com.example.ads.AdMobManager.recordInteractionAndMaybeShowInterstitial(hostActivity)
+                        }
+                    },
                     onLikeClick = { viewModel.toggleLike(detail) },
                     onSaveClick = { viewModel.toggleSave(detail) },
                     onDownloadClick = { viewModel.toggleDownload(detail) },
@@ -904,6 +1053,20 @@ fun MainAppContainer(
                     },
                     onDeliverFreshBatchAndPush = {
                         viewModel.refreshMorningTrendingBatchNow(context, sendPushNotification = true)
+                    },
+                    communityUpdatesEnabled = communityUpdatesEnabled,
+                    dailyRemindersEnabled = dailyRemindersEnabled,
+                    onToggleCommunityUpdates = { enabled ->
+                        viewModel.toggleCommunityUpdates(context, enabled)
+                    },
+                    onToggleDailyReminders = { enabled ->
+                        viewModel.toggleDailyReminders(context, enabled)
+                    },
+                    onSendCommunityPush = {
+                        viewModel.triggerTestCommunityFcmPush(context)
+                    },
+                    onSendDailyReminderPush = {
+                        viewModel.triggerTestDailyReminderPush(context)
                     }
                 )
             }
@@ -929,6 +1092,44 @@ fun MainAppContainer(
                     allShayaris = allShayaris,
                     audioReciter = audioReciter,
                     onDismiss = { showMehfil3D = false }
+                )
+            }
+
+            if (incomingKhatIdToOpen != null) {
+                com.example.ui.components.KhatLetterDialog(
+                    initialFocusedKhatId = incomingKhatIdToOpen?.takeIf { it.isNotBlank() },
+                    audioReciter = audioReciter,
+                    onDismiss = { incomingKhatIdToOpen = null }
+                )
+            }
+
+            if (showQuickTileDialog) {
+                com.example.ui.components.QuickTileCompanionDialog(
+                    audioReciter = audioReciter,
+                    onDismiss = { showQuickTileDialog = false }
+                )
+            }
+
+            if (showJawabNamaDialog) {
+                com.example.ui.components.JawabNamaDialog(
+                    audioReciter = audioReciter,
+                    onDismiss = { showJawabNamaDialog = false }
+                )
+            }
+
+            if (showGharanaClubDialog) {
+                com.example.ui.components.GharanaClubDialog(
+                    audioReciter = audioReciter,
+                    onDismiss = { showGharanaClubDialog = false }
+                )
+            }
+
+            if (showDailyChallengeDialog) {
+                com.example.ui.components.DailyChallengeDialog(
+                    poetDisplayName = userProfile.displayName,
+                    poetPenName = userProfile.penName,
+                    audioReciter = audioReciter,
+                    onDismiss = { showDailyChallengeDialog = false }
                 )
             }
 

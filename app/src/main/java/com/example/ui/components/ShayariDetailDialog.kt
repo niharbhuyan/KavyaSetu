@@ -133,6 +133,12 @@ fun ShayariDetailDialog(
     var showTakhallusStudio by remember { mutableStateOf(false) }
     var showMeterAnalyzer by remember { mutableStateOf(false) }
     var showDynamicLinkDialog by remember { mutableStateOf(false) }
+    var showSamantarKaraoke by remember { mutableStateOf(false) }
+    var showStickerSnippet by remember { mutableStateOf(false) }
+    var showWallArtPoster by remember { mutableStateOf(false) }
+    var showKhatLetter by remember { mutableStateOf(false) }
+    var showKineticReel by remember { mutableStateOf(false) }
+    var showTalapatraSketch by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
     val readingMetrics = remember(shayari.lines, shayari.translationEnglish) {
@@ -785,6 +791,70 @@ fun ShayariDetailDialog(
                                 Text("🎭 Islah", fontSize = 11.sp, maxLines = 1)
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = { showSamantarKaraoke = true },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).testTag("detail_karaoke_btn"),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text("🎤 Karaoke", fontSize = 11.sp, maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = { showStickerSnippet = true },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).testTag("detail_sticker_btn"),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text("💬 Sticker", fontSize = 11.sp, maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = { showWallArtPoster = true },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).testTag("detail_wall_art_btn"),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text("🖼️ A4 Print", fontSize = 11.sp, maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = { showKhatLetter = true },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).testTag("detail_send_khat_btn"),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text("✉️ Khat", fontSize = 11.sp, maxLines = 1)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = { showKineticReel = true },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).testTag("detail_kinetic_reel_btn"),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text("🎬 MP4 Reel", fontSize = 11.sp, maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = { showTalapatraSketch = true },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).testTag("detail_palm_pad_btn"),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text("🪶 Palm Pad", fontSize = 11.sp, maxLines = 1)
+                            }
+                        }
                     }
                 }
 
@@ -982,6 +1052,50 @@ fun ShayariDetailDialog(
         DynamicLinkShareDialog(
             shayari = shayari,
             onDismiss = { showDynamicLinkDialog = false }
+        )
+    }
+
+    if (showSamantarKaraoke) {
+        SamantarPathDialog(
+            shayari = shayari,
+            audioReciter = audioReciter,
+            onDismiss = { showSamantarKaraoke = false }
+        )
+    }
+
+    if (showStickerSnippet) {
+        ChatSnippetStickerDialog(
+            shayari = shayari,
+            onDismiss = { showStickerSnippet = false }
+        )
+    }
+
+    if (showWallArtPoster) {
+        WallArtPosterDialog(
+            shayari = shayari,
+            onDismiss = { showWallArtPoster = false }
+        )
+    }
+
+    if (showKhatLetter) {
+        KhatLetterDialog(
+            initialShayari = shayari,
+            audioReciter = audioReciter,
+            onDismiss = { showKhatLetter = false }
+        )
+    }
+
+    if (showKineticReel) {
+        KineticReelDialog(
+            shayari = shayari,
+            onDismiss = { showKineticReel = false }
+        )
+    }
+
+    if (showTalapatraSketch) {
+        TalapatraSketchDialog(
+            initialPrompt = shayari.lines,
+            onDismiss = { showTalapatraSketch = false }
         )
     }
 }

@@ -216,4 +216,22 @@
     <string name="offline_online_mode_sub">ଅଫଲାଇନ୍ ବ୍ୟବହାର ପରୀକ୍ଷା ପାଇଁ ବଦଳାନ୍ତୁ</string>
     <string name="profile_guest_badge">ଅତିଥି କବି • ସ୍ଥାନୀୟ ସଂଗ୍ରହ</string>
     <string name="profile_saved_all">ସମସ୍ତ (%1$d)</string>
+    <string name="qs_tile_label">କାବ୍ୟ ଶେର୍</string>
+    <!-- Community Updates & Daily Poetry Reminders -->
+    <string name="community_notification_channel_name">ସମ୍ପ୍ରଦାୟ ଓ ମେହଫିଲ୍ ଅପଡେଟ୍</string>
+    <string name="community_notification_channel_desc">ସାପ୍ତାହିକ ଘରାନା କ୍ଲବ୍, ଦୈନିକ ପ୍ରତିଯୋଗିତା, ଉତ୍ସବ ଏବଂ ଜବାବ-ନାମା ସୂଚନା</string>
+    <string name="reminder_notification_channel_name">ଦୈନିକ କବିତା ରିମାଇଣ୍ଡର</string>
+    <string name="reminder_notification_channel_desc">ଦୈନିକ କବିତା ପଠନ ଏବଂ ଷ୍ଟ୍ରିକ୍ ରିମାଇଣ୍ଡର</string>
+    <string name="notif_community_action">ମେହଫିଲ୍ ଖୋଲନ୍ତୁ</string>
+    <string name="notif_community_summary">କାବ୍ୟ ସେତୁ • ସମ୍ପ୍ରଦାୟ ଅପଡେଟ୍</string>
+    <string name="notif_community_default_title">କାବ୍ୟ ସମ୍ପ୍ରଦାୟ ସାରାଂଶ</string>
+    <string name="notif_reminder_action">କବିତା ପଢ଼ନ୍ତୁ</string>
+    <string name="notif_reminder_summary">କାବ୍ୟ ସେତୁ • ଦୈନିକ କବିତା ରିମାଇଣ୍ଡର</string>
+    <string name="notif_reminder_default_title">ଆପଣଙ୍କ ଦୈନିକ କବିତା ସମୟ</string>
+    <string name="fcm_daily_reminders_title">ଦୈନିକ କବିତା ରିମାଇଣ୍ଡର (FCM + ସମୟସୂଚୀ)</string>
+    <string name="fcm_daily_reminders_sub">ନିୟମିତ କବିତା ପଠନ ଓ ଷ୍ଟ୍ରିକ୍ ରିମାଇଣ୍ଡର</string>
+    <string name="fcm_community_updates_title">ସମ୍ପ୍ରଦାୟ ଓ ମେହଫିଲ୍ ଅପଡେଟ୍</string>
+    <string name="fcm_community_updates_sub">ଘରାନା ବିଷୟ, ଦୈନିକ ଚ୍ୟାଲେଞ୍ଜ ଓ ଉତ୍ସବ ସୂଚନା</string>
+    <string name="fcm_test_community_push">ସମ୍ପ୍ରଦାୟ ଅପଡେଟ୍ ପୁଶ୍ ପଠାନ୍ତୁ</string>
+    <string name="fcm_test_reminder_push">ଦୈନିକ କବିତା ରିମାଇଣ୍ଡର ପଠାନ୍ତୁ</string>
 </resources>

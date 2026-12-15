@@ -86,10 +86,15 @@ class DailyTrendingBootReceiver : BroadcastReceiver() {
                 DailyTrendingBatchManager.initialize(context)
                 DailyTrendingBatchManager.scheduleMorningUpdate(context)
                 HourlySyncManager.scheduleHourlySync(context)
-                ShayariFirebaseMessagingService.syncLanguageTopic(
-                    context,
-                    AppLocaleManager.currentLocale.value
-                )
+                AutoFeaturesSyncManager.initialize(context)
+                com.example.data.local.PoeticStreakManager.initialize(context)
+                if (ShayariFirebaseMessagingService.isDailyRemindersEnabled(context) &&
+                    com.example.data.local.PoeticStreakManager.isReminderEnabled(context)
+                ) {
+                    com.example.notification.StreakReminderScheduler.scheduleDailyReminder(context)
+                }
+                com.example.notification.CommunityUpdateScheduler.scheduleCommunityDigest(context)
+                ShayariFirebaseMessagingService.syncAllTopicSubscriptions(context)
             }
         }
     }
@@ -586,8 +591,12 @@ object DailyTrendingBatchManager {
             // Ensure multi-language translation rows exist for the batch
             repository.seedMultiLanguageTranslationsTable(selected)
 
-            // Update homescreen widget immediately
+            // Update homescreen widget and auto-update all 10 companion/cultural modules immediately
             runCatching { ShayariDailyWidgetProvider.updateAllWidgets(context) }
+            runCatching {
+                AutoFeaturesSyncManager.initialize(context)
+                AutoFeaturesSyncManager.syncAll(context, database, force = true)
+            }
 
             val now = System.currentTimeMillis()
             val formattedTime = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(now))

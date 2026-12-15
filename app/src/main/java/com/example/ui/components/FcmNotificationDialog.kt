@@ -74,7 +74,13 @@ fun FcmNotificationDialog(
     onSendFcmPush: () -> Unit,
     onSendLocalAlarm: () -> Unit,
     onOpenDetailsDirectly: () -> Unit,
-    onDeliverFreshBatchAndPush: (() -> Unit)? = null
+    onDeliverFreshBatchAndPush: (() -> Unit)? = null,
+    communityUpdatesEnabled: Boolean = true,
+    dailyRemindersEnabled: Boolean = true,
+    onToggleCommunityUpdates: ((Boolean) -> Unit)? = null,
+    onToggleDailyReminders: ((Boolean) -> Unit)? = null,
+    onSendCommunityPush: (() -> Unit)? = null,
+    onSendDailyReminderPush: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activeLocale by AppLocaleManager.currentLocale.collectAsState()
@@ -226,6 +232,74 @@ fun FcmNotificationDialog(
                                 modifier = Modifier.testTag("fcm_dialog_push_switch")
                             )
                         }
+
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = localizedStringResource(R.string.fcm_daily_reminders_title),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = localizedStringResource(R.string.fcm_daily_reminders_sub),
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.65f)
+                                )
+                            }
+                            Switch(
+                                checked = dailyRemindersEnabled,
+                                onCheckedChange = { enabled ->
+                                    onToggleDailyReminders?.invoke(enabled)
+                                        ?: ShayariFirebaseMessagingService.setDailyRemindersEnabled(context, enabled)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = DeepMidnight,
+                                    checkedTrackColor = AntiqueGold
+                                ),
+                                modifier = Modifier.testTag("fcm_dialog_reminders_switch")
+                            )
+                        }
+
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = localizedStringResource(R.string.fcm_community_updates_title),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = localizedStringResource(R.string.fcm_community_updates_sub),
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.65f)
+                                )
+                            }
+                            Switch(
+                                checked = communityUpdatesEnabled,
+                                onCheckedChange = { enabled ->
+                                    onToggleCommunityUpdates?.invoke(enabled)
+                                        ?: ShayariFirebaseMessagingService.setCommunityUpdatesEnabled(context, enabled)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = DeepMidnight,
+                                    checkedTrackColor = EmeraldSage
+                                ),
+                                modifier = Modifier.testTag("fcm_dialog_community_switch")
+                            )
+                        }
                     }
                 }
 
@@ -313,8 +387,14 @@ fun FcmNotificationDialog(
                                 fontFamily = localeFont,
                                 color = EmeraldSage
                             )
+                            val communityStatus = if (communityUpdatesEnabled) "Subscribed" else "Muted"
+                            val reminderStatus = if (dailyRemindersEnabled) "Subscribed" else "Muted"
                             Text(
-                                text = "• ${ShayariFirebaseMessagingService.TOPIC_DAILY_SHAYARI} (All Users)\n• ${activeLocale.fcmTopicName} (${activeLocale.nativeLabel})\n• ${localizedStringResource(R.string.backend_nightly_refresh_label)}",
+                                text = "• ${ShayariFirebaseMessagingService.TOPIC_DAILY_SHAYARI} (All Users)\n" +
+                                    "• ${activeLocale.fcmTopicName} (${activeLocale.nativeLabel})\n" +
+                                    "• ${ShayariFirebaseMessagingService.TOPIC_COMMUNITY_UPDATES} ($communityStatus)\n" +
+                                    "• ${ShayariFirebaseMessagingService.TOPIC_DAILY_REMINDERS} ($reminderStatus)\n" +
+                                    "• ${localizedStringResource(R.string.backend_nightly_refresh_label)}",
                                 fontSize = 11.sp,
                                 fontFamily = localeFont,
                                 color = Color.White.copy(alpha = 0.78f),
@@ -491,6 +571,58 @@ fun FcmNotificationDialog(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
+
+                // Community Digest Push & Daily Poetry Reminder Push Triggers
+                if (onSendCommunityPush != null || onSendDailyReminderPush != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (onSendDailyReminderPush != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    onSendDailyReminderPush()
+                                    Toast.makeText(context, "Daily Poetry Reminder sent!", Toast.LENGTH_SHORT).show()
+                                    onDismiss()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, AntiqueGold.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("fcm_test_reminder_push_btn")
+                            ) {
+                                Text(
+                                    text = localizedStringResource(R.string.fcm_test_reminder_push),
+                                    fontSize = 11.sp,
+                                    color = AntiqueGold,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                        if (onSendCommunityPush != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    onSendCommunityPush()
+                                    Toast.makeText(context, "Community Digest Push sent!", Toast.LENGTH_SHORT).show()
+                                    onDismiss()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, EmeraldSage.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("fcm_test_community_push_btn")
+                            ) {
+                                Text(
+                                    text = localizedStringResource(R.string.fcm_test_community_push),
+                                    fontSize = 11.sp,
+                                    color = EmeraldSage,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
 
                 // Open Top Trending Shayari Directly
                 FilledTonalButton(

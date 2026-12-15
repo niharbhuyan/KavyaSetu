@@ -129,6 +129,8 @@ class MainViewModel(
 
     // Daily Push Notification Preference & Automated Morning Batch State
     val dailyPickNotificationEnabled = MutableStateFlow(true)
+    val communityUpdatesEnabled = MutableStateFlow(true)
+    val dailyRemindersEnabled = MutableStateFlow(true)
     val morningBatchState = com.example.sync.DailyTrendingBatchManager.batchState
     val autoAdaptContentToLocale = com.example.util.AppLocaleManager.autoAdaptContentToLocale
 
@@ -1210,6 +1212,8 @@ class MainViewModel(
     fun initFcm(context: Context) {
         com.example.sync.DailyTrendingBatchManager.initialize(context)
         dailyPickNotificationEnabled.value = com.example.sync.DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled
+        communityUpdatesEnabled.value = com.example.notification.ShayariFirebaseMessagingService.isCommunityUpdatesEnabled(context)
+        dailyRemindersEnabled.value = com.example.notification.ShayariFirebaseMessagingService.isDailyRemindersEnabled(context)
         com.example.notification.ShayariFirebaseMessagingService.initialize(context) { token ->
             fcmToken.value = token
         }
@@ -1322,6 +1326,25 @@ class MainViewModel(
     fun triggerTestFcmPush(context: Context) {
         val current = topTrendingShayari.value ?: dailyPick.value ?: displayedShayaris.value.firstOrNull()
         com.example.notification.ShayariFirebaseMessagingService.simulateDailyMorningFcmPush(context, current)
+    }
+
+    fun toggleCommunityUpdates(context: Context, enabled: Boolean) {
+        communityUpdatesEnabled.value = enabled
+        com.example.notification.ShayariFirebaseMessagingService.setCommunityUpdatesEnabled(context, enabled)
+    }
+
+    fun toggleDailyReminders(context: Context, enabled: Boolean) {
+        dailyRemindersEnabled.value = enabled
+        com.example.notification.ShayariFirebaseMessagingService.setDailyRemindersEnabled(context, enabled)
+    }
+
+    fun triggerTestCommunityFcmPush(context: Context) {
+        com.example.notification.ShayariFirebaseMessagingService.simulateCommunityUpdateFcmPush(context)
+    }
+
+    fun triggerTestDailyReminderPush(context: Context) {
+        val current = topTrendingShayari.value ?: dailyPick.value ?: displayedShayaris.value.firstOrNull()
+        com.example.notification.ShayariFirebaseMessagingService.simulateDailyReminderFcmPush(context, current)
     }
 
     fun composeWithGemini(

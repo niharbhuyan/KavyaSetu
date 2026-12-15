@@ -187,6 +187,27 @@ fun FeedScreen(
     var showRecitationMixer by remember { mutableStateOf(false) }
     var showDailyChallenge by remember { mutableStateOf(false) }
     var showMushairaThread by remember { mutableStateOf(false) }
+    var showKhatLetters by remember { mutableStateOf(false) }
+    var showQuickTileCompanion by remember { mutableStateOf(false) }
+    var showYaadMemorizer by remember { mutableStateOf(false) }
+    var showDilKaAaina by remember { mutableStateOf(false) }
+    var samantarKaraokeShayari by remember { mutableStateOf<Shayari?>(null) }
+    var showVoiceDuet by remember { mutableStateOf(false) }
+    var showGharanaClub by remember { mutableStateOf(false) }
+    var showUtsavSangrah by remember { mutableStateOf(false) }
+    var chatStickerShayari by remember { mutableStateOf<Shayari?>(null) }
+    var wallArtPosterShayari by remember { mutableStateOf<Shayari?>(null) }
+    var showRadioMehfil by remember { mutableStateOf(false) }
+    var kineticReelShayari by remember { mutableStateOf<Shayari?>(null) }
+    var showQafiyaChakra by remember { mutableStateOf(false) }
+    var showJawabNama by remember { mutableStateOf(false) }
+    var showNindGhazal by remember { mutableStateOf(false) }
+    var showTalapatraSketch by remember { mutableStateOf(false) }
+    var showSilsilaLineage by remember { mutableStateOf(false) }
+    var showVoiceSearch by remember { mutableStateOf(false) }
+    var showPronunciationFlashcards by remember { mutableStateOf(false) }
+    var showKavyaWrapped by remember { mutableStateOf(false) }
+    val autoFeaturesStatus by com.example.sync.AutoFeaturesSyncManager.status.collectAsStateWithLifecycle()
     var activeRituSeason by remember {
         mutableStateOf(com.example.ui.components.RituChakraManager.resolveCurrentSeason())
     }
@@ -492,6 +513,161 @@ fun FeedScreen(
         )
     }
 
+    if (showKhatLetters) {
+        com.example.ui.components.KhatLetterDialog(
+            initialShayari = dailyPick ?: shayaris.firstOrNull(),
+            audioReciter = audioReciter,
+            onDismiss = { showKhatLetters = false }
+        )
+    }
+
+    if (showQuickTileCompanion) {
+        com.example.ui.components.QuickTileCompanionDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showQuickTileCompanion = false }
+        )
+    }
+
+    if (showYaadMemorizer) {
+        com.example.ui.components.YaadMemorizerDialog(
+            shayariPool = allApprovedShayaris.ifEmpty { shayaris },
+            audioReciter = audioReciter,
+            onDismiss = { showYaadMemorizer = false }
+        )
+    }
+
+    if (showDilKaAaina) {
+        com.example.ui.components.DilKaAainaDialog(
+            shayariPool = allApprovedShayaris.ifEmpty { shayaris },
+            audioReciter = audioReciter,
+            onOpenShayari = { chosen ->
+                showDilKaAaina = false
+                viewModel.openShayariDetail(chosen)
+            },
+            onDismiss = { showDilKaAaina = false }
+        )
+    }
+
+    if (samantarKaraokeShayari != null) {
+        com.example.ui.components.SamantarPathDialog(
+            shayari = samantarKaraokeShayari!!,
+            audioReciter = audioReciter,
+            onDismiss = { samantarKaraokeShayari = null }
+        )
+    }
+
+    if (showVoiceDuet) {
+        com.example.ui.components.VoiceDuetDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showVoiceDuet = false }
+        )
+    }
+
+    if (showGharanaClub) {
+        com.example.ui.components.GharanaClubDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showGharanaClub = false }
+        )
+    }
+
+    if (showUtsavSangrah) {
+        com.example.ui.components.UtsavSangrahDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showUtsavSangrah = false }
+        )
+    }
+
+    if (chatStickerShayari != null) {
+        com.example.ui.components.ChatSnippetStickerDialog(
+            shayari = chatStickerShayari!!,
+            onDismiss = { chatStickerShayari = null }
+        )
+    }
+
+    if (wallArtPosterShayari != null) {
+        com.example.ui.components.WallArtPosterDialog(
+            shayari = wallArtPosterShayari!!,
+            onDismiss = { wallArtPosterShayari = null }
+        )
+    }
+
+    if (showRadioMehfil) {
+        com.example.ui.components.RadioMehfilDialog(
+            shayariPool = allApprovedShayaris.ifEmpty { shayaris },
+            onDismiss = { showRadioMehfil = false }
+        )
+    }
+
+    if (kineticReelShayari != null) {
+        com.example.ui.components.KineticReelDialog(
+            shayari = kineticReelShayari!!,
+            onDismiss = { kineticReelShayari = null }
+        )
+    }
+
+    if (showQafiyaChakra) {
+        com.example.ui.components.QafiyaChakraDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showQafiyaChakra = false }
+        )
+    }
+
+    if (showJawabNama) {
+        com.example.ui.components.JawabNamaDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showJawabNama = false }
+        )
+    }
+
+    if (showNindGhazal) {
+        com.example.ui.components.NindGhazalDialog(
+            shayariPool = allApprovedShayaris.ifEmpty { shayaris },
+            audioReciter = audioReciter,
+            ambientPlayer = ambientPlayer,
+            onDismiss = { showNindGhazal = false }
+        )
+    }
+
+    if (showTalapatraSketch) {
+        com.example.ui.components.TalapatraSketchDialog(
+            initialPrompt = (dailyPick ?: shayaris.firstOrNull())?.lines.orEmpty(),
+            onDismiss = { showTalapatraSketch = false }
+        )
+    }
+
+    if (showSilsilaLineage) {
+        com.example.ui.components.SilsilaLineageDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showSilsilaLineage = false }
+        )
+    }
+
+    if (showVoiceSearch) {
+        com.example.ui.components.VoiceSearchDialog(
+            shayariPool = allApprovedShayaris.ifEmpty { shayaris },
+            audioReciter = audioReciter,
+            onSelectAndOpen = { chosen ->
+                showVoiceSearch = false
+                viewModel.openShayariDetail(chosen)
+                audioReciter.speak(chosen.lines, chosen.language)
+            },
+            onDismiss = { showVoiceSearch = false }
+        )
+    }
+
+    if (showPronunciationFlashcards) {
+        com.example.ui.components.PronunciationFlashcardDialog(
+            audioReciter = audioReciter,
+            onDismiss = { showPronunciationFlashcards = false }
+        )
+    }
+
+    if (showKavyaWrapped) {
+        com.example.ui.components.KavyaWrappedDialog(
+            onDismiss = { showKavyaWrapped = false }
+        )
+    }
+
     var showStudioDirectory by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val feedScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -501,7 +677,7 @@ fun FeedScreen(
     val brandAccent = MaterialTheme.colorScheme.primary
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
 
-    val allStudioItems = remember(activeRituSeason, activeUiLocale, dailyPick, shayaris) {
+    val allStudioItems = remember(activeRituSeason, activeUiLocale, dailyPick, shayaris, autoFeaturesStatus) {
         listOf(
             com.example.ui.components.KavyaStudioDirectoryItem(
                 id = "kavya_lens",
@@ -753,6 +929,206 @@ fun FeedScreen(
                 accentColor = VelvetRose,
                 group = "Community & Live Contests",
                 onClick = { showMushairaThread = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "quick_tile_watch",
+                emoji = "⌚",
+                title = "Quick Settings Tile & Watch",
+                subtitle = "Live auto-sync hub (${autoFeaturesStatus.formattedLastSynced})",
+                badge = "AUTO-SYNC",
+                accentColor = MysticTeal,
+                group = "Quick Companion, Letters & Memory",
+                onClick = { showQuickTileCompanion = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "khat_letters",
+                emoji = "✉️",
+                title = "Time-Locked Poetic Letters (Khat)",
+                subtitle = "Wax-sealed couplet envelopes with scheduled unlock dates",
+                badge = if (autoFeaturesStatus.unlockedKhatCount > 0) "${autoFeaturesStatus.unlockedKhatCount} READY" else "SEALED",
+                accentColor = VelvetRose,
+                group = "Quick Companion, Letters & Memory",
+                onClick = { showKhatLetters = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "yaad_memorizer",
+                emoji = "🧠",
+                title = "Yaad-e-Sukhan Memorizer",
+                subtitle = "Spaced-repetition Qafiya fill-in-the-blank mastery cards",
+                badge = "${autoFeaturesStatus.yaadDueCardsCount} DUE",
+                accentColor = AntiqueGold,
+                group = "Quick Companion, Letters & Memory",
+                onClick = { showYaadMemorizer = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "dil_ka_aaina",
+                emoji = "🪞",
+                title = "Dil Ka Aaina Mood Map",
+                subtitle = "Log your daily emotion & explore monthly poetry analytics",
+                badge = "CHECK-IN",
+                accentColor = com.example.ui.theme.SaffronAmber,
+                group = "Quick Companion, Letters & Memory",
+                onClick = { showDilKaAaina = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "samantar_karaoke",
+                emoji = "🎤",
+                title = "Samantar Path Karaoke Reader",
+                subtitle = "Word-by-word highlighted recitation & parallel EN/HI/OR view",
+                badge = "KARAOKE",
+                accentColor = com.example.ui.theme.EmeraldSage,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { samantarKaraokeShayari = dailyPick ?: shayaris.firstOrNull() }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "voice_duets",
+                emoji = "🎧",
+                title = "Async Voice Duet Stitches",
+                subtitle = "Record Misra-e-Sani against community & master Misra-e-Ula",
+                badge = "REC",
+                accentColor = VelvetRose,
+                group = "Community & Live Contests",
+                onClick = { showVoiceDuet = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "gharana_clubs",
+                emoji = "🏘️",
+                title = "Gharana Regional Poetry Clubs",
+                subtitle = "Lucknow, Cuttack, Delhi & Mumbai Sabhas with weekly prompts",
+                badge = "CLUBS",
+                accentColor = AntiqueGold,
+                group = "Community & Live Contests",
+                onClick = { showGharanaClub = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "utsav_sangrah",
+                emoji = "🪔",
+                title = "Utsav Sangrah Calendar Drops",
+                subtitle = "Auto-updated: ${autoFeaturesStatus.activeUtsavTitle.ifBlank { "Seasonal & Festival Drops" }}",
+                badge = "UTSAV",
+                accentColor = com.example.ui.theme.SaffronAmber,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showUtsavSangrah = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "chat_sticker_snippet",
+                emoji = "💬",
+                title = "Chat Snippet & 512×512 Sticker",
+                subtitle = "Export crisp transparent WebP stickers & WhatsApp snippets",
+                badge = "WEBP",
+                accentColor = com.example.ui.theme.EmeraldSage,
+                group = "Heritage, Craft & Publishing",
+                onClick = { chatStickerShayari = dailyPick ?: shayaris.firstOrNull() }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "wall_art_poster",
+                emoji = "🖼️",
+                title = "Print-Ready A4 Wall Art Poster",
+                subtitle = "1654×2339 museum-framed print with embedded attribution QR",
+                badge = "A4 PRINT",
+                accentColor = AntiqueGold,
+                group = "Heritage, Craft & Publishing",
+                onClick = { wallArtPosterShayari = dailyPick ?: shayaris.firstOrNull() }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "radio_mehfil",
+                emoji = "📻",
+                title = "Radio Mehfil Lock-Screen FM",
+                subtitle = "Continuous lock-screen & Bluetooth audio with 5 auto-synced stations",
+                badge = "LOCKSCREEN",
+                accentColor = MysticTeal,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showRadioMehfil = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "kinetic_reel",
+                emoji = "🎬",
+                title = "Kinetic Typography MP4 Reel",
+                subtitle = "Encode 720×1280 animated 9:16 video reels saved straight to Movies",
+                badge = "MP4 REEL",
+                accentColor = VelvetRose,
+                group = "AI & Visual Studios",
+                onClick = { kineticReelShayari = dailyPick ?: shayaris.firstOrNull() }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "qafiya_chakra",
+                emoji = "🎡",
+                title = "Qafiya Chakra Rhyme Wheel",
+                subtitle = "Spin classical EN/HI/OR rhyme families & auto-indexed feed vocabulary",
+                badge = "WHEEL",
+                accentColor = AntiqueGold,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showQafiyaChakra = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "jawab_nama",
+                emoji = "💌",
+                title = "Jawab-Nama Coupled Widget",
+                subtitle = "Pair Code couplet exchanges & live home-screen widget sync",
+                badge = "COUPLE",
+                accentColor = VelvetRose,
+                group = "Community & Live Contests",
+                onClick = { showJawabNama = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "nind_ghazal",
+                emoji = "🌌",
+                title = "Nind-e-Ghazal Sleep Wind-Down",
+                subtitle = "Slow 0.70x nocturnal recitation with lotus breathing & sleep timer",
+                badge = "SLEEP",
+                accentColor = MysticTeal,
+                group = "Mehfil, Games & Audio Theatre",
+                onClick = { showNindGhazal = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "talapatra_sketch",
+                emoji = "🪶",
+                title = "Talapatra & Kalam Manuscript Pad",
+                subtitle = "Freehand Odisha palm-leaf calligraphy canvas with PNG export",
+                badge = "INK PAD",
+                accentColor = AntiqueGold,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showTalapatraSketch = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "silsila_lineage",
+                emoji = "🌳",
+                title = "Silsila-e-Sukhan Poet Lineage",
+                subtitle = "Interactive heritage timelines & master poet comparison matrix",
+                badge = "LINEAGE",
+                accentColor = com.example.ui.theme.EmeraldSage,
+                group = "Heritage, Craft & Publishing",
+                onClick = { showSilsilaLineage = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "voice_search",
+                emoji = "🎙️",
+                title = "Bol Kar Khojein Voice Search",
+                subtitle = "Hands-free Hindi, Odia & English microphone verse finder",
+                badge = "VOICE",
+                accentColor = AntiqueGold,
+                group = "Quick Companion, Letters & Memory",
+                onClick = { showVoiceSearch = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "pronunciation_flashcards",
+                emoji = "🗣️",
+                title = "Pronunciation & Meaning Cards",
+                subtitle = "Dual-speed 0.60x slow nuance drills across EN, HI & OR",
+                badge = "CARDS",
+                accentColor = MysticTeal,
+                group = "Quick Companion, Letters & Memory",
+                onClick = { showPronunciationFlashcards = true }
+            ),
+            com.example.ui.components.KavyaStudioDirectoryItem(
+                id = "kavya_wrapped",
+                emoji = "✨",
+                title = "Kavya Wrapped Keepsake",
+                subtitle = "4-slide visual reading & mood recap with shareable story card",
+                badge = "WRAPPED",
+                accentColor = VelvetRose,
+                group = "Quick Companion, Letters & Memory",
+                onClick = { showKavyaWrapped = true }
             )
         )
     }
@@ -1673,6 +2049,26 @@ fun FeedScreen(
                     // Featured Interactive Studios Horizontal Rail (Theme-aware, spacious cards)
                     val featuredStudios = remember(allStudioItems) {
                         val featuredIds = setOf(
+                            "radio_mehfil",
+                            "kinetic_reel",
+                            "qafiya_chakra",
+                            "jawab_nama",
+                            "nind_ghazal",
+                            "talapatra_sketch",
+                            "silsila_lineage",
+                            "voice_search",
+                            "pronunciation_flashcards",
+                            "kavya_wrapped",
+                            "utsav_sangrah",
+                            "khat_letters",
+                            "yaad_memorizer",
+                            "dil_ka_aaina",
+                            "samantar_karaoke",
+                            "voice_duets",
+                            "gharana_clubs",
+                            "wall_art_poster",
+                            "chat_sticker_snippet",
+                            "quick_tile_watch",
                             "kavya_lens",
                             "chhanda_academy",
                             "kavya_yatra",
@@ -2210,7 +2606,14 @@ fun FeedScreen(
                 }
             }
 
-            // 7. Shayari Folio Cards List (with Spring-Based Staggered Entry & Placement Animations)
+            // Gesture Cue Pill for Feed Swipe Actions
+            if (shayaris.isNotEmpty()) {
+                item(key = "feed_swipe_hint_pill") {
+                    com.example.ui.components.FeedSwipeGestureHintPill()
+                }
+            }
+
+            // 7. Shayari Folio Cards List (with Spring-Based Staggered Entry, Swipe Gestures & Placement Animations)
             itemsIndexed(
                 items = shayaris,
                 key = { _, item -> item.id }
@@ -2234,37 +2637,66 @@ fun FeedScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    ShayariCard(
-                        shayari = shayari,
-                        onLikeClick = { viewModel.toggleLike(shayari) },
-                        onSaveClick = { viewModel.toggleSave(shayari) },
-                        onDownloadClick = { viewModel.toggleDownload(shayari) },
-                        onCardClick = { viewModel.openShayariDetail(shayari) },
-                        onAuthorClick = { clickedShayari ->
-                            viewModel.openAuthorProfile(clickedShayari.author, clickedShayari.penName)
+                    com.example.ui.components.SwipeablePoetryCard(
+                        shayariId = shayari.id,
+                        isLiked = shayari.isLiked,
+                        isSaved = shayari.isSaved,
+                        onSwipeLike = {
+                            viewModel.toggleLike(shayari)
+                            viewModel.showToast(
+                                message = if (shayari.isLiked) "Removed appreciation" else "❤️ Liked verse by ${shayari.author}",
+                                tone = if (shayari.isLiked) com.example.ui.components.KavyaToastTone.INFO else com.example.ui.components.KavyaToastTone.SUCCESS
+                            )
                         },
-                        onReciteClick = { lines, lang ->
-                            audioReciter.speak(lines, lang)
-                        },
-                        onOpenCardStudio = { cardStudioShayari = it },
-                        onOpenMushairaStudio = { mushairaStudioShayari = it },
-                        poetryFontSizeSp = poetryFontSizeSp,
-                        poetryLineHeightMult = poetryLineHeightMult,
-                        poetryFontFamilyType = poetryFontFamilyType,
-                        onEditCategoryClick = { categorizeShayari = it },
-                        cachedTranslations = cardTranslations,
-                        activeLangOverride = cardLangOverride,
-                        isTranslatingLangCode = busyLang,
-                        onRequestTranslation = { targetCode ->
-                            viewModel.requestOnDemandTranslation(shayari, targetCode, context)
-                        },
-                        onAnalyzeWithGemini = {
-                            viewModel.analyzeWithHighThinking(it.lines, it.language)
-                            onNavigateToAiStudio()
-                        },
-                        staggerIndex = index,
-                        entryAnimationKey = filterStaggerKey
-                    )
+                        onSwipeSave = {
+                            viewModel.toggleSave(shayari)
+                            viewModel.showToast(
+                                message = if (shayari.isSaved) "Removed from Vault" else "🔖 Saved verse to Vault",
+                                tone = com.example.ui.components.KavyaToastTone.INFO
+                            )
+                        }
+                    ) {
+                        ShayariCard(
+                            shayari = shayari,
+                            onLikeClick = { viewModel.toggleLike(shayari) },
+                            onSaveClick = { viewModel.toggleSave(shayari) },
+                            onDownloadClick = { viewModel.toggleDownload(shayari) },
+                            onCardClick = { viewModel.openShayariDetail(shayari) },
+                            onAuthorClick = { clickedShayari ->
+                                viewModel.openAuthorProfile(clickedShayari.author, clickedShayari.penName)
+                            },
+                            onReciteClick = { lines, lang ->
+                                audioReciter.speak(lines, lang)
+                            },
+                            onOpenCardStudio = { cardStudioShayari = it },
+                            onOpenMushairaStudio = { mushairaStudioShayari = it },
+                            poetryFontSizeSp = poetryFontSizeSp,
+                            poetryLineHeightMult = poetryLineHeightMult,
+                            poetryFontFamilyType = poetryFontFamilyType,
+                            onEditCategoryClick = { categorizeShayari = it },
+                            cachedTranslations = cardTranslations,
+                            activeLangOverride = cardLangOverride,
+                            isTranslatingLangCode = busyLang,
+                            onRequestTranslation = { targetCode ->
+                                viewModel.requestOnDemandTranslation(shayari, targetCode, context)
+                            },
+                            onAnalyzeWithGemini = {
+                                viewModel.analyzeWithHighThinking(it.lines, it.language)
+                                onNavigateToAiStudio()
+                            },
+                            staggerIndex = index,
+                            entryAnimationKey = filterStaggerKey,
+                            onDoubleTapLike = {
+                                if (!shayari.isLiked) {
+                                    viewModel.toggleLike(shayari)
+                                }
+                                viewModel.showToast(
+                                    message = "❤️ Double-tap appreciated!",
+                                    tone = com.example.ui.components.KavyaToastTone.SUCCESS
+                                )
+                            }
+                        )
+                    }
 
                     if (index > 0 && (index + 1) % 4 == 0) {
                         AdMobBanner(

@@ -14,6 +14,7 @@
     <!-- Navigation Tabs & Primary Actions -->
     <string name="nav_feed">ଫିଡ୍</string>
     <string name="nav_explore">ଅନ୍ୱେଷଣ</string>
+    <string name="nav_favorites">ପସନ୍ଦ</string>
     <string name="nav_ai_studio">AI ଷ୍ଟୁଡିଓ</string>
     <string name="nav_vault">ଭଲ୍ଟ</string>
     <string name="nav_profile">ପ୍ରୋଫାଇଲ୍</string>
@@ -248,4 +249,20 @@
     <string name="swipe_action_release_save">ଛାଡ଼ନ୍ତୁ: ସଞ୍ଚୟ</string>
     <string name="swipe_action_release_hide">ଛାଡ଼ନ୍ତୁ: ଲୁଚାନ୍ତୁ</string>
     <string name="swipe_action_undo">ପୂର୍ବବତ୍</string>
+    <!-- Dedicated Offline Favorites Screen -->
+    <string name="favorites_title">ପସନ୍ଦର ସଂଗ୍ରହ</string>
+    <string name="favorites_subtitle">ଅଫଲାଇନ୍ ପଠନ ପାଇଁ ବୁକମାର୍କ ଓ ପସନ୍ଦିତ କବିତା ସ୍ଥାନୀୟ ଭାବେ ସଞ୍ଚିତ</string>
+    <string name="favorites_offline_ready_badge">ଅଫଲାଇନ୍ ପ୍ରସ୍ତୁତ</string>
+    <string name="favorites_cache_all_btn">ସବୁ ଅଫଲାଇନ୍ ସଞ୍ଚୟ</string>
+    <string name="favorites_search_hint">ପସନ୍ଦର କବିତା, କବି କିମ୍ବା ଭାବ ଖୋଜନ୍ତୁ…</string>
+    <string name="favorites_filter_all">ସମସ୍ତ</string>
+    <string name="favorites_filter_bookmarked">ବୁକମାର୍କ</string>
+    <string name="favorites_filter_liked">ପସନ୍ଦିତ</string>
+    <string name="favorites_filter_offline">ଅଫଲାଇନ୍</string>
+    <string name="favorites_empty_title">ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ପସନ୍ଦିତ କବିତା ନାହିଁ</string>
+    <string name="favorites_empty_subtitle">ଅଫଲାଇନ୍ ପଢ଼ିବା ପାଇଁ ଫିଡ୍‌ରେ ଯେକୌଣସି କବିତାକୁ ବୁକମାର୍କ କରନ୍ତୁ କିମ୍ବା ବାମକୁ ସ୍ୱାଇପ୍ କରନ୍ତୁ।</string>
+    <string name="favorites_empty_action">ଫିଡ୍ ଦେଖନ୍ତୁ</string>
+    <string name="favorites_no_matches_title">କୌଣସି ମେଳ ଖାଉଥିବା କବିତା ମିଳିଲା ନାହିଁ</string>
+    <string name="favorites_no_matches_subtitle">ଖୋଜ ସଫା କରନ୍ତୁ କିମ୍ବା ଭାଷା ଫିଲ୍ଟର୍ ବଦଳାନ୍ତୁ।</string>
+    <string name="favorites_clear_filters">ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ</string>
 </resources>

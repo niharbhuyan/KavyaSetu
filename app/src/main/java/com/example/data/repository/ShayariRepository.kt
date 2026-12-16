@@ -466,12 +466,24 @@ class ShayariRepository(
     suspend fun toggleSave(shayari: Shayari): Shayari = withContext(Dispatchers.IO) {
         val newSaved = !shayari.isSaved
         dao.updateSaveStatus(shayari.id, newSaved)
+        var effectiveDownloaded = shayari.isDownloaded
+        var effectiveDownloadedAt = shayari.downloadedAt
         if (newSaved) {
-            recordActivity(ActivityType.SAVED, "Bookmarked Couplet", "Saved to offline vault: \"${shayari.lines.take(30)}...\"")
+            if (!shayari.isDownloaded) {
+                val now = System.currentTimeMillis()
+                dao.updateDownloadStatus(shayari.id, true, now)
+                effectiveDownloaded = true
+                effectiveDownloadedAt = now
+            }
+            recordActivity(ActivityType.SAVED, "Bookmarked Couplet", "Saved to offline favorites: \"${shayari.lines.take(30)}...\"")
         } else {
             recordActivity(ActivityType.UNSAVED, "Removed Bookmark", "Removed \"${shayari.lines.take(25)}...\" from saved")
         }
-        shayari.copy(isSaved = newSaved)
+        shayari.copy(
+            isSaved = newSaved,
+            isDownloaded = effectiveDownloaded,
+            downloadedAt = effectiveDownloadedAt
+        )
     }
 
     suspend fun toggleDownload(shayari: Shayari): Shayari = withContext(Dispatchers.IO) {

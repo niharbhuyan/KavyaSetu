@@ -256,4 +256,83 @@ class SwipeAndNotificationUnitTest {
             com.example.ui.components.evaluateSwipeReleaseAction(-175f, 0f, primary, deep)
         )
     }
+
+    @Test
+    fun clickSpringSpecAndOfflineFavoritesFilteringAndNavigationRoutes() {
+        val standardClick = com.example.ui.components.resolvePoetryCardClickSpringSpec(isDailyPick = false)
+        val dailyClick = com.example.ui.components.resolvePoetryCardClickSpringSpec(isDailyPick = true)
+        assertTrue(standardClick.clickPressScale in 0.95f..0.99f)
+        assertEquals(1.0f, standardClick.reboundScale, 0.0001f)
+        assertTrue(standardClick.clickElevationLiftDp > 0f)
+        assertTrue(dailyClick.clickElevationLiftDp > standardClick.clickElevationLiftDp)
+
+        assertEquals(
+            com.example.ui.navigation.KavyaNavDestination.FAVORITES,
+            com.example.ui.navigation.KavyaNavDestination.fromRoute("favorites")
+        )
+        assertEquals(
+            com.example.ui.navigation.KavyaNavDestination.FEED,
+            com.example.ui.navigation.KavyaNavDestination.fromRoute(null)
+        )
+
+        val sampleItems = listOf(
+            com.example.data.model.Shayari(
+                id = "fav_1",
+                lines = "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले",
+                author = "Mirza Ghalib",
+                language = "hi",
+                emotion = "ishq",
+                isSaved = true,
+                isLiked = false,
+                isDownloaded = true,
+                likesCount = 120
+            ),
+            com.example.data.model.Shayari(
+                id = "fav_2",
+                lines = "The woods are lovely, dark and deep",
+                author = "Robert Frost",
+                language = "en",
+                emotion = "peace",
+                isSaved = false,
+                isLiked = true,
+                isDownloaded = false,
+                likesCount = 95
+            ),
+            com.example.data.model.Shayari(
+                id = "plain_3",
+                lines = "Unbookmarked verse",
+                author = "Unknown",
+                language = "en",
+                emotion = "hope",
+                isSaved = false,
+                isLiked = false,
+                isDownloaded = true,
+                likesCount = 10
+            )
+        )
+
+        val allFavs = com.example.ui.screens.filterFavoriteShayaris(
+            allShayaris = sampleItems,
+            filterMode = com.example.ui.screens.FavoritesFilterMode.ALL_FAVORITES,
+            language = com.example.data.model.Language.ALL,
+            query = ""
+        )
+        assertEquals(listOf("fav_1", "fav_2"), allFavs.map { it.id })
+
+        val bookmarkedOnly = com.example.ui.screens.filterFavoriteShayaris(
+            allShayaris = sampleItems,
+            filterMode = com.example.ui.screens.FavoritesFilterMode.BOOKMARKED,
+            language = com.example.data.model.Language.ALL,
+            query = ""
+        )
+        assertEquals(listOf("fav_1"), bookmarkedOnly.map { it.id })
+
+        val offlineOnly = com.example.ui.screens.filterFavoriteShayaris(
+            allShayaris = sampleItems,
+            filterMode = com.example.ui.screens.FavoritesFilterMode.OFFLINE_READY,
+            language = com.example.data.model.Language.ALL,
+            query = "Ghalib"
+        )
+        assertEquals(listOf("fav_1"), offlineOnly.map { it.id })
+    }
 }

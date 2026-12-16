@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -94,10 +95,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -160,6 +163,29 @@ fun resolvePoetryCardHoverMetrics(
         )
     }
 }
+
+/**
+ * Tactile spring parameters applied when a user clicks/taps a poetry card:
+ * brief physical press-in scale dip + soft elevation lift followed by a bouncy spring rebound.
+ */
+data class PoetryCardClickSpringSpec(
+    val clickPressScale: Float,
+    val reboundScale: Float,
+    val clickElevationLiftDp: Float,
+    val pressStiffness: Float,
+    val reboundDampingRatio: Float,
+    val reboundStiffness: Float
+)
+
+fun resolvePoetryCardClickSpringSpec(isDailyPick: Boolean = false): PoetryCardClickSpringSpec =
+    PoetryCardClickSpringSpec(
+        clickPressScale = 0.974f,
+        reboundScale = 1.0f,
+        clickElevationLiftDp = if (isDailyPick) 8f else 6f,
+        pressStiffness = Spring.StiffnessHigh,
+        reboundDampingRatio = Spring.DampingRatioMediumBouncy,
+        reboundStiffness = Spring.StiffnessMedium
+    )
 
 /**
  * Configuration for spring-based staggered entry animations of poetry cards in the main feed.
@@ -304,30 +330,77 @@ fun ShayariCard(
         )
     }
 
+    val haptic = LocalHapticFeedback.current
+    val clickSpringSpec = remember(shayari.isDailyPick) {
+        resolvePoetryCardClickSpringSpec(isDailyPick = shayari.isDailyPick)
+    }
+    val clickScaleAnim = remember(shayari.id) { Animatable(1f) }
+    val clickElevationAnim = remember(shayari.id) { Animatable(0f) }
+
+    fun triggerClickSpringFeedback(onAction: () -> Unit) {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        scope.launch {
+            launch {
+                clickScaleAnim.animateTo(
+                    targetValue = clickSpringSpec.clickPressScale,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = clickSpringSpec.pressStiffness
+                    )
+                )
+                clickScaleAnim.animateTo(
+                    targetValue = clickSpringSpec.reboundScale,
+                    animationSpec = spring(
+                        dampingRatio = clickSpringSpec.reboundDampingRatio,
+                        stiffness = clickSpringSpec.reboundStiffness
+                    )
+                )
+            }
+            launch {
+                clickElevationAnim.animateTo(
+                    targetValue = clickSpringSpec.clickElevationLiftDp,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = clickSpringSpec.pressStiffness
+                    )
+                )
+                clickElevationAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = clickSpringSpec.reboundStiffness
+                    )
+                )
+            }
+        }
+        onAction()
+    }
+
     val animatedCardScale by animateFloatAsState(
-        targetValue = hoverMetrics.targetScale,
+        targetValue = if (isPressed) clickSpringSpec.clickPressScale else hoverMetrics.targetScale,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "shayari_card_hover_scale"
     )
     val animatedCardElevation by animateDpAsState(
         targetValue = hoverMetrics.targetElevationDp.dp,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "shayari_card_hover_elevation"
     )
     val animatedBorderBoost by animateFloatAsState(
         targetValue = hoverMetrics.targetBorderAlphaBoost,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "shayari_card_hover_border_boost"
     )
+    val effectiveCardElevation = (animatedCardElevation + clickElevationAnim.value.dp).coerceAtLeast(0.dp)
 
     val entrySpec = remember(staggerIndex) {
         resolvePoetryCardStaggeredEntrySpec(index = staggerIndex)
@@ -359,7 +432,7 @@ fun ShayariCard(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                val combinedScale = animatedCardScale * entryScale
+                val combinedScale = animatedCardScale * clickScaleAnim.value * entryScale
                 scaleX = combinedScale
                 scaleY = combinedScale
                 translationY = entryTranslationYDp.dp.toPx()
@@ -383,17 +456,17 @@ fun ShayariCard(
                     Modifier.combinedClickable(
                         interactionSource = cardInteractionSource,
                         indication = androidx.compose.material3.ripple(),
-                        onClick = { onCardClick() },
+                        onClick = { triggerClickSpringFeedback { onCardClick() } },
                         onDoubleClick = {
                             showDoubleTapHeartBurst = true
-                            onDoubleTapLike()
+                            triggerClickSpringFeedback { onDoubleTapLike() }
                         }
                     )
                 } else if (onCardClick != null) {
                     Modifier.clickable(
                         interactionSource = cardInteractionSource,
                         indication = androidx.compose.material3.ripple(),
-                        onClick = { onCardClick() }
+                        onClick = { triggerClickSpringFeedback { onCardClick() } }
                     )
                 } else {
                     Modifier
@@ -406,7 +479,7 @@ fun ShayariCard(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
         border = BorderStroke(
-            width = if (shayari.isDailyPick || animatedBorderBoost > 0.05f) 1.5.dp else 1.dp,
+            width = if (shayari.isDailyPick || animatedBorderBoost > 0.05f || clickElevationAnim.value > 0.5f) 1.5.dp else 1.dp,
             brush = if (shayari.isDailyPick) {
                 Brush.linearGradient(
                     listOf(
@@ -425,10 +498,10 @@ fun ShayariCard(
             }
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = animatedCardElevation,
-            hoveredElevation = animatedCardElevation,
-            pressedElevation = animatedCardElevation,
-            focusedElevation = animatedCardElevation
+            defaultElevation = effectiveCardElevation,
+            hoveredElevation = effectiveCardElevation,
+            pressedElevation = effectiveCardElevation,
+            focusedElevation = effectiveCardElevation
         )
     ) {
         Column(

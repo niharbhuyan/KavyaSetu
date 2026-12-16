@@ -16,6 +16,7 @@
     <!-- Navigation Tabs & Primary Actions -->
     <string name="nav_feed">Feed</string>
     <string name="nav_explore">Explore</string>
+    <string name="nav_favorites">Favorites</string>
     <string name="nav_ai_studio">AI Studio</string>
     <string name="nav_vault">Vault</string>
     <string name="nav_profile">Profile</string>
@@ -250,4 +251,20 @@
     <string name="swipe_action_release_save">Release to Save</string>
     <string name="swipe_action_release_hide">Release to Hide</string>
     <string name="swipe_action_undo">Undo</string>
+    <!-- Dedicated Offline Favorites Screen -->
+    <string name="favorites_title">Favorite Sanctuary</string>
+    <string name="favorites_subtitle">Bookmarked &amp; loved verses cached locally for instant offline reading</string>
+    <string name="favorites_offline_ready_badge">Offline Ready</string>
+    <string name="favorites_cache_all_btn">Cache All Offline</string>
+    <string name="favorites_search_hint">Search favorite verses, poets, or moods…</string>
+    <string name="favorites_filter_all">All</string>
+    <string name="favorites_filter_bookmarked">Bookmarked</string>
+    <string name="favorites_filter_liked">Liked</string>
+    <string name="favorites_filter_offline">Offline</string>
+    <string name="favorites_empty_title">No Favorite Verses Yet</string>
+    <string name="favorites_empty_subtitle">Tap the bookmark icon or swipe left on any poem in the Feed to keep it here for offline reading.</string>
+    <string name="favorites_empty_action">Browse Feed</string>
+    <string name="favorites_no_matches_title">No Matching Favorites</string>
+    <string name="favorites_no_matches_subtitle">Try clearing your search or switching the language filter.</string>
+    <string name="favorites_clear_filters">Reset Filters</string>
 </resources>

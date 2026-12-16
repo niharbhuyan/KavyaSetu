@@ -14,6 +14,7 @@
     <!-- Navigation Tabs & Primary Actions -->
     <string name="nav_feed">फ़ीड</string>
     <string name="nav_explore">खोजें</string>
+    <string name="nav_favorites">पसंदीदा</string>
     <string name="nav_ai_studio">AI स्टूडियो</string>
     <string name="nav_vault">तिजोरी</string>
     <string name="nav_profile">प्रोफ़ाइल</string>
@@ -248,4 +249,20 @@
     <string name="swipe_action_release_save">छोड़ें: सहेजें</string>
     <string name="swipe_action_release_hide">छोड़ें: छिपाएँ</string>
     <string name="swipe_action_undo">पूर्ववत</string>
+    <!-- Dedicated Offline Favorites Screen -->
+    <string name="favorites_title">पसंदीदा संग्रह</string>
+    <string name="favorites_subtitle">बुकमार्क और पसंदीदा शेर ऑफ़लाइन पठन के लिए स्थानीय रूप से सहेजे गए</string>
+    <string name="favorites_offline_ready_badge">ऑफ़लाइन उपलब्ध</string>
+    <string name="favorites_cache_all_btn">सभी ऑफ़लाइन सहेजें</string>
+    <string name="favorites_search_hint">पसंदीदा शेर, शायर या भाव खोजें…</string>
+    <string name="favorites_filter_all">सभी</string>
+    <string name="favorites_filter_bookmarked">बुकमार्क</string>
+    <string name="favorites_filter_liked">पसंद किए</string>
+    <string name="favorites_filter_offline">ऑफ़लाइन</string>
+    <string name="favorites_empty_title">अभी कोई पसंदीदा शायरी नहीं</string>
+    <string name="favorites_empty_subtitle">ऑफ़लाइन पढ़ने के लिए फ़ीड में किसी भी शेर को बुकमार्क करें या बाएँ स्वाइप करें।</string>
+    <string name="favorites_empty_action">फ़ीड देखें</string>
+    <string name="favorites_no_matches_title">कोई मेल खाती शायरी नहीं मिली</string>
+    <string name="favorites_no_matches_subtitle">अपनी खोज साफ़ करें या भाषा फ़िल्टर बदलें।</string>
+    <string name="favorites_clear_filters">फ़िल्टर रीसेट करें</string>
 </resources>

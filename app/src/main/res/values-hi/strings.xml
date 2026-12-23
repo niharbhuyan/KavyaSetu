@@ -265,4 +265,27 @@
     <string name="favorites_no_matches_title">कोई मेल खाती शायरी नहीं मिली</string>
     <string name="favorites_no_matches_subtitle">अपनी खोज साफ़ करें या भाषा फ़िल्टर बदलें।</string>
     <string name="favorites_clear_filters">फ़िल्टर रीसेट करें</string>
+    <!-- Unified Library, Reader Mode, Collapsible Hub & Bookmark Collections -->
+    <string name="nav_library">संग्रह</string>
+    <string name="library_tab_favorites">पसंदीदा</string>
+    <string name="library_tab_vault">ऑफ़लाइन तिजोरी</string>
+    <string name="reader_mode_open">पठन मोड</string>
+    <string name="reader_mode_close">पठन बंद करें</string>
+    <string name="reader_mode_recite">सुनें</string>
+    <string name="reader_mode_stop">रोकें</string>
+    <string name="reader_mode_swipe_hint">पृष्ठ बदलने के लिए बाएँ या दाएँ स्वाइप करें</string>
+    <string name="reader_mode_empty">पढ़ने के लिए अभी कोई कविता उपलब्ध नहीं है।</string>
+    <string name="feed_hub_title">दैनिक झलक एवं स्टूडियो</string>
+    <string name="feed_hub_subtitle">प्रातः संग्रह, आज का शेर, %1$d स्टूडियो व शायर</string>
+    <string name="feed_hub_show">खोलें</string>
+    <string name="feed_hub_hide">छुपाएँ</string>
+    <string name="fav_new_folder">+ फ़ोल्डर</string>
+    <string name="fav_create_folder_title">बुकमार्क फ़ोल्डर बनाएँ</string>
+    <string name="fav_folder_name_hint">जैसे: सावन की ग़ज़लें, शांत रात्रि</string>
+    <string name="fav_create_action">बनाएँ</string>
+    <string name="fav_delete_folder">फ़ोल्डर हटाएँ</string>
+    <string name="fav_assign_folder_title">फ़ोल्डर में जोड़ें</string>
+    <string name="fav_folder_chip_add">फ़ोल्डर</string>
+    <string name="fav_folder_no_folders">इस कविता को सहेजने के लिए पहले एक फ़ोल्डर बनाएँ।</string>
+    <string name="fav_done_action">पूर्ण</string>
 </resources>

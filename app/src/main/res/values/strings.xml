@@ -267,4 +267,27 @@
     <string name="favorites_no_matches_title">No Matching Favorites</string>
     <string name="favorites_no_matches_subtitle">Try clearing your search or switching the language filter.</string>
     <string name="favorites_clear_filters">Reset Filters</string>
+    <!-- Unified Library, Reader Mode, Collapsible Hub & Bookmark Collections -->
+    <string name="nav_library">Library</string>
+    <string name="library_tab_favorites">Favorites</string>
+    <string name="library_tab_vault">Offline Vault</string>
+    <string name="reader_mode_open">Reader Mode</string>
+    <string name="reader_mode_close">Close Reader</string>
+    <string name="reader_mode_recite">Recite</string>
+    <string name="reader_mode_stop">Stop</string>
+    <string name="reader_mode_swipe_hint">Swipe left or right to turn pages</string>
+    <string name="reader_mode_empty">No poems available to read right now.</string>
+    <string name="feed_hub_title">Daily Pulse &amp; Studios</string>
+    <string name="feed_hub_subtitle">Morning batch, Daily Pick, %1$d studios &amp; poets</string>
+    <string name="feed_hub_show">Show</string>
+    <string name="feed_hub_hide">Hide</string>
+    <string name="fav_new_folder">+ Folder</string>
+    <string name="fav_create_folder_title">Create Bookmark Folder</string>
+    <string name="fav_folder_name_hint">e.g. Late-Night Ghazals, Rain Poems</string>
+    <string name="fav_create_action">Create</string>
+    <string name="fav_delete_folder">Delete Folder</string>
+    <string name="fav_assign_folder_title">Add to Folder</string>
+    <string name="fav_folder_chip_add">Folder</string>
+    <string name="fav_folder_no_folders">Create a folder first to organize this poem.</string>
+    <string name="fav_done_action">Done</string>
 </resources>

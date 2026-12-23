@@ -265,4 +265,27 @@
     <string name="favorites_no_matches_title">କୌଣସି ମେଳ ଖାଉଥିବା କବିତା ମିଳିଲା ନାହିଁ</string>
     <string name="favorites_no_matches_subtitle">ଖୋଜ ସଫା କରନ୍ତୁ କିମ୍ବା ଭାଷା ଫିଲ୍ଟର୍ ବଦଳାନ୍ତୁ।</string>
     <string name="favorites_clear_filters">ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ</string>
+    <!-- Unified Library, Reader Mode, Collapsible Hub & Bookmark Collections -->
+    <string name="nav_library">ସଂଗ୍ରହ</string>
+    <string name="library_tab_favorites">ପସନ୍ଦ</string>
+    <string name="library_tab_vault">ଅଫଲାଇନ୍ ଭଲ୍ଟ</string>
+    <string name="reader_mode_open">ପଠନ ମୋଡ୍</string>
+    <string name="reader_mode_close">ପଠନ ବନ୍ଦ କରନ୍ତୁ</string>
+    <string name="reader_mode_recite">ଶୁଣନ୍ତୁ</string>
+    <string name="reader_mode_stop">ବନ୍ଦ କରନ୍ତୁ</string>
+    <string name="reader_mode_swipe_hint">ପୃଷ୍ଠା ବଦଳାଇବା ପାଇଁ ବାମ କିମ୍ବା ଡାହାଣକୁ ସ୍ୱାଇପ୍ କରନ୍ତୁ</string>
+    <string name="reader_mode_empty">ପଢ଼ିବା ପାଇଁ ବର୍ତ୍ତମାନ କୌଣସି କବିତା ନାହିଁ।</string>
+    <string name="feed_hub_title">ଦୈନିକ ଝଲକ ଓ ଷ୍ଟୁଡିଓ</string>
+    <string name="feed_hub_subtitle">ସକାଳ ସଂଗ୍ରହ, ଆଜିର କବିତା, %1$d ଷ୍ଟୁଡିଓ ଓ କବି</string>
+    <string name="feed_hub_show">ଦେଖନ୍ତୁ</string>
+    <string name="feed_hub_hide">ଲୁଚାନ୍ତୁ</string>
+    <string name="fav_new_folder">+ ଫୋଲ୍ଡର୍</string>
+    <string name="fav_create_folder_title">ବୁକମାର୍କ ଫୋଲ୍ଡର୍ ତିଆରି କରନ୍ତୁ</string>
+    <string name="fav_folder_name_hint">ଯେପରି: ବର୍ଷା କବିତା, ରାତ୍ରିର ଗଜଲ</string>
+    <string name="fav_create_action">ତିଆରି କରନ୍ତୁ</string>
+    <string name="fav_delete_folder">ଫୋଲ୍ଡର୍ ହଟାନ୍ତୁ</string>
+    <string name="fav_assign_folder_title">ଫୋଲ୍ଡର୍‌ରେ ଯୋଡ଼ନ୍ତୁ</string>
+    <string name="fav_folder_chip_add">ଫୋଲ୍ଡର୍</string>
+    <string name="fav_folder_no_folders">ଏହି କବିତାକୁ ସଜାଇବା ପାଇଁ ପ୍ରଥମେ ଏକ ଫୋଲ୍ଡର୍ ତିଆରି କରନ୍ତୁ।</string>
+    <string name="fav_done_action">ସମ୍ପୂର୍ଣ୍ଣ</string>
 </resources>

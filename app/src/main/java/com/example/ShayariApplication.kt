@@ -56,6 +56,7 @@ class ShayariApplication : Application() {
         runCatching { com.example.data.local.RiyazJournalManager.initialize(this) }
         runCatching { com.example.data.local.RaatMehfilManager.initialize(this) }
         runCatching { com.example.data.model.FollowedPoetsManager.initialize(this) }
+        runCatching { com.example.data.local.FavoriteCollectionsManager.initialize(this) }
         runCatching { com.example.sync.AutoFeaturesSyncManager.initialize(this) }
 
         database = AppDatabase.getDatabase(this)

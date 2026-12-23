@@ -37,6 +37,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
@@ -156,6 +157,8 @@ fun FeedScreen(
     var cardStudioShayari by remember { mutableStateOf<Shayari?>(null) }
     var mushairaStudioShayari by remember { mutableStateOf<Shayari?>(null) }
     var categorizeShayari by remember { mutableStateOf<Shayari?>(null) }
+    var isSanctuaryHubExpanded by remember { mutableStateOf(false) }
+    var showFeedReaderMode by remember { mutableStateOf(false) }
     var dismissedShayariIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val visibleFeedShayaris = remember(shayaris, dismissedShayariIds) {
         if (dismissedShayariIds.isEmpty()) shayaris else shayaris.filterNot { it.id in dismissedShayariIds }
@@ -224,6 +227,18 @@ fun FeedScreen(
     }
 
     val isOfflineSimulated by viewModel.isOfflineSimulated.collectAsStateWithLifecycle()
+
+    if (showFeedReaderMode) {
+        com.example.ui.components.ImmersiveReaderDialog(
+            poems = visibleFeedShayaris.ifEmpty { allApprovedShayaris },
+            initialFontSizeSp = (poetryFontSizeSp + 4f).coerceIn(20f, 30f),
+            onLikeClick = { viewModel.toggleLike(it) },
+            onSaveClick = { viewModel.toggleSave(it) },
+            onReciteClick = { lines, lang -> audioReciter.speak(lines, lang) },
+            onStopRecite = { audioReciter.stop() },
+            onDismiss = { showFeedReaderMode = false }
+        )
+    }
 
     if (showKavyaLens) {
         com.example.ui.components.KavyaLensDialog(
@@ -1524,6 +1539,98 @@ fun FeedScreen(
                 }
             }
 
+            // 2.4 Compact Collapsible Hub Bar (keeps first poetry cards prominently above the fold)
+            item(key = "feed_collapsible_hub_header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("feed_collapsible_hub_bar"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = { isSanctuaryHubExpanded = !isSanctuaryHubExpanded },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, brandAccent.copy(alpha = if (isSanctuaryHubExpanded) 0.65f else 0.35f)),
+                        tonalElevation = 2.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("feed_hub_toggle_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = com.example.util.localizedStringResource(R.string.feed_hub_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = com.example.util.localizedStringResource(R.string.feed_hub_subtitle, allStudioItems.size),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = brandAccent.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = com.example.util.localizedStringResource(
+                                        if (isSanctuaryHubExpanded) R.string.feed_hub_hide else R.string.feed_hub_show
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = brandAccent,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = { showFeedReaderMode = true },
+                        shape = RoundedCornerShape(16.dp),
+                        color = AntiqueGold,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .height(52.dp)
+                            .testTag("feed_reader_mode_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                contentDescription = com.example.util.localizedStringResource(R.string.reader_mode_open),
+                                tint = DeepMidnight,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = com.example.util.localizedStringResource(R.string.reader_mode_open),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = DeepMidnight,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isSanctuaryHubExpanded) {
             // 2.5 Automated Daily Morning Trending Batch & Top Trending Spotlight
             item(key = "morning_trending_batch_section") {
                 com.example.ui.components.MorningTrendingBatchCard(
@@ -2360,6 +2467,7 @@ fun FeedScreen(
                     }
                 }
             }
+            } // End collapsible Daily Pulse & Studios Hub
 
             // 6. Refined Feed Section Header & Streamlined Filters
             item(key = "language_filter_row") {

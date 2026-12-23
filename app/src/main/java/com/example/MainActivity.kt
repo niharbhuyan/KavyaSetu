@@ -26,9 +26,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,12 +68,16 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -125,9 +131,9 @@ import com.example.ui.navigation.KavyaNavDestination
 import com.example.ui.screens.AiStudioScreen
 import com.example.ui.screens.AuthorProfileScreen
 import com.example.ui.screens.ExploreScreen
-import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.FeedScreen
-import com.example.ui.screens.OfflineScreen
+import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.LibrarySubTab
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.VerifiedPoetsDirectoryScreen
 import com.example.ui.theme.AntiqueGold
@@ -325,7 +331,12 @@ fun MainAppContainer(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = KavyaNavDestination.fromRoute(navBackStackEntry?.destination?.route)
 
-    fun navigateToDestination(destination: KavyaNavDestination) {
+    var pendingLibrarySubTab by remember { mutableStateOf(LibrarySubTab.FAVORITES) }
+
+    fun navigateToDestination(destination: KavyaNavDestination, librarySubTab: LibrarySubTab? = null) {
+        if (librarySubTab != null) {
+            pendingLibrarySubTab = librarySubTab
+        }
         if (currentDestination == destination) return
         navController.navigate(destination.route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -493,18 +504,25 @@ fun MainAppContainer(
 
     val downloadedCount by viewModel.downloadedCount.collectAsStateWithLifecycle()
     val savedShayaris by viewModel.savedShayaris.collectAsStateWithLifecycle()
-    val favoritesCount = savedShayaris.size
+    val libraryBadgeCount = remember(savedShayaris.size, downloadedCount) {
+        maxOf(savedShayaris.size, downloadedCount)
+    }
     val streakState by viewModel.poeticStreakState.collectAsStateWithLifecycle()
     val connectivityState by viewModel.connectivityState.collectAsStateWithLifecycle()
     val activeToast by viewModel.toastState.collectAsStateWithLifecycle()
     val brandAccent = MaterialTheme.colorScheme.primary
 
-    Scaffold(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        containerColor = Color.Transparent,
-        topBar = {
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        val useNavigationRail = maxWidth >= 600.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
             Column {
                 CenterAlignedTopAppBar(
                     navigationIcon = {
@@ -759,10 +777,10 @@ fun MainAppContainer(
                             context = context,
                             isConnectivityRegained = false,
                             onNavigateToProfile = { navigateToDestination(KavyaNavDestination.PROFILE) },
-                            onNavigateToVault = { navigateToDestination(KavyaNavDestination.VAULT) }
+                            onNavigateToVault = { navigateToDestination(KavyaNavDestination.LIBRARY, LibrarySubTab.OFFLINE_VAULT) }
                         )
                     },
-                    onOpenVault = { navigateToDestination(KavyaNavDestination.VAULT) },
+                    onOpenVault = { navigateToDestination(KavyaNavDestination.LIBRARY, LibrarySubTab.OFFLINE_VAULT) },
                     onToggleOfflineSimulation = { viewModel.toggleOfflineSimulation(context) },
                     onRemoveSyncTask = { taskId -> viewModel.removeOfflineSyncTask(taskId) },
                     onClearSyncQueue = { viewModel.clearOfflineSyncQueue() }
@@ -770,201 +788,169 @@ fun MainAppContainer(
             }
         },
         bottomBar = {
-            Column {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    brandAccent.copy(alpha = 0.35f),
-                                    Color.Transparent
+            if (!useNavigationRail) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        brandAccent.copy(alpha = 0.35f),
+                                        Color.Transparent
+                                    )
                                 )
                             )
+                    )
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 6.dp
+                    ) {
+                        val navColors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedTextColor = brandAccent,
+                            indicatorColor = brandAccent,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                )
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 6.dp
-                ) {
-                    val navColors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedTextColor = brandAccent,
-                        indicatorColor = brandAccent,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
 
-                    NavigationBarItem(
-                        selected = currentDestination == KavyaNavDestination.FEED,
-                        onClick = { navigateToDestination(KavyaNavDestination.FEED) },
-                        icon = {
-                            Icon(
-                                imageVector = if (currentDestination == KavyaNavDestination.FEED) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook,
-                                contentDescription = localizedStringResource(R.string.nav_feed)
-                            )
-                        },
-                        label = {
-                            Text(
-                                localizedStringResource(R.string.nav_feed),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (currentDestination == KavyaNavDestination.FEED) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 10.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = navColors,
-                        modifier = Modifier.testTag(KavyaNavDestination.FEED.testTag)
-                    )
+                        NavigationBarItem(
+                            selected = currentDestination == KavyaNavDestination.FEED,
+                            onClick = { navigateToDestination(KavyaNavDestination.FEED) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentDestination == KavyaNavDestination.FEED) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook,
+                                    contentDescription = localizedStringResource(R.string.nav_feed)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    localizedStringResource(R.string.nav_feed),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (currentDestination == KavyaNavDestination.FEED) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = navColors,
+                            modifier = Modifier.testTag(KavyaNavDestination.FEED.testTag)
+                        )
 
-                    NavigationBarItem(
-                        selected = currentDestination == KavyaNavDestination.EXPLORE,
-                        onClick = { navigateToDestination(KavyaNavDestination.EXPLORE) },
-                        icon = {
-                            Icon(
-                                imageVector = if (currentDestination == KavyaNavDestination.EXPLORE) Icons.Default.Search else Icons.Outlined.Search,
-                                contentDescription = localizedStringResource(R.string.nav_explore)
-                            )
-                        },
-                        label = {
-                            Text(
-                                localizedStringResource(R.string.nav_explore),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (currentDestination == KavyaNavDestination.EXPLORE) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 10.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = navColors,
-                        modifier = Modifier.testTag(KavyaNavDestination.EXPLORE.testTag)
-                    )
+                        NavigationBarItem(
+                            selected = currentDestination == KavyaNavDestination.EXPLORE,
+                            onClick = { navigateToDestination(KavyaNavDestination.EXPLORE) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentDestination == KavyaNavDestination.EXPLORE) Icons.Default.Search else Icons.Outlined.Search,
+                                    contentDescription = localizedStringResource(R.string.nav_explore)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    localizedStringResource(R.string.nav_explore),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (currentDestination == KavyaNavDestination.EXPLORE) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = navColors,
+                            modifier = Modifier.testTag(KavyaNavDestination.EXPLORE.testTag)
+                        )
 
-                    NavigationBarItem(
-                        selected = currentDestination == KavyaNavDestination.FAVORITES,
-                        onClick = { navigateToDestination(KavyaNavDestination.FAVORITES) },
-                        icon = {
-                            BadgedBox(
-                                badge = {
-                                    if (favoritesCount > 0) {
-                                        Badge(containerColor = AntiqueGold, contentColor = DeepMidnight) {
-                                            Text("$favoritesCount", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        NavigationBarItem(
+                            selected = currentDestination == KavyaNavDestination.LIBRARY,
+                            onClick = { navigateToDestination(KavyaNavDestination.LIBRARY) },
+                            icon = {
+                                BadgedBox(
+                                    badge = {
+                                        if (libraryBadgeCount > 0) {
+                                            Badge(containerColor = AntiqueGold, contentColor = DeepMidnight) {
+                                                Text("$libraryBadgeCount", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            }
                                         }
                                     }
+                                ) {
+                                    Icon(
+                                        imageVector = if (currentDestination == KavyaNavDestination.LIBRARY) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                                        contentDescription = localizedStringResource(R.string.nav_library)
+                                    )
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = if (currentDestination == KavyaNavDestination.FAVORITES) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
-                                    contentDescription = localizedStringResource(R.string.nav_favorites)
+                            },
+                            label = {
+                                Text(
+                                    localizedStringResource(R.string.nav_library),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (currentDestination == KavyaNavDestination.LIBRARY) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                        },
-                        label = {
-                            Text(
-                                localizedStringResource(R.string.nav_favorites),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (currentDestination == KavyaNavDestination.FAVORITES) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 10.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = navColors,
-                        modifier = Modifier.testTag(KavyaNavDestination.FAVORITES.testTag)
-                    )
+                            },
+                            colors = navColors,
+                            modifier = Modifier.testTag(KavyaNavDestination.LIBRARY.testTag)
+                        )
 
-                    NavigationBarItem(
-                        selected = currentDestination == KavyaNavDestination.AI_STUDIO,
-                        onClick = { navigateToDestination(KavyaNavDestination.AI_STUDIO) },
-                        icon = {
-                            Icon(
-                                imageVector = if (currentDestination == KavyaNavDestination.AI_STUDIO) Icons.Default.AutoAwesome else Icons.Outlined.AutoAwesome,
-                                contentDescription = localizedStringResource(R.string.nav_ai_studio)
-                            )
-                        },
-                        label = {
-                            Text(
-                                localizedStringResource(R.string.nav_ai_studio),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (currentDestination == KavyaNavDestination.AI_STUDIO) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 10.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = navColors,
-                        modifier = Modifier.testTag(KavyaNavDestination.AI_STUDIO.testTag)
-                    )
-
-                    NavigationBarItem(
-                        selected = currentDestination == KavyaNavDestination.VAULT,
-                        onClick = { navigateToDestination(KavyaNavDestination.VAULT) },
-                        icon = {
-                            BadgedBox(
-                                badge = {
-                                    if (downloadedCount > 0) {
-                                        Badge(containerColor = VelvetRose, contentColor = Color.White) {
-                                            Text("$downloadedCount", fontSize = 9.sp)
-                                        }
-                                    }
-                                }
-                            ) {
+                        NavigationBarItem(
+                            selected = currentDestination == KavyaNavDestination.AI_STUDIO,
+                            onClick = { navigateToDestination(KavyaNavDestination.AI_STUDIO) },
+                            icon = {
                                 Icon(
-                                    imageVector = if (currentDestination == KavyaNavDestination.VAULT) Icons.Default.CloudDownload else Icons.Outlined.CloudDownload,
-                                    contentDescription = localizedStringResource(R.string.nav_vault)
+                                    imageVector = if (currentDestination == KavyaNavDestination.AI_STUDIO) Icons.Default.AutoAwesome else Icons.Outlined.AutoAwesome,
+                                    contentDescription = localizedStringResource(R.string.nav_ai_studio)
                                 )
-                            }
-                        },
-                        label = {
-                            Text(
-                                localizedStringResource(R.string.nav_vault),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (currentDestination == KavyaNavDestination.VAULT) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 10.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = navColors,
-                        modifier = Modifier.testTag(KavyaNavDestination.VAULT.testTag)
-                    )
+                            },
+                            label = {
+                                Text(
+                                    localizedStringResource(R.string.nav_ai_studio),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (currentDestination == KavyaNavDestination.AI_STUDIO) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = navColors,
+                            modifier = Modifier.testTag(KavyaNavDestination.AI_STUDIO.testTag)
+                        )
 
-                    NavigationBarItem(
-                        selected = currentDestination == KavyaNavDestination.PROFILE,
-                        onClick = { navigateToDestination(KavyaNavDestination.PROFILE) },
-                        icon = {
-                            Icon(
-                                imageVector = if (currentDestination == KavyaNavDestination.PROFILE) Icons.Default.Person else Icons.Outlined.Person,
-                                contentDescription = localizedStringResource(R.string.nav_profile)
-                            )
-                        },
-                        label = {
-                            Text(
-                                localizedStringResource(R.string.nav_profile),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (currentDestination == KavyaNavDestination.PROFILE) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 10.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = navColors,
-                        modifier = Modifier.testTag(KavyaNavDestination.PROFILE.testTag)
-                    )
+                        NavigationBarItem(
+                            selected = currentDestination == KavyaNavDestination.PROFILE,
+                            onClick = { navigateToDestination(KavyaNavDestination.PROFILE) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentDestination == KavyaNavDestination.PROFILE) Icons.Default.Person else Icons.Outlined.Person,
+                                    contentDescription = localizedStringResource(R.string.nav_profile)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    localizedStringResource(R.string.nav_profile),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (currentDestination == KavyaNavDestination.PROFILE) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = navColors,
+                            modifier = Modifier.testTag(KavyaNavDestination.PROFILE.testTag)
+                        )
+                    }
                 }
             }
         },
         floatingActionButton = {
-            if (currentDestination == KavyaNavDestination.FEED) {
+            if (!useNavigationRail && currentDestination == KavyaNavDestination.FEED) {
                 ExtendedFloatingActionButton(
                     onClick = { navigateToDestination(KavyaNavDestination.AI_STUDIO) },
                     containerColor = VelvetRose,
@@ -991,12 +977,124 @@ fun MainAppContainer(
             }
         }
     ) { innerPadding ->
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
                 .sanctuaryAtmosphere(isDarkTheme)
                 .padding(innerPadding)
         ) {
+            if (useNavigationRail) {
+                val railColors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedTextColor = brandAccent,
+                    indicatorColor = brandAccent,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    header = {
+                        FloatingActionButton(
+                            onClick = { navigateToDestination(KavyaNavDestination.AI_STUDIO) },
+                            containerColor = VelvetRose,
+                            contentColor = Color.White,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .padding(top = 8.dp, bottom = 10.dp)
+                                .testTag("rail_fab_compose")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Create,
+                                contentDescription = localizedStringResource(R.string.compose_fab)
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .testTag("adaptive_navigation_rail")
+                ) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    NavigationRailItem(
+                        selected = currentDestination == KavyaNavDestination.FEED,
+                        onClick = { navigateToDestination(KavyaNavDestination.FEED) },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentDestination == KavyaNavDestination.FEED) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook,
+                                contentDescription = localizedStringResource(R.string.nav_feed)
+                            )
+                        },
+                        label = { Text(localizedStringResource(R.string.nav_feed), maxLines = 1) },
+                        colors = railColors
+                    )
+                    NavigationRailItem(
+                        selected = currentDestination == KavyaNavDestination.EXPLORE,
+                        onClick = { navigateToDestination(KavyaNavDestination.EXPLORE) },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentDestination == KavyaNavDestination.EXPLORE) Icons.Default.Search else Icons.Outlined.Search,
+                                contentDescription = localizedStringResource(R.string.nav_explore)
+                            )
+                        },
+                        label = { Text(localizedStringResource(R.string.nav_explore), maxLines = 1) },
+                        colors = railColors
+                    )
+                    NavigationRailItem(
+                        selected = currentDestination == KavyaNavDestination.LIBRARY,
+                        onClick = { navigateToDestination(KavyaNavDestination.LIBRARY) },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (libraryBadgeCount > 0) {
+                                        Badge(containerColor = AntiqueGold, contentColor = DeepMidnight) {
+                                            Text("$libraryBadgeCount", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (currentDestination == KavyaNavDestination.LIBRARY) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                                    contentDescription = localizedStringResource(R.string.nav_library)
+                                )
+                            }
+                        },
+                        label = { Text(localizedStringResource(R.string.nav_library), maxLines = 1) },
+                        colors = railColors
+                    )
+                    NavigationRailItem(
+                        selected = currentDestination == KavyaNavDestination.AI_STUDIO,
+                        onClick = { navigateToDestination(KavyaNavDestination.AI_STUDIO) },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentDestination == KavyaNavDestination.AI_STUDIO) Icons.Default.AutoAwesome else Icons.Outlined.AutoAwesome,
+                                contentDescription = localizedStringResource(R.string.nav_ai_studio)
+                            )
+                        },
+                        label = { Text(localizedStringResource(R.string.nav_ai_studio), maxLines = 1) },
+                        colors = railColors
+                    )
+                    NavigationRailItem(
+                        selected = currentDestination == KavyaNavDestination.PROFILE,
+                        onClick = { navigateToDestination(KavyaNavDestination.PROFILE) },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentDestination == KavyaNavDestination.PROFILE) Icons.Default.Person else Icons.Outlined.Person,
+                                contentDescription = localizedStringResource(R.string.nav_profile)
+                            )
+                        },
+                        label = { Text(localizedStringResource(R.string.nav_profile), maxLines = 1) },
+                        colors = railColors
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(brandAccent.copy(alpha = 0.25f))
+                )
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
             NavHost(
                 navController = navController,
                 startDestination = KavyaNavDestination.FEED.route,
@@ -1030,10 +1128,29 @@ fun MainAppContainer(
                         onNavigateToAiStudio = { navigateToDestination(KavyaNavDestination.AI_STUDIO) }
                     )
                 }
-                composable(KavyaNavDestination.FAVORITES.route) {
-                    FavoritesScreen(
+                composable(KavyaNavDestination.LIBRARY.route) {
+                    LibraryScreen(
                         viewModel = viewModel,
                         audioReciter = audioReciter,
+                        initialSubTab = pendingLibrarySubTab,
+                        onBrowseFeed = { navigateToDestination(KavyaNavDestination.FEED) },
+                        onNavigateToAiStudio = { navigateToDestination(KavyaNavDestination.AI_STUDIO) }
+                    )
+                }
+                composable(KavyaNavDestination.LEGACY_FAVORITES_ROUTE) {
+                    LibraryScreen(
+                        viewModel = viewModel,
+                        audioReciter = audioReciter,
+                        initialSubTab = LibrarySubTab.FAVORITES,
+                        onBrowseFeed = { navigateToDestination(KavyaNavDestination.FEED) },
+                        onNavigateToAiStudio = { navigateToDestination(KavyaNavDestination.AI_STUDIO) }
+                    )
+                }
+                composable(KavyaNavDestination.LEGACY_VAULT_ROUTE) {
+                    LibraryScreen(
+                        viewModel = viewModel,
+                        audioReciter = audioReciter,
+                        initialSubTab = LibrarySubTab.OFFLINE_VAULT,
                         onBrowseFeed = { navigateToDestination(KavyaNavDestination.FEED) },
                         onNavigateToAiStudio = { navigateToDestination(KavyaNavDestination.AI_STUDIO) }
                     )
@@ -1042,13 +1159,6 @@ fun MainAppContainer(
                     AiStudioScreen(
                         viewModel = viewModel,
                         audioReciter = audioReciter
-                    )
-                }
-                composable(KavyaNavDestination.VAULT.route) {
-                    OfflineScreen(
-                        viewModel = viewModel,
-                        audioReciter = audioReciter,
-                        onNavigateToAiStudio = { navigateToDestination(KavyaNavDestination.AI_STUDIO) }
                     )
                 }
                 composable(KavyaNavDestination.PROFILE.route) {
@@ -1275,7 +1385,6 @@ fun MainAppContainer(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = if (currentDestination == KavyaNavDestination.FEED) 64.dp else 6.dp)
             )
-        }
 
         // Dedicated Verified Poets Directory Screen Overlay
         val showPoetsDirectory by viewModel.showVerifiedPoetsDirectory.collectAsStateWithLifecycle()
@@ -1321,5 +1430,8 @@ fun MainAppContainer(
                 )
             }
         }
+            }
+        }
     }
+}
 }

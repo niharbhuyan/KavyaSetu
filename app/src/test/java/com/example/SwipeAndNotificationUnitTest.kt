@@ -267,13 +267,22 @@ class SwipeAndNotificationUnitTest {
         assertTrue(dailyClick.clickElevationLiftDp > standardClick.clickElevationLiftDp)
 
         assertEquals(
-            com.example.ui.navigation.KavyaNavDestination.FAVORITES,
+            com.example.ui.navigation.KavyaNavDestination.LIBRARY,
+            com.example.ui.navigation.KavyaNavDestination.fromRoute("library")
+        )
+        assertEquals(
+            com.example.ui.navigation.KavyaNavDestination.LIBRARY,
             com.example.ui.navigation.KavyaNavDestination.fromRoute("favorites")
+        )
+        assertEquals(
+            com.example.ui.navigation.KavyaNavDestination.LIBRARY,
+            com.example.ui.navigation.KavyaNavDestination.fromRoute("vault")
         )
         assertEquals(
             com.example.ui.navigation.KavyaNavDestination.FEED,
             com.example.ui.navigation.KavyaNavDestination.fromRoute(null)
         )
+        assertEquals(5, com.example.ui.navigation.KavyaNavDestination.entries.size)
 
         val sampleItems = listOf(
             com.example.data.model.Shayari(
@@ -334,5 +343,49 @@ class SwipeAndNotificationUnitTest {
             query = "Ghalib"
         )
         assertEquals(listOf("fav_1"), offlineOnly.map { it.id })
+
+        // Custom bookmark folders / collections CRUD + JSON round-trip + filtering
+        val created = com.example.data.local.FavoriteCollectionsManager.addCollectionToList(
+            current = emptyList(),
+            name = "Late Night",
+            idProvider = { "col_1" }
+        )
+        assertEquals(1, created.size)
+        // Case-insensitive dedupe
+        val deduped = com.example.data.local.FavoriteCollectionsManager.addCollectionToList(
+            current = created,
+            name = "late night",
+            idProvider = { "col_2" }
+        )
+        assertEquals(1, deduped.size)
+
+        val withPoem = com.example.data.local.FavoriteCollectionsManager.togglePoemInCollectionList(
+            current = created,
+            collectionId = "col_1",
+            shayariId = "fav_2"
+        )
+        assertTrue("fav_2" in withPoem.first().shayariIds)
+
+        val folderFiltered = com.example.ui.screens.filterFavoriteShayaris(
+            allShayaris = sampleItems,
+            filterMode = com.example.ui.screens.FavoritesFilterMode.ALL_FAVORITES,
+            language = com.example.data.model.Language.ALL,
+            query = "",
+            activeCollection = withPoem.first()
+        )
+        assertEquals(listOf("fav_2"), folderFiltered.map { it.id })
+
+        val removedPoem = com.example.data.local.FavoriteCollectionsManager.togglePoemInCollectionList(
+            current = withPoem,
+            collectionId = "col_1",
+            shayariId = "fav_2"
+        )
+        assertTrue(removedPoem.first().shayariIds.isEmpty())
+
+        // Reader Mode initial page index resolution
+        assertEquals(0, com.example.ui.components.resolveReaderPageIndex(null, sampleItems))
+        assertEquals(1, com.example.ui.components.resolveReaderPageIndex("fav_2", sampleItems))
+        assertEquals(0, com.example.ui.components.resolveReaderPageIndex("missing_id", sampleItems))
+        assertEquals(0, com.example.ui.components.resolveReaderPageIndex("fav_1", emptyList()))
     }
 }

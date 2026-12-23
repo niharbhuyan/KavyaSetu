@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,25 +27,36 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,16 +73,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.local.FavoriteCollection
+import com.example.data.local.FavoriteCollectionsManager
 import com.example.data.model.Language
 import com.example.data.model.Shayari
 import com.example.ui.MainViewModel
 import com.example.ui.components.AudioReciter
 import com.example.ui.components.CardStudioDialog
 import com.example.ui.components.CategorizePoemDialog
+import com.example.ui.components.ImmersiveReaderDialog
 import com.example.ui.components.KavyaToastTone
 import com.example.ui.components.ShayariCard
 import com.example.ui.components.SwipeablePoetryCard
 import com.example.ui.theme.AntiqueGold
+import com.example.ui.theme.DeepMidnight
 import com.example.ui.theme.EmeraldSage
 import com.example.ui.theme.KavyaEmptyStateCard
 import com.example.ui.theme.PlayfairDisplayFontFamily
@@ -86,13 +103,15 @@ enum class FavoritesFilterMode {
 
 /**
  * Pure, testable filter for the dedicated Offline Favorites screen.
- * Combines bookmarked and liked poetry items from Room with offline search and language filters.
+ * Combines bookmarked and liked poetry items from Room with offline search,
+ * language filter, and optional custom bookmark folder filter.
  */
 fun filterFavoriteShayaris(
     allShayaris: List<Shayari>,
     filterMode: FavoritesFilterMode,
     language: Language,
-    query: String
+    query: String,
+    activeCollection: FavoriteCollection? = null
 ): List<Shayari> {
     val baseFavorites = when (filterMode) {
         FavoritesFilterMode.ALL_FAVORITES -> allShayaris.filter { it.isSaved || it.isLiked }
@@ -100,10 +119,15 @@ fun filterFavoriteShayaris(
         FavoritesFilterMode.LIKED -> allShayaris.filter { it.isLiked }
         FavoritesFilterMode.OFFLINE_READY -> allShayaris.filter { (it.isSaved || it.isLiked) && it.isDownloaded }
     }
-    val languageFiltered = if (language == Language.ALL) {
+    val folderFiltered = if (activeCollection == null) {
         baseFavorites
     } else {
-        baseFavorites.filter { it.language.equals(language.code, ignoreCase = true) }
+        baseFavorites.filter { it.id in activeCollection.shayariIds }
+    }
+    val languageFiltered = if (language == Language.ALL) {
+        folderFiltered
+    } else {
+        folderFiltered.filter { it.language.equals(language.code, ignoreCase = true) }
     }
     val trimmed = query.trim()
     val queryFiltered = if (trimmed.isEmpty()) {
@@ -138,7 +162,12 @@ fun FavoritesScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        FavoriteCollectionsManager.initialize(context)
+    }
+
     val allShayaris by viewModel.allShayaris.collectAsStateWithLifecycle()
+    val collections by FavoriteCollectionsManager.collections.collectAsStateWithLifecycle()
     val cachedTranslationsMap by viewModel.cachedTranslationsMap.collectAsStateWithLifecycle()
     val activeCardLangOverrides by viewModel.activeCardLanguageOverride.collectAsStateWithLifecycle()
     val translatingCardKeys by viewModel.translatingCardKeys.collectAsStateWithLifecycle()
@@ -149,26 +178,36 @@ fun FavoritesScreen(
 
     var filterMode by remember { mutableStateOf(FavoritesFilterMode.ALL_FAVORITES) }
     var selectedLanguage by remember { mutableStateOf(Language.ALL) }
+    var selectedCollectionId by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var cardStudioShayari by remember { mutableStateOf<Shayari?>(null) }
     var categorizeShayari by remember { mutableStateOf<Shayari?>(null) }
+    var folderAssignShayari by remember { mutableStateOf<Shayari?>(null) }
+    var showCreateFolderDialog by remember { mutableStateOf(false) }
+    var newFolderName by remember { mutableStateOf("") }
+    var showReaderMode by remember { mutableStateOf(false) }
+
+    val activeCollection = remember(collections, selectedCollectionId) {
+        collections.firstOrNull { it.id == selectedCollectionId }
+    }
 
     val totalFavorites = remember(allShayaris) { allShayaris.filter { it.isSaved || it.isLiked } }
     val bookmarkedCount = remember(totalFavorites) { totalFavorites.count { it.isSaved } }
     val likedCount = remember(totalFavorites) { totalFavorites.count { it.isLiked } }
     val offlineCachedCount = remember(totalFavorites) { totalFavorites.count { it.isDownloaded } }
 
-    val displayedFavorites = remember(allShayaris, filterMode, selectedLanguage, searchQuery) {
+    val displayedFavorites = remember(allShayaris, filterMode, selectedLanguage, searchQuery, activeCollection) {
         filterFavoriteShayaris(
             allShayaris = allShayaris,
             filterMode = filterMode,
             language = selectedLanguage,
-            query = searchQuery
+            query = searchQuery,
+            activeCollection = activeCollection
         )
     }
 
-    val filterAnimationKey = remember(filterMode, selectedLanguage, activeUiLocale) {
-        "fav_${filterMode.name}_${selectedLanguage.code}_${activeUiLocale.code}"
+    val filterAnimationKey = remember(filterMode, selectedLanguage, selectedCollectionId, activeUiLocale) {
+        "fav_${filterMode.name}_${selectedLanguage.code}_${selectedCollectionId ?: "all"}_${activeUiLocale.code}"
     }
 
     Box(
@@ -181,7 +220,7 @@ fun FavoritesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // 1. Offline Favorites Hero Sanctuary Card
@@ -289,7 +328,7 @@ fun FavoritesScreen(
                             }
                         }
 
-                        // Compact stats strip + Cache All Offline CTA
+                        // Compact stats strip
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -318,39 +357,175 @@ fun FavoritesScreen(
                             )
                         }
 
-                        if (totalFavorites.isNotEmpty() && offlineCachedCount < totalFavorites.size) {
-                            FilledTonalButton(
-                                onClick = { viewModel.downloadAllFavorites() },
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = AntiqueGold.copy(alpha = 0.22f),
-                                    contentColor = AntiqueGold
-                                ),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("favorites_cache_all_button")
+                        // Reader Mode + Cache All Offline actions
+                        if (totalFavorites.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DownloadForOffline,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = localizedStringResource(R.string.favorites_cache_all_btn),
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Button(
+                                    onClick = { showReaderMode = true },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AntiqueGold,
+                                        contentColor = DeepMidnight
+                                    ),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("favorites_reader_mode_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = localizedStringResource(R.string.reader_mode_open),
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                if (offlineCachedCount < totalFavorites.size) {
+                                    FilledTonalButton(
+                                        onClick = { viewModel.downloadAllFavorites() },
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = EmeraldSage.copy(alpha = 0.2f),
+                                            contentColor = EmeraldSage
+                                        ),
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("favorites_cache_all_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DownloadForOffline,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = localizedStringResource(R.string.favorites_cache_all_btn),
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // 2. Offline Search & Filter Controls
-            if (totalFavorites.isNotEmpty()) {
+            // 2. Custom Bookmark Folders Row + Offline Search & Filter Controls
+            if (totalFavorites.isNotEmpty() || collections.isNotEmpty()) {
                 item(key = "favorites_controls") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Custom Bookmark Folders horizontal bar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FilterChip(
+                                selected = false,
+                                onClick = { showCreateFolderDialog = true },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.CreateNewFolder,
+                                        contentDescription = null,
+                                        tint = AntiqueGold,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = localizedStringResource(R.string.fav_new_folder),
+                                        fontWeight = FontWeight.Bold,
+                                        color = AntiqueGold,
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                modifier = Modifier.testTag("favorites_new_folder_chip")
+                            )
+
+                            collections.forEach { folder ->
+                                val isSelected = selectedCollectionId == folder.id
+                                val countInFolder = totalFavorites.count { it.id in folder.shayariIds }
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedCollectionId = if (isSelected) null else folder.id
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Folder,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "${folder.name} ($countInFolder)",
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 12.sp
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = AntiqueGold.copy(alpha = 0.24f),
+                                        selectedLabelColor = AntiqueGold,
+                                        selectedLeadingIconColor = AntiqueGold
+                                    ),
+                                    modifier = Modifier.testTag("favorites_folder_${folder.id}")
+                                )
+                            }
+                        }
+
+                        // Optional delete control for active custom folder
+                        AnimatedVisibility(visible = activeCollection != null) {
+                            activeCollection?.let { folder ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${folder.name} • ${displayedFavorites.size}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AntiqueGold
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            FavoriteCollectionsManager.deleteCollection(context, folder.id)
+                                            selectedCollectionId = null
+                                        },
+                                        modifier = Modifier.testTag("favorites_delete_folder_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = localizedStringResource(R.string.fav_delete_folder),
+                                            color = MaterialTheme.colorScheme.error,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
@@ -477,6 +652,7 @@ fun FavoritesScreen(
                         onPrimaryAction = {
                             filterMode = FavoritesFilterMode.ALL_FAVORITES
                             selectedLanguage = Language.ALL
+                            selectedCollectionId = null
                             searchQuery = ""
                         }
                     )
@@ -491,7 +667,10 @@ fun FavoritesScreen(
                     val busyLang = listOf("en", "hi", "or").firstOrNull { code ->
                         translatingCardKeys.contains("${shayari.id}_$code")
                     }
-                    Box(
+                    val assignedFolderNames = remember(collections, shayari.id) {
+                        collections.filter { shayari.id in it.shayariIds }.map { it.name }
+                    }
+                    Column(
                         modifier = Modifier.animateItem(
                             fadeInSpec = spring(
                                 dampingRatio = Spring.DampingRatioNoBouncy,
@@ -502,7 +681,8 @@ fun FavoritesScreen(
                                 stiffness = Spring.StiffnessMediumLow
                             ),
                             fadeOutSpec = spring(stiffness = Spring.StiffnessMedium)
-                        )
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SwipeablePoetryCard(
                             shayariId = shayari.id,
@@ -559,6 +739,48 @@ fun FavoritesScreen(
                                 }
                             )
                         }
+
+                        // Compact Folder Tag & Assign Strip under each favorite card
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                onClick = { folderAssignShayari = shayari },
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                border = BorderStroke(0.8.dp, AntiqueGold.copy(alpha = 0.45f)),
+                                modifier = Modifier.testTag("fav_assign_folder_${shayari.id}")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Folder,
+                                        contentDescription = null,
+                                        tint = AntiqueGold,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (assignedFolderNames.isEmpty()) {
+                                            localizedStringResource(R.string.fav_folder_chip_add)
+                                        } else {
+                                            assignedFolderNames.joinToString(" • ")
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = AntiqueGold,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -566,6 +788,128 @@ fun FavoritesScreen(
             item(key = "favorites_bottom_spacer") {
                 Spacer(modifier = Modifier.height(24.dp))
             }
+        }
+
+        if (showReaderMode) {
+            ImmersiveReaderDialog(
+                poems = displayedFavorites.ifEmpty { totalFavorites },
+                initialFontSizeSp = (poetryFontSizeSp + 4f).coerceIn(20f, 30f),
+                onLikeClick = { viewModel.toggleLike(it) },
+                onSaveClick = { viewModel.toggleSave(it) },
+                onReciteClick = { lines, lang -> audioReciter.speak(lines, lang) },
+                onStopRecite = { audioReciter.stop() },
+                onDismiss = { showReaderMode = false }
+            )
+        }
+
+        if (showCreateFolderDialog) {
+            AlertDialog(
+                onDismissRequest = { showCreateFolderDialog = false },
+                title = { Text(localizedStringResource(R.string.fav_create_folder_title)) },
+                text = {
+                    OutlinedTextField(
+                        value = newFolderName,
+                        onValueChange = { newFolderName = it.take(36) },
+                        placeholder = { Text(localizedStringResource(R.string.fav_folder_name_hint)) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("favorites_folder_name_input")
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val created = FavoriteCollectionsManager.createCollection(context, newFolderName)
+                            if (created != null) {
+                                selectedCollectionId = created.id
+                                newFolderName = ""
+                                showCreateFolderDialog = false
+                                viewModel.showToast(
+                                    message = "Created folder \"${created.name}\"",
+                                    tone = KavyaToastTone.SUCCESS
+                                )
+                            }
+                        },
+                        enabled = newFolderName.isNotBlank(),
+                        modifier = Modifier.testTag("favorites_create_folder_confirm")
+                    ) {
+                        Text(localizedStringResource(R.string.fav_create_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCreateFolderDialog = false }) {
+                        Text(localizedStringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
+
+        folderAssignShayari?.let { target ->
+            AlertDialog(
+                onDismissRequest = { folderAssignShayari = null },
+                title = { Text(localizedStringResource(R.string.fav_assign_folder_title)) },
+                text = {
+                    if (collections.isEmpty()) {
+                        Text(
+                            text = localizedStringResource(R.string.fav_folder_no_folders),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            collections.forEach { folder ->
+                                val checked = target.id in folder.shayariIds
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            FavoriteCollectionsManager.togglePoemInCollection(
+                                                context = context,
+                                                collectionId = folder.id,
+                                                shayariId = target.id
+                                            )
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = checked,
+                                        onCheckedChange = {
+                                            FavoriteCollectionsManager.togglePoemInCollection(
+                                                context = context,
+                                                collectionId = folder.id,
+                                                shayariId = target.id
+                                            )
+                                        },
+                                        colors = CheckboxDefaults.colors(checkedColor = AntiqueGold)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = folder.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { folderAssignShayari = null }) {
+                        Text(localizedStringResource(R.string.fav_done_action))
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = {
+                            folderAssignShayari = null
+                            showCreateFolderDialog = true
+                        }
+                    ) {
+                        Text(localizedStringResource(R.string.fav_new_folder))
+                    }
+                }
+            )
         }
 
         if (cardStudioShayari != null) {

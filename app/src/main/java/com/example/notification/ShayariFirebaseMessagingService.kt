@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -13,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.ads.AdMobManager
 import com.example.data.local.AppDatabase
 import com.example.data.model.Shayari
 import com.example.sync.DailyTrendingBatchManager
@@ -206,6 +209,8 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         const val PREFS_NAME = "shayari_fcm_prefs"
         const val PREF_KEY_TOKEN = "fcm_device_token"
         const val PREF_KEY_ACTIVE_LANG_TOPIC = "fcm_active_lang_topic"
+        const val PREF_KEY_ACTIVE_MOOD_TOPIC = "fcm_active_mood_topic"
+        const val MOOD_TOPIC_PREFIX = "daily_mood_"
         const val PREF_KEY_LAST_BATCH_PUSH = "fcm_last_batch_push_signature"
         const val PREF_KEY_COMMUNITY_UPDATES_ENABLED = "fcm_community_updates_enabled"
         const val PREF_KEY_DAILY_REMINDERS_ENABLED = "fcm_daily_reminders_enabled"
@@ -351,6 +356,90 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         /**
+         * Pure helper mapping a reader's preferred poetic mood/emotion to a sanitized FCM topic name
+         * (e.g., `"ishq"` -> `"daily_mood_ishq"`) for personalized morning trending broadcasts.
+         */
+        fun resolveMoodTopic(emotionCode: String?): String {
+            val cleaned = emotionCode
+                ?.trim()
+                ?.lowercase()
+                ?.replace(Regex("[^a-z0-9_]"), "")
+                .orEmpty()
+                .ifBlank { "ishq" }
+            return "$MOOD_TOPIC_PREFIX$cleaned"
+        }
+
+        fun getActiveMoodTopic(context: Context): String {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getString(PREF_KEY_ACTIVE_MOOD_TOPIC, null) ?: resolveMoodTopic("ishq")
+        }
+
+        /**
+         * Persists and syncs the reader's preferred poetic mood topic (`daily_mood_<emotion>`),
+         * unsubscribing the previously active mood topic when it changes.
+         */
+        fun syncMoodTopic(context: Context, emotionCode: String?) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val previousTopic = prefs.getString(PREF_KEY_ACTIVE_MOOD_TOPIC, null)
+            val targetTopic = resolveMoodTopic(emotionCode)
+            prefs.edit().putString(PREF_KEY_ACTIVE_MOOD_TOPIC, targetTopic).apply()
+
+            if (!DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled || !canSyncFcm(context)) {
+                return
+            }
+
+            runCatching {
+                val fcm = FirebaseMessaging.getInstance()
+                if (!previousTopic.isNullOrBlank() && previousTopic != targetTopic) {
+                    fcm.unsubscribeFromTopic(previousTopic)
+                        .addOnFailureListener { e ->
+                            Log.d(TAG, "Mood topic unsubscribe deferred ($previousTopic): ${e.message}")
+                        }
+                }
+                fcm.subscribeToTopic(targetTopic)
+                    .addOnSuccessListener {
+                        Log.i(TAG, "Subscribed to personalized mood FCM topic: $targetTopic")
+                    }
+                    .addOnFailureListener { e ->
+                        Log.d(TAG, "Mood topic subscribe deferred ($targetTopic): ${e.message}")
+                    }
+            }.onFailure { e ->
+                Log.w(TAG, "syncMoodTopic note: ${e.message}")
+            }
+        }
+
+        /**
+         * Pure policy helper determining whether remote FCM/FIS network RPCs should execute.
+         * Skips virtualized emulators, Robolectric JVM tests, and offline/unvalidated networks
+         * so startup does not spam FirebaseInstallationsException when FIS is unreachable.
+         */
+        fun shouldSyncFcmWithServer(
+            isEmulator: Boolean,
+            isRobolectric: Boolean,
+            hasValidatedNetwork: Boolean
+        ): Boolean = !isEmulator && !isRobolectric && hasValidatedNetwork
+
+        private fun hasValidatedNetwork(context: Context): Boolean {
+            return runCatching {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return false
+                val activeNetwork = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(activeNetwork) ?: return false
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }.getOrDefault(false)
+        }
+
+        private fun canSyncFcm(context: Context): Boolean {
+            val isRobolectric = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+            return shouldSyncFcmWithServer(
+                isEmulator = AdMobManager.isEmulatorDevice,
+                isRobolectric = isRobolectric,
+                hasValidatedNetwork = hasValidatedNetwork(context)
+            )
+        }
+
+        /**
          * Subscribes the device to the primary daily topic plus the user's selected language topic
          * (`daily_trending_en`, `daily_trending_hi`, or `daily_trending_or`), unsubscribing other locales.
          */
@@ -362,6 +451,9 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
             if (!DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled) {
                 return
             }
+            if (!canSyncFcm(context)) {
+                return
+            }
 
             runCatching {
                 val fcm = FirebaseMessaging.getInstance()
@@ -371,8 +463,14 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                             .addOnSuccessListener {
                                 Log.i(TAG, "Subscribed to language FCM topic: ${entry.fcmTopicName}")
                             }
+                            .addOnFailureListener { e ->
+                                Log.d(TAG, "Language topic subscribe deferred (${entry.fcmTopicName}): ${e.message}")
+                            }
                     } else {
                         fcm.unsubscribeFromTopic(entry.fcmTopicName)
+                            .addOnFailureListener { e ->
+                                Log.d(TAG, "Language topic unsubscribe deferred (${entry.fcmTopicName}): ${e.message}")
+                            }
                     }
                 }
             }.onFailure { e ->
@@ -382,13 +480,24 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
 
         fun setDailyPushSubscription(context: Context, enabled: Boolean) {
             val activeLocale = AppLocaleManager.currentLocale.value
+            if (!canSyncFcm(context)) {
+                return
+            }
             runCatching {
                 val fcm = FirebaseMessaging.getInstance()
                 if (enabled) {
                     subscribeToDailyTopics(context, activeLocale)
                 } else {
                     fcm.unsubscribeFromTopic(TOPIC_DAILY_SHAYARI)
-                    UiLocale.entries.forEach { fcm.unsubscribeFromTopic(it.fcmTopicName) }
+                        .addOnFailureListener { e ->
+                            Log.d(TAG, "Daily topic unsubscribe deferred: ${e.message}")
+                        }
+                    UiLocale.entries.forEach { entry ->
+                        fcm.unsubscribeFromTopic(entry.fcmTopicName)
+                            .addOnFailureListener { e ->
+                                Log.d(TAG, "Language topic unsubscribe deferred (${entry.fcmTopicName}): ${e.message}")
+                            }
+                    }
                     Log.i(TAG, "Unsubscribed from daily FCM topics")
                 }
             }.onFailure { e ->
@@ -397,11 +506,17 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         private fun subscribeToDailyTopics(context: Context, locale: UiLocale) {
+            if (!canSyncFcm(context)) {
+                return
+            }
             runCatching {
                 val fcm = FirebaseMessaging.getInstance()
                 fcm.subscribeToTopic(TOPIC_DAILY_SHAYARI)
                     .addOnSuccessListener {
                         Log.i(TAG, "Subscribed to FCM topic: $TOPIC_DAILY_SHAYARI")
+                    }
+                    .addOnFailureListener { e ->
+                        Log.d(TAG, "Daily topic subscribe deferred: ${e.message}")
                     }
                 syncLanguageTopic(context, locale)
             }.onFailure { e ->
@@ -432,13 +547,24 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                 .putBoolean(PREF_KEY_COMMUNITY_UPDATES_ENABLED, enabled)
                 .apply()
             runCatching {
-                val fcm = FirebaseMessaging.getInstance()
                 if (enabled) {
-                    fcm.subscribeToTopic(TOPIC_COMMUNITY_UPDATES)
                     CommunityUpdateScheduler.scheduleCommunityDigest(context)
                 } else {
-                    fcm.unsubscribeFromTopic(TOPIC_COMMUNITY_UPDATES)
                     CommunityUpdateScheduler.cancelCommunityDigest(context)
+                }
+                if (canSyncFcm(context)) {
+                    val fcm = FirebaseMessaging.getInstance()
+                    if (enabled) {
+                        fcm.subscribeToTopic(TOPIC_COMMUNITY_UPDATES)
+                            .addOnFailureListener { e ->
+                                Log.d(TAG, "Community topic subscribe deferred: ${e.message}")
+                            }
+                    } else {
+                        fcm.unsubscribeFromTopic(TOPIC_COMMUNITY_UPDATES)
+                            .addOnFailureListener { e ->
+                                Log.d(TAG, "Community topic unsubscribe deferred: ${e.message}")
+                            }
+                    }
                 }
             }.onFailure { e ->
                 Log.w(TAG, "setCommunityUpdatesEnabled note: ${e.message}")
@@ -451,13 +577,24 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                 .putBoolean(PREF_KEY_DAILY_REMINDERS_ENABLED, enabled)
                 .apply()
             runCatching {
-                val fcm = FirebaseMessaging.getInstance()
                 if (enabled) {
-                    fcm.subscribeToTopic(TOPIC_DAILY_REMINDERS)
                     StreakReminderScheduler.scheduleDailyReminder(context)
                 } else {
-                    fcm.unsubscribeFromTopic(TOPIC_DAILY_REMINDERS)
                     StreakReminderScheduler.cancelDailyReminder(context)
+                }
+                if (canSyncFcm(context)) {
+                    val fcm = FirebaseMessaging.getInstance()
+                    if (enabled) {
+                        fcm.subscribeToTopic(TOPIC_DAILY_REMINDERS)
+                            .addOnFailureListener { e ->
+                                Log.d(TAG, "Reminders topic subscribe deferred: ${e.message}")
+                            }
+                    } else {
+                        fcm.unsubscribeFromTopic(TOPIC_DAILY_REMINDERS)
+                            .addOnFailureListener { e ->
+                                Log.d(TAG, "Reminders topic unsubscribe deferred: ${e.message}")
+                            }
+                    }
                 }
             }.onFailure { e ->
                 Log.w(TAG, "setDailyRemindersEnabled note: ${e.message}")
@@ -465,6 +602,9 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         fun syncAllTopicSubscriptions(context: Context) {
+            if (!canSyncFcm(context)) {
+                return
+            }
             val activeLocale = AppLocaleManager.currentLocale.value
             if (DailyTrendingBatchManager.batchState.value.fcmDailyPushEnabled) {
                 subscribeToDailyTopics(context, activeLocale)
@@ -473,13 +613,25 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                 val fcm = FirebaseMessaging.getInstance()
                 if (isCommunityUpdatesEnabled(context)) {
                     fcm.subscribeToTopic(TOPIC_COMMUNITY_UPDATES)
+                        .addOnFailureListener { e ->
+                            Log.d(TAG, "Community topic subscribe deferred: ${e.message}")
+                        }
                 } else {
                     fcm.unsubscribeFromTopic(TOPIC_COMMUNITY_UPDATES)
+                        .addOnFailureListener { e ->
+                            Log.d(TAG, "Community topic unsubscribe deferred: ${e.message}")
+                        }
                 }
                 if (isDailyRemindersEnabled(context)) {
                     fcm.subscribeToTopic(TOPIC_DAILY_REMINDERS)
+                        .addOnFailureListener { e ->
+                            Log.d(TAG, "Reminders topic subscribe deferred: ${e.message}")
+                        }
                 } else {
                     fcm.unsubscribeFromTopic(TOPIC_DAILY_REMINDERS)
+                        .addOnFailureListener { e ->
+                            Log.d(TAG, "Reminders topic unsubscribe deferred: ${e.message}")
+                        }
                 }
             }.onFailure { e ->
                 Log.w(TAG, "syncAllTopicSubscriptions note: ${e.message}")
@@ -489,15 +641,22 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
         /**
          * Initialize FCM on app startup: ensures notification channels exist,
          * registers general + language-scoped + community/reminder topic subscriptions,
-         * and retrieves the device token.
+         * and retrieves the device token only when FIS/FCM is reachable on real devices.
          */
         fun initialize(context: Context, onTokenRetrieved: ((String) -> Unit)? = null) {
             DailyNotificationManager.createNotificationChannel(context)
             AppLocaleManager.initialize(context)
             DailyTrendingBatchManager.initialize(context)
 
+            if (!canSyncFcm(context)) {
+                Log.d(TAG, "Deferred remote FCM/FIS registration (emulator or offline network)")
+                return
+            }
+
             try {
-                FirebaseMessaging.getInstance().token
+                val fcm = FirebaseMessaging.getInstance()
+                fcm.isAutoInitEnabled = true
+                fcm.token
                     .addOnCompleteListener { task ->
                         if (task.isSuccessful) {
                             val token = task.result
@@ -505,7 +664,7 @@ class ShayariFirebaseMessagingService : FirebaseMessagingService() {
                             saveTokenToPreferences(context, token)
                             onTokenRetrieved?.invoke(token)
                         } else {
-                            Log.w(TAG, "Fetching FCM registration token failed", task.exception)
+                            Log.d(TAG, "FCM token fetch deferred: ${task.exception?.message}")
                         }
                     }
 

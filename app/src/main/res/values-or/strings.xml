@@ -288,4 +288,6 @@
     <string name="fav_folder_chip_add">ଫୋଲ୍ଡର୍</string>
     <string name="fav_folder_no_folders">ଏହି କବିତାକୁ ସଜାଇବା ପାଇଁ ପ୍ରଥମେ ଏକ ଫୋଲ୍ଡର୍ ତିଆରି କରନ୍ତୁ।</string>
     <string name="fav_done_action">ସମ୍ପୂର୍ଣ୍ଣ</string>
+    <string name="jawab_widget_name">ଜବାବ-ନାମା ଯୁଗଳ କବିତା</string>
+    <string name="jawab_widget_description">ଆପଣଙ୍କ ହୋମ୍ ସ୍କ୍ରିନ୍‌ରେ ବନ୍ଧୁ କିମ୍ବା ସାଥୀଙ୍କ ସହ ଦୈନିକ କବିତା ବାଣ୍ଟନ୍ତୁ।</string>
 </resources>

@@ -155,6 +155,57 @@ class SwipeAndNotificationUnitTest {
         assertEquals("kavya_daily_reminders_channel", DailyNotificationManager.CHANNEL_REMINDERS_ID)
         assertEquals("kavya_community_updates", ShayariFirebaseMessagingService.TOPIC_COMMUNITY_UPDATES)
         assertEquals("kavya_daily_reminders", ShayariFirebaseMessagingService.TOPIC_DAILY_REMINDERS)
+
+        // FCM/FIS remote sync runs only on real Android devices with validated internet connectivity
+        assertTrue(ShayariFirebaseMessagingService.shouldSyncFcmWithServer(isEmulator = false, isRobolectric = false, hasValidatedNetwork = true))
+        assertFalse(ShayariFirebaseMessagingService.shouldSyncFcmWithServer(isEmulator = false, isRobolectric = false, hasValidatedNetwork = false))
+        assertFalse(ShayariFirebaseMessagingService.shouldSyncFcmWithServer(isEmulator = true, isRobolectric = false, hasValidatedNetwork = true))
+        assertFalse(ShayariFirebaseMessagingService.shouldSyncFcmWithServer(isEmulator = false, isRobolectric = true, hasValidatedNetwork = true))
+
+        // Personalized mood-scoped FCM topics & morning trending curation
+        assertEquals("daily_mood_ishq", ShayariFirebaseMessagingService.resolveMoodTopic("Ishq!"))
+        assertEquals("daily_mood_ishq", ShayariFirebaseMessagingService.resolveMoodTopic(""))
+        assertEquals("daily_mood_sufi", ShayariFirebaseMessagingService.resolveMoodTopic("sufi"))
+
+        val engagedList = listOf(
+            com.example.data.model.Shayari(id = "e1", lines = "a", author = "Rumi", language = "en", emotion = "sufi", isLiked = true, likesCount = 50),
+            com.example.data.model.Shayari(id = "e2", lines = "b", author = "Kabir", language = "hi", emotion = "sufi", isSaved = true, likesCount = 50),
+            com.example.data.model.Shayari(id = "e3", lines = "c", author = "Ghalib", language = "hi", emotion = "ishq", isLiked = false, likesCount = 50)
+        )
+        assertEquals("sufi", com.example.sync.DailyTrendingBatchManager.resolvePreferredEmotion(engagedList))
+        val favAuthors = com.example.sync.DailyTrendingBatchManager.resolveFavoriteAuthors(engagedList)
+        assertTrue("rumi" in favAuthors && "kabir" in favAuthors)
+
+        val baseScore = com.example.sync.DailyTrendingBatchManager.computeTrendingScore(
+            shayari = engagedList[0],
+            rotationSeed = "2026-12-26",
+            activeLocale = UiLocale.ENGLISH
+        )
+        val personalizedScore = com.example.sync.DailyTrendingBatchManager.computeTrendingScore(
+            shayari = engagedList[0],
+            rotationSeed = "2026-12-26",
+            activeLocale = UiLocale.ENGLISH,
+            preferredEmotion = "sufi",
+            favoriteAuthors = favAuthors
+        )
+        assertEquals(baseScore + 36, personalizedScore)
+
+        assertEquals(
+            "Morning Top Trending • Sufi",
+            com.example.sync.DailyTrendingBatchManager.buildPersonalizedMorningTitle(
+                locale = UiLocale.ENGLISH,
+                baseTitle = "Morning Top Trending",
+                matchedEmotionLabel = "Sufi"
+            )
+        )
+        assertEquals(
+            "Morning Top Trending",
+            com.example.sync.DailyTrendingBatchManager.buildPersonalizedMorningTitle(
+                locale = UiLocale.ENGLISH,
+                baseTitle = "Morning Top Trending",
+                matchedEmotionLabel = null
+            )
+        )
     }
 
     @Test

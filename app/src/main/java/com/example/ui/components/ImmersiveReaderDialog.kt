@@ -280,14 +280,20 @@ fun ImmersiveReaderDialog(
                             modifier = Modifier.size(34.dp)
                         )
 
-                        // Hero Poem Typography
+                        // Hero Poem Typography (script-aware font, line-height & RTL/LTR direction)
+                        val poemScript = com.example.ui.theme.detectScriptCode(poem.lines, poem.language)
+                        val poemFont = com.example.ui.theme.resolveScriptFontFamily(poemScript, styleType = "serif", isDisplayHeading = true)
+                        val poemLineMult = com.example.ui.theme.resolveScriptLineHeightMultiplier(poemScript, baseMultiplier = 1.62f)
+                        val poemDirection = com.example.ui.theme.resolveScriptTextDirection(poem.lines, poem.language)
+
                         Text(
                             text = poem.lines,
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = CormorantGaramondFontFamily,
+                                fontFamily = poemFont,
                                 fontSize = readerFontSizeSp.sp,
-                                lineHeight = (readerFontSizeSp * 1.62f).sp,
-                                fontWeight = FontWeight.SemiBold
+                                lineHeight = (readerFontSizeSp * poemLineMult).sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textDirection = poemDirection
                             ),
                             color = primaryTextColor,
                             textAlign = TextAlign.Center,
@@ -295,6 +301,10 @@ fun ImmersiveReaderDialog(
                         )
 
                         if (translation != null) {
+                            val transScript = com.example.ui.theme.detectScriptCode(translation, activeLocale.code)
+                            val transFont = com.example.ui.theme.resolveScriptFontFamily(transScript, styleType = "sans")
+                            val transLineMult = com.example.ui.theme.resolveScriptLineHeightMultiplier(transScript, baseMultiplier = 1.5f)
+                            val transDirection = com.example.ui.theme.resolveScriptTextDirection(translation, activeLocale.code)
                             Box(
                                 modifier = Modifier
                                     .width(72.dp)
@@ -304,9 +314,10 @@ fun ImmersiveReaderDialog(
                             Text(
                                 text = translation,
                                 style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = PlusJakartaSansFontFamily,
-                                    fontStyle = FontStyle.Italic,
-                                    lineHeight = 24.sp
+                                    fontFamily = transFont,
+                                    fontStyle = if (transScript == "en") FontStyle.Italic else FontStyle.Normal,
+                                    lineHeight = (16f * transLineMult).sp,
+                                    textDirection = transDirection
                                 ),
                                 color = mutedTextColor,
                                 textAlign = TextAlign.Center,

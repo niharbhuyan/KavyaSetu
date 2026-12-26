@@ -288,4 +288,6 @@
     <string name="fav_folder_chip_add">फ़ोल्डर</string>
     <string name="fav_folder_no_folders">इस कविता को सहेजने के लिए पहले एक फ़ोल्डर बनाएँ।</string>
     <string name="fav_done_action">पूर्ण</string>
+    <string name="jawab_widget_name">जवाब-नामा युगल काव्य</string>
+    <string name="jawab_widget_description">अपनी होम स्क्रीन पर मित्र या साथी के साथ दैनिक शेर-ओ-शायरी साझा करें।</string>
 </resources>

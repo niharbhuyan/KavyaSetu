@@ -174,9 +174,9 @@ class ExampleRobolectricTest {
     val widgetDesc = context.getString(R.string.widget_description)
     val widgetHeader = context.getString(R.string.widget_header_title)
 
-    assertEquals("Daily Pick", widgetName)
-    assertEquals("Displays a featured poem from the collection, updating once every 24 hours.", widgetDesc)
-    assertEquals("✨ Daily Pick", widgetHeader)
+    assertEquals("Kavya Setu Daily Shayari", widgetName)
+    assertEquals("Displays the featured Shayari of the Day on your home screen with 1-tap refresh.", widgetDesc)
+    assertEquals("Kavya Setu • Daily Pick", widgetHeader)
   }
 
   @Test
@@ -472,7 +472,13 @@ class ExampleRobolectricTest {
   @Test
   fun `verify workmanager streak reminder scheduling and configuration`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    
+    if (!androidx.work.WorkManager.isInitialized()) {
+      androidx.work.WorkManager.initialize(
+        context,
+        androidx.work.Configuration.Builder().build()
+      )
+    }
+
     // 1. Schedule daily reminder via StreakReminderScheduler
     com.example.notification.StreakReminderScheduler.scheduleDailyReminder(context, 19, 30)
     assertTrue(com.example.data.local.PoeticStreakManager.isReminderEnabled(context))

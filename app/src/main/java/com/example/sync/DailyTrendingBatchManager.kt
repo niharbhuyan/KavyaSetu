@@ -18,6 +18,7 @@ import com.example.R
 import com.example.data.local.AppDatabase
 import com.example.data.local.ShayariDao
 import com.example.data.local.ShayariEntity
+import com.example.data.model.Emotion
 import com.example.data.model.Shayari
 import com.example.data.remote.FirebaseService
 import com.example.data.repository.ShayariRepository
@@ -512,14 +513,26 @@ object DailyTrendingBatchManager {
             }
 
             val activeLocale = AppLocaleManager.currentLocale.value
+            val preferredEmotion = resolvePreferredEmotion(approved)
+            val favoriteAuthors = resolveFavoriteAuthors(approved)
             val rotationSeed = if (forceRefresh) {
                 "$today-${System.currentTimeMillis() / 1000L}"
             } else {
                 today
             }
 
+            runCatching {
+                ShayariFirebaseMessagingService.syncMoodTopic(context, preferredEmotion)
+            }
+
             val scored = approved.sortedByDescending { shayari ->
-                computeTrendingScore(shayari, rotationSeed, activeLocale)
+                computeTrendingScore(
+                    shayari = shayari,
+                    rotationSeed = rotationSeed,
+                    activeLocale = activeLocale,
+                    preferredEmotion = preferredEmotion,
+                    favoriteAuthors = favoriteAuthors
+                )
             }
             val approvedById = approved.associateBy { it.id }
 
@@ -617,7 +630,7 @@ object DailyTrendingBatchManager {
                 shouldDispatchDailyNotification(currentState.lastNotifiedDate, today, bypassDailyNotificationDedupe)
 
             if (shouldNotify) {
-                dispatchMorningTopTrendingNotification(context, dao, topTrending)
+                dispatchMorningTopTrendingNotification(context, dao, topTrending, preferredEmotion)
                 val notifiedState = nextState.copy(lastNotifiedDate = today)
                 _batchState.value = notifiedState
                 persistState(context, notifiedState)
@@ -762,20 +775,76 @@ object DailyTrendingBatchManager {
     }
 
     /**
-     * Triggers a localized daily morning push notification highlighting the #1 Top Trending Shayari.
+     * Infers the reader's favorite poetic emotion from liked and saved shayaris.
+     */
+    fun resolvePreferredEmotion(
+        poems: List<Shayari>,
+        fallbackEmotion: String = "ishq"
+    ): String {
+        val engaged = poems.filter { it.isLiked || it.isSaved }
+        if (engaged.isEmpty()) return fallbackEmotion
+        return engaged
+            .groupingBy { it.emotion.trim().lowercase() }
+            .eachCount()
+            .filterKeys { it.isNotBlank() }
+            .maxByOrNull { it.value }
+            ?.key
+            ?: fallbackEmotion
+    }
+
+    /**
+     * Extracts authors the reader has liked or bookmarked for personalized morning curation.
+     */
+    fun resolveFavoriteAuthors(poems: List<Shayari>): Set<String> =
+        poems
+            .filter { it.isLiked || it.isSaved }
+            .map { it.author.trim().lowercase() }
+            .filter { it.isNotBlank() }
+            .toSet()
+
+    /**
+     * Formats a localized, mood-personalized morning push title when the #1 pick matches the reader's taste.
+     */
+    fun buildPersonalizedMorningTitle(
+        locale: UiLocale,
+        baseTitle: String,
+        matchedEmotionLabel: String?
+    ): String {
+        val mood = matchedEmotionLabel?.trim().orEmpty()
+        if (mood.isEmpty()) return baseTitle
+        return when (locale) {
+            UiLocale.HINDI -> "$baseTitle • $mood"
+            UiLocale.ODIA -> "$baseTitle • $mood"
+            UiLocale.ENGLISH -> "$baseTitle • $mood"
+        }
+    }
+
+    /**
+     * Triggers a localized daily morning push notification highlighting the #1 Top Trending Shayari,
+     * personalized with the reader's favorite mood when matched.
      */
     suspend fun dispatchMorningTopTrendingNotification(
         context: Context,
         dao: ShayariDao,
-        topTrending: Shayari
+        topTrending: Shayari,
+        preferredEmotion: String? = null
     ) {
         val activeLocale = AppLocaleManager.currentLocale.value
         val adaptedLines = resolveLocalizedLinesForShayari(dao, topTrending, activeLocale)
-        val localizedTitle = "🌅 " + AppLocaleManager.getString(
+        val baseTitle = "🌅 " + AppLocaleManager.getString(
             context,
             R.string.notif_morning_trending_title,
             activeLocale
         )
+        val matchedMoodLabel = if (
+            !preferredEmotion.isNullOrBlank() &&
+            topTrending.emotion.equals(preferredEmotion, ignoreCase = true)
+        ) {
+            Emotion.fromCode(topTrending.emotion).getLocalizedName(activeLocale)
+        } else {
+            null
+        }
+        val localizedTitle = buildPersonalizedMorningTitle(activeLocale, baseTitle, matchedMoodLabel)
         ShayariFirebaseMessagingService.showPushNotification(
             context = context,
             title = localizedTitle,
@@ -787,16 +856,24 @@ object DailyTrendingBatchManager {
         )
     }
 
-    private fun computeTrendingScore(
+    fun computeTrendingScore(
         shayari: Shayari,
         rotationSeed: String,
-        activeLocale: UiLocale
+        activeLocale: UiLocale,
+        preferredEmotion: String? = null,
+        favoriteAuthors: Set<String> = emptySet()
     ): Int {
         var score = shayari.likesCount * 3
         if (shayari.isTrending) score += 28
         if (shayari.isDailyPick) score += 10
         if (shayari.language.equals(activeLocale.contentLanguage.code, ignoreCase = true)) {
             score += 24
+        }
+        if (!preferredEmotion.isNullOrBlank() && shayari.emotion.equals(preferredEmotion, ignoreCase = true)) {
+            score += 20
+        }
+        if (favoriteAuthors.isNotEmpty() && shayari.author.trim().lowercase() in favoriteAuthors) {
+            score += 16
         }
         if (shayari.translationEnglish.isNotBlank()) score += 6
         if (shayari.translationHindi.isNotBlank() || shayari.translationOdia.isNotBlank()) score += 6
